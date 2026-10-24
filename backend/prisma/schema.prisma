@@ -1,0 +1,29 @@
+// Prisma schema — RO Service Management backend
+// This is a DESIGN-ONLY schema for Milestone 1.
+// No entities beyond the structural placeholder are defined yet.
+// Full entity models (User, Business, etc.) will be added in Milestone 2
+// after authentication design is authorized.
+//
+// Do NOT run `prisma migrate dev` against any database until
+// the schema is reviewed and explicitly authorized.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Foundation model for Milestone 1.
+// Required by Prisma generator to generate the typed PrismaClient.
+// Domain models (User, Business, BusinessMembership) will be added in Milestone 2.
+// ─────────────────────────────────────────────────────────────────────────────
+model SystemCheck {
+  id        String   @id @default(uuid())
+  checkedAt DateTime @default(now()) @map("checked_at")
+
+  @@map("system_checks")
+}

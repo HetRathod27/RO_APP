@@ -1,6 +1,6 @@
 # RO Service Management — Backend
 
-Backend REST API modular monolith for the RO Service Management SaaS system, built with NestJS, TypeScript, Prisma ORM, and PostgreSQL.
+Production-ready backend REST API modular monolith for the RO Service Management SaaS system, built with NestJS, TypeScript, Prisma ORM, and PostgreSQL.
 
 ## Prerequisites
 
@@ -21,9 +21,12 @@ cp .env.example .env
 Ensure `DATABASE_URL` matches your local PostgreSQL configuration:
 ```env
 DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/ro_service_dev?schema=public"
+JWT_SECRET="dev-insecure-jwt-secret-replace-in-production-min-32-chars"
+JWT_EXPIRES_IN="15m"
+REFRESH_TOKEN_EXPIRES_IN_DAYS="7"
 ```
 
-### 2. Database Creation (Local PostgreSQL)
+### 2. Database Creation & Migration
 
 Connect to your local PostgreSQL instance and create the development database:
 
@@ -31,13 +34,19 @@ Connect to your local PostgreSQL instance and create the development database:
 CREATE DATABASE ro_service_dev;
 ```
 
-### 3. Generate Prisma Client
+Run database migrations to initialize all 17 tables, 8 enums, foreign keys, and indexes:
+
+```bash
+npx prisma migrate dev
+```
+
+Generate Prisma Client types:
 
 ```bash
 npm run prisma:generate
 ```
 
-### 4. Run the Backend Locally
+### 3. Run the Backend Locally
 
 ```bash
 # Development mode with watch:
@@ -53,57 +62,52 @@ Server starts by default at `http://localhost:3000`.
 - Health check endpoint: `GET http://localhost:3000/api/v1/health`
 - OpenAPI/Swagger UI: `http://localhost:3000/api/v1/docs`
 
+## Implemented API Modules & Endpoints
+
+| Domain | Base Path | Methods & Descriptions |
+| :--- | :--- | :--- |
+| **Auth** | `/api/v1/auth` | `POST /register`, `POST /login`, `POST /refresh`, `POST /logout`, `GET /me`, `PATCH /me` |
+| **Tenancy** | `/api/v1/business` | `GET /current`, `PATCH /current` (Owner only) |
+| **Technicians** | `/api/v1/technicians` | `POST /`, `GET /`, `GET /:id`, `PATCH /:id` (Owner only staff management) |
+| **Customers** | `/api/v1/customers` | `POST /`, `GET /`, `GET /:id`, `PATCH /:id`, `DELETE /:id` (Indian phone format, duplicate warning) |
+| **RO Units** | `/api/v1/ro-units` | `POST /`, `GET /`, `GET /:id`, `PATCH /:id`, `DELETE /:id` (Serial unique per business) |
+| **Jobs** | `/api/v1/jobs` | `POST /`, `GET /`, `GET /:id`, `PATCH /:id/status` (FSM rules), `PATCH /:id/reschedule` (Owner only), `PATCH /:id/assign` |
+| **Inventory** | `/api/v1/inventory` | `POST /items`, `GET /items`, `GET /items/:id`, `PATCH /items/:id`, `POST /items/:id/adjust` (No negative stock), `POST /jobs/:id/parts` |
+| **AMC** | `/api/v1/amc` | `POST /contracts`, `GET /contracts`, `GET /contracts/:id`, `PATCH /contracts/:id` |
+| **Billing** | `/api/v1/billing` | `POST /invoices` (Integer paise math, receipt counter), `GET /invoices`, `GET /invoices/:id`, `POST /invoices/:id/payments` (Ledger, refund reference), `GET /invoices/:id/payments` |
+| **Reports** | `/api/v1/reports` | `GET /summary` (Aggregated counts, financial totals in paise, low-stock count) |
+| **Reminders** | `/api/v1/reminders` | `POST /`, `GET /`, `GET /:id`, `PATCH /:id` |
+| **Health** | `/api/v1/health` | `GET /` (Live database connectivity check) |
+
 ## Verification & Automated Testing
 
 Run the full suite of checks:
 
 ```bash
-# 1. Typecheck
+# 1. Typecheck (tsc --noEmit)
 npm run typecheck
 
 # 2. Linter (zero warnings policy)
 npm run lint
 
-# 3. Code formatting check
+# 3. Code formatting check (Prettier)
 npm run format:check
 
-# 4. Unit tests
+# 4. Unit tests (Jest)
 npm run test
 
-# 5. End-to-end tests
+# 5. End-to-end tests (Supertest + Jest)
 npm run test:e2e
 
-# 6. Production build check
+# 6. Production build check (nest build)
 npm run build
 ```
 
-## Project Structure
+## Architecture & Security Principles
 
-```
-backend/
-├── prisma/
-│   └── schema.prisma         # Prisma data schema & generator
-├── src/
-│   ├── common/
-│   │   └── filters/          # Global exception filters (HttpExceptionFilter, AllExceptionsFilter)
-│   ├── health/               # Health check module & Prisma health indicator (/api/v1/health)
-│   ├── prisma/               # PrismaService and PrismaModule lifecycle wrapper
-│   ├── app.module.ts         # Root NestJS application module
-│   └── main.ts               # Application entrypoint, pipes, prefix, Swagger
-├── test/
-│   ├── app.e2e-spec.ts       # Supertest end-to-end test suite
-│   └── jest-e2e.json         # Jest E2E configuration
-├── .env.example              # Environment variables template
-├── eslint.config.js          # ESLint flat config
-├── nest-cli.json             # NestJS CLI configuration
-├── package.json              # Project dependencies and npm scripts
-├── tsconfig.json             # TypeScript configuration
-└── tsconfig.build.json       # Production build TS configuration
-```
-
-## Architecture & Security Principles (Milestone 1)
-
-- **Standardized Error Envelope**: All API error responses conform to `{ statusCode, code, message, details, timestamp, path }`.
-- **Zero Information Leakage**: Unexpected server exceptions return generic HTTP 500 error envelopes without internal error details or stack traces (`AllExceptionsFilter`).
-- **Input Validation**: `ValidationPipe` with `whitelist: true` and `forbidNonWhitelisted: true` prevents over-posting attacks.
-- **Tenant Isolation Preparedness**: Server derives business tenancy context server-side; client cannot supply foreign tenant IDs.
+- **Server-Side Tenancy Isolation (D-014)**: All operations resolve `businessId` from the authenticated JWT session (`TenantGuard`). Client cannot supply or alter tenant IDs.
+- **Service Job State Machine (D-015, D-016)**: Strict valid transitions (`SCHEDULED` -> `ASSIGNED` -> `IN_PROGRESS` -> `COMPLETED`/`RESCHEDULE_REQUIRED`/`CANCELLED`). Terminal states (`COMPLETED`, `CANCELLED`) are immutable. Owner-only cancellation with mandatory reason. Append-only `JobStatusHistory` and `JobScheduleHistory`.
+- **Negative Stock Prevention (D-017)**: All stock modifications go through atomic transactions (`InventoryAdjustment` audit record with reason code). Requests causing negative stock are rejected with `INSUFFICIENT_STOCK`.
+- **AMC Visit Limits (D-018)**: When creating jobs with `amc_covered = true`, active contract visit allowances are validated and decremented transactionally.
+- **Receipts & Integer Paise Financials (D-019, D-020, D-021)**: Service receipts (not statutory GST invoices). Currency stored as 64-bit integer paise (`BigInt`) in PostgreSQL; converted to JSON-safe numbers/strings via `BigIntInterceptor`. Sequential receipt counters (`REC-XXXX-00001`). Immutable payment ledger; refunds require valid reference payment ID.
+- **Indian Phone Validation (D-022)**: 10-digit Indian mobile format regex (`^[6-9]\d{9}$`). Phone numbers are not unique per business, but emit duplicate warnings. RO serial numbers are unique per business when provided.

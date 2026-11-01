@@ -1,0 +1,271 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { RecordPaymentDto } from './dto/record-payment.dto';
+import { InvoiceQueryDto } from './dto/invoice-query.dto';
+import { InvoiceStatus, Prisma } from '@prisma/client';
+
+@Injectable()
+export class BillingService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createInvoice(businessId: string, _actingUserId: string, dto: CreateInvoiceDto) {
+    // 1. Verify customer belongs to this business
+    const customer = await this.prisma.customer.findFirst({
+      where: { id: dto.customerId, businessId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Customer not found in this business');
+    }
+
+    // 2. If serviceJobId provided, verify it belongs to this business and customer
+    if (dto.serviceJobId) {
+      const job = await this.prisma.serviceJob.findFirst({
+        where: { id: dto.serviceJobId, businessId, customerId: dto.customerId },
+      });
+      if (!job) {
+        throw new NotFoundException('Service job not found for this customer');
+      }
+    }
+
+    // 3. Integer paise financial calculations (D-020)
+    let subtotalPaise = BigInt(0);
+    const preparedLineItems = dto.lineItems.map((item) => {
+      const qty = BigInt(item.quantity);
+      const rate = BigInt(item.unitRatePaise);
+      const lineTotal = qty * rate;
+      subtotalPaise += lineTotal;
+      return {
+        description: item.description.trim(),
+        quantity: item.quantity,
+        unitRatePaise: rate,
+        lineTotalPaise: lineTotal,
+        hsnSacCode: item.hsnSacCode?.trim() ?? null,
+      };
+    });
+
+    const taxAmountPaise = BigInt(dto.taxAmountPaise ?? 0);
+    const totalPaise = subtotalPaise + taxAmountPaise;
+
+    // 4. Sequential receipt number generation and invoice creation in transaction (D-019)
+    return this.prisma.$transaction(async (tx) => {
+      const updatedBusiness = await tx.business.update({
+        where: { id: businessId },
+        data: { invoiceSequence: { increment: 1 } },
+        select: { id: true, invoiceSequence: true },
+      });
+
+      const receiptNumber = `REC-${updatedBusiness.id.substring(0, 4).toUpperCase()}-${String(
+        updatedBusiness.invoiceSequence,
+      ).padStart(5, '0')}`;
+
+      const invoice = await tx.invoice.create({
+        data: {
+          businessId,
+          customerId: dto.customerId,
+          serviceJobId: dto.serviceJobId ?? null,
+          receiptNumber,
+          subtotalPaise,
+          taxAmountPaise,
+          totalPaise,
+          paidAmountPaise: BigInt(0),
+          status: InvoiceStatus.UNPAID,
+          gstin: dto.gstin?.trim() ?? null,
+          lineItems: {
+            create: preparedLineItems,
+          },
+        },
+        include: {
+          lineItems: true,
+          customer: { select: { id: true, name: true, phone: true } },
+        },
+      });
+
+      return invoice;
+    });
+  }
+
+  async recordPayment(
+    businessId: string,
+    invoiceId: string,
+    actingUserId: string,
+    dto: RecordPaymentDto,
+  ) {
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { id: invoiceId, businessId },
+    });
+
+    if (!invoice) {
+      throw new NotFoundException('Invoice not found in this business');
+    }
+
+    const amountPaise = BigInt(dto.amountPaise);
+
+    if (amountPaise > BigInt(0)) {
+      // Payment: cannot exceed remaining balance
+      const remainingBalance = invoice.totalPaise - invoice.paidAmountPaise;
+      if (amountPaise > remainingBalance) {
+        throw new BadRequestException(
+          `Payment amount (${amountPaise} paise) exceeds remaining invoice balance (${remainingBalance} paise).`,
+        );
+      }
+    } else {
+      // Refund / Correction (D-021): amount < 0
+      if (!dto.referencePaymentId) {
+        throw new BadRequestException(
+          'referencePaymentId is mandatory when recording a negative refund or correction payment (D-021).',
+        );
+      }
+
+      const originalPayment = await this.prisma.payment.findFirst({
+        where: {
+          id: dto.referencePaymentId,
+          invoiceId,
+          businessId,
+        },
+      });
+
+      if (!originalPayment) {
+        throw new NotFoundException('Referenced original payment not found on this invoice');
+      }
+
+      if (originalPayment.amountPaise <= BigInt(0)) {
+        throw new BadRequestException(
+          'Referenced payment must be a positive original payment entry',
+        );
+      }
+
+      // Check that refund does not exceed total paid amount
+      if (invoice.paidAmountPaise + amountPaise < BigInt(0)) {
+        throw new BadRequestException('Refund amount exceeds total paid amount on this invoice');
+      }
+    }
+
+    // Atomic transaction: create immutable payment and re-compute invoice status
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.payment.create({
+        data: {
+          businessId,
+          invoiceId,
+          amountPaise,
+          method: dto.method,
+          referenceNumber: dto.referenceNumber?.trim() ?? null,
+          referencePaymentId: dto.referencePaymentId ?? null,
+          notes: dto.notes?.trim() ?? null,
+          recordedByUserId: actingUserId,
+        },
+      });
+
+      const newPaidAmount = invoice.paidAmountPaise + amountPaise;
+
+      let newStatus: InvoiceStatus;
+      if (newPaidAmount <= BigInt(0)) {
+        newStatus = InvoiceStatus.UNPAID;
+      } else if (newPaidAmount < invoice.totalPaise) {
+        newStatus = InvoiceStatus.PARTIALLY_PAID;
+      } else {
+        newStatus = InvoiceStatus.PAID;
+      }
+
+      const updatedInvoice = await tx.invoice.update({
+        where: { id: invoiceId },
+        data: {
+          paidAmountPaise: newPaidAmount,
+          status: newStatus,
+        },
+      });
+
+      return {
+        payment,
+        invoice: {
+          id: updatedInvoice.id,
+          receiptNumber: updatedInvoice.receiptNumber,
+          totalPaise: updatedInvoice.totalPaise,
+          paidAmountPaise: updatedInvoice.paidAmountPaise,
+          status: updatedInvoice.status,
+        },
+      };
+    });
+  }
+
+  async findInvoices(businessId: string, query: InvoiceQueryDto) {
+    const where: Prisma.InvoiceWhereInput = { businessId };
+
+    if (query.status) {
+      where.status = query.status;
+    }
+    if (query.customerId) {
+      where.customerId = query.customerId;
+    }
+
+    const [total, items] = await Promise.all([
+      this.prisma.invoice.count({ where }),
+      this.prisma.invoice.findMany({
+        where,
+        skip: query.skip,
+        take: query.limit ?? 20,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          customer: { select: { id: true, name: true, phone: true } },
+          _count: { select: { lineItems: true, payments: true } },
+        },
+      }),
+    ]);
+
+    const limit = query.limit ?? 20;
+    const page = query.page ?? 1;
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        pages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async findOneInvoice(businessId: string, invoiceId: string) {
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { id: invoiceId, businessId },
+      include: {
+        customer: true,
+        serviceJob: {
+          select: {
+            id: true,
+            serviceType: true,
+            status: true,
+            scheduledAt: true,
+          },
+        },
+        lineItems: true,
+        payments: {
+          orderBy: { paidAt: 'desc' },
+          include: {
+            recordedByUser: { select: { id: true, name: true } },
+            originalPayment: { select: { id: true, amountPaise: true, referenceNumber: true } },
+          },
+        },
+      },
+    });
+
+    if (!invoice) {
+      throw new NotFoundException('Invoice not found');
+    }
+
+    return invoice;
+  }
+
+  async findPayments(businessId: string, invoiceId: string) {
+    await this.findOneInvoice(businessId, invoiceId);
+
+    return this.prisma.payment.findMany({
+      where: { businessId, invoiceId },
+      orderBy: { paidAt: 'desc' },
+      include: {
+        recordedByUser: { select: { id: true, name: true } },
+      },
+    });
+  }
+}

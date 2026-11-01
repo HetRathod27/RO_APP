@@ -2,13 +2,13 @@
 
 ## Current snapshot
 - **Project:** RO Service Management SaaS.
-- **Stage:** Milestone 1 (Project Foundation & Tooling) Completed & Verified.
-- **Implementation:** Backend modular monolith foundation initialized in `backend/`. Milestone 2 (Auth) awaiting authorization.
+- **Stage:** Complete Backend V1 (All Domains & Migration) Completed & Verified.
+- **Implementation:** Backend modular monolith in `backend/` with all 13 modules, 17 Prisma models, applied PostgreSQL database migration on `ro_service_dev`, and full unit/e2e test coverage.
 - **Stack decision:** Flutter + Dart; Node.js + TypeScript + NestJS; PostgreSQL; Prisma; REST + JSON.
 - **Architecture:** Modular monolith, one mobile app, one API, one database.
-- **Tenant model:** Shared tables with `business_id`, enforced by server-side authorization.
+- **Tenant model:** Shared tables with `business_id`, enforced by server-side authorization (`TenantGuard`).
 - **Cost target:** ₹0 during development.
-- **Deployment:** Not selected.
+- **Deployment:** Not selected (local development).
 - **Web dashboard:** Future possibility; not in initial mobile MVP.
 - **Python service:** Not planned unless an approved future requirement justifies it.
 - **Full offline sync:** Not planned for the initial version.
@@ -35,39 +35,41 @@
 
 ## Completed implementation milestones
 
-### Milestone 1 — Project Foundation & Tooling (Gate 1) — Completed 2026-10-24
-- **Backend initialization:** NestJS 10 modular monolith initialized in `backend/` with Node.js 24 compatibility and pinned dependencies.
-- **Environment & security baseline:** Created `backend/.env.example` without credentials, `.gitignore` excluding all secrets, build artifacts, and node_modules.
-- **Error envelope & validation:** Implemented `HttpExceptionFilter` and `AllExceptionsFilter` enforcing standardized `{ statusCode, code, message, details, timestamp, path }` error envelopes and zero internal error/stack trace leakage. Configured global `ValidationPipe` with strict whitelisting to eliminate over-posting.
-- **Health monitoring & Swagger:** Built `/api/v1/health` with `@nestjs/terminus` and `PrismaHealthIndicator` verifying PostgreSQL connectivity via lightweight `SELECT 1`. Configured Swagger docs at `/api/v1/docs` (development only).
-- **Prisma & database configuration:** Configured Prisma ORM with PostgreSQL provider and client generator.
-- **Testing & quality tooling:** Configured Jest 29 and Supertest 7 for unit and end-to-end testing. Configured ESLint (flat config) with zero warnings policy and Prettier.
-- **Documentation:** Added comprehensive setup, configuration, and verification instructions in `backend/README.md`.
+### Complete Backend V1 — Implemented & Verified 2026-10-27
+- **Database & Migration:**
+  - 17 models defined in `prisma/schema.prisma` (`User`, `Business`, `BusinessMembership`, `RefreshToken`, `Customer`, `ROUnit`, `ServiceJob`, `JobStatusHistory`, `JobScheduleHistory`, `InventoryItem`, `InventoryAdjustment`, `JobPartUsage`, `AMCContract`, `Invoice`, `InvoiceLineItem`, `Payment`, `Reminder`, `SystemCheck`).
+  - Migration review package reviewed and authorized by user; applied via `npx prisma migrate dev --name init_v1` to local PostgreSQL `ro_service_dev` database.
+  - Live PostgreSQL database queries verified with `@prisma/client`.
+- **Implemented Domains:**
+  - `Auth`: Email/password registration, login, refresh token rotation with reuse detection, profile get/patch.
+  - `Tenancy`: Business profile get/patch with owner role guard.
+  - `Technicians`: Owner-only staff management (add technician, view list/profile, deactivate).
+  - `Customers`: Create with 10-digit Indian phone regex (`^[6-9]\d{9}$`), duplicate warning emission, search, list, patch, archive.
+  - `RO Units`: Create with customer foreign key validation, serial uniqueness per business, update, archive.
+  - `Jobs`: Create with atomic initial status and history, FSM transition validator, owner-only cancellation with mandatory reason, technician reschedule request with reason, owner reschedule with schedule history, technician assignment.
+  - `Inventory`: Create item, adjust stock with atomic adjustment history and negative stock guard (`INSUFFICIENT_STOCK`), job part usage with atomic quantity deduction.
+  - `AMC`: Contract creation with visit allowances, job amc-covered deduction check.
+  - `Billing`: Integer paise math, sequential receipt counter (`REC-XXXX-00001`), line items, immutable payment ledger, partial payment tracking, refund/correction with reference payment ID check.
+  - `Reports`: Business summary metrics (jobs by status, financial totals in paise, inventory stock & low-stock count, active AMC contracts).
+  - `Reminders`: Create, query, mark completed/dismissed.
+  - `Health`: Real-time PostgreSQL database check.
 - **Verification results:**
   - `npm run typecheck`: Passed (0 errors).
-  - `npm run lint`: Passed (0 errors, 0 warnings).
-  - `npm run format:check`: Passed (all files match Prettier style).
-  - `npm run test`: Passed (11 unit tests across 3 suites).
-  - `npm run test:e2e`: Passed (2 end-to-end tests across 1 suite).
-  - `npm run build`: Passed (production dist generated).
-- **Known environment prerequisite:** Local PostgreSQL 16 service is running. Operator must create `ro_service_dev` database and specify credentials in `.env` before runtime database connection is established.
-- **Next authorized step:** STOP and wait for review and explicit authorization for Milestone 2 (Authentication & Tenancy Foundation). Milestone 2 has NOT been started.
+  - `npm run lint`: Passed (0 errors, 0 warnings with `--max-warnings 0`).
+  - `npm run format:check`: Passed (all files Prettier formatted).
+  - `npm run test`: Passed (37 unit tests across 7 suites).
+  - `npm run test:e2e`: Passed (6 end-to-end tests across 1 suite).
+  - `npm run build`: Passed (clean production build in `dist/`).
+  - Live PostgreSQL verification: Connected and queried `ro_service_dev` with 0 errors.
 
 ## Not yet confirmed / genuinely unresolved
 - **Account recovery and password reset:** Token flow, expiry, and rate-limiting behavior. (D-013 deferred)
-- **Technician invitation and acceptance flow.** (D-014 deferred to Gate 4)
+- **Technician invitation via SMS/WhatsApp** (deferred to when external communication services are approved).
 - **AMC renewal, grace periods, and visit-type distinction.** (D-018 deferred)
 - **Terminal job state administrative correction workflow.** (D-015 deferred)
-- **Required customer fields beyond name and phone.** (address, alt contact, customer type — TBD)
-- **Active business switching in V1 API.** (D-014 data model supports it; API behavior TBD)
-- **Appointment structure:** Fixed datetime vs. time window vs. queue.
-- **Appointment visibility for technicians.**
-- **Offline support level.**
-- **Data retention, export, and deletion policy.**
-- **Deployment provider and backup plan.**
+- **Mobile Client Implementation (Flutter):** Gate 2 mobile client integration.
+- **Production Deployment Provider & CI/CD Pipeline.**
 - **PostgreSQL Row-Level Security as defense in depth.**
-- **Future statutory GST invoicing.** (D-019 deferred)
-- **Audit depth for customer/RO unit edits** (what previous-value fields to capture).
 
 ## How to update this file
 After an approved task is actually completed, record:

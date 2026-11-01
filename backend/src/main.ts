@@ -5,6 +5,18 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { BigIntInterceptor } from './common/interceptors/bigint.interceptor';
+
+declare global {
+  interface BigInt {
+    toJSON(): string;
+  }
+}
+
+// Ensure BigInt values serialize cleanly to strings in JSON responses (D-020)
+BigInt.prototype.toJSON = function () {
+  return this.toString();
+};
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -30,18 +42,29 @@ async function bootstrap() {
     }),
   );
 
-  // ─── Global exception filters ──────────────────────────────────────────────
-  // AllExceptionsFilter catches anything not caught by HttpExceptionFilter,
-  // ensures no stack traces or internal details leak to the client.
+  // ─── Global interceptors & exception filters ──────────────────────────────
+  app.useGlobalInterceptors(new BigIntInterceptor());
   app.useGlobalFilters(new AllExceptionsFilter(), new HttpExceptionFilter());
 
   // ─── OpenAPI / Swagger ─────────────────────────────────────────────────────
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
       .setTitle('RO Service Management API')
-      .setDescription('Backend REST API for RO Service Management SaaS (Version 1)')
+      .setDescription('Backend REST API for RO Service Management SaaS (Modular Monolith V1)')
       .setVersion('1.0')
+      .addBearerAuth()
       .addTag('health', 'System health and readiness')
+      .addTag('auth', 'Authentication, token rotation, and profile')
+      .addTag('businesses', 'Business tenant accounts and settings')
+      .addTag('customers', 'Customer records and phone uniqueness handling')
+      .addTag('ro-units', 'RO purifier units and serial number tracking')
+      .addTag('jobs', 'Service job lifecycle, assignment, and rescheduling')
+      .addTag('technicians', 'Technician staff management (Owner only)')
+      .addTag('inventory', 'Parts inventory, stock adjustments, and job usage')
+      .addTag('amc', 'Annual Maintenance Contracts and visit allowances')
+      .addTag('billing', 'Service receipts, invoices, and payment ledger')
+      .addTag('reports', 'Business summaries, financial and inventory metrics')
+      .addTag('reminders', 'Operational follow-ups and service reminders')
       .build();
 
     const document = SwaggerModule.createDocument(app, config);

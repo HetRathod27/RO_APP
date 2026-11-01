@@ -1,0 +1,185 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/empty_state_view.dart';
+import '../../../core/widgets/loading_indicator.dart';
+import '../../../app/localization/app_localization.dart';
+import '../providers/customers_provider.dart';
+
+class CustomerListScreen extends ConsumerWidget {
+  const CustomerListScreen({super.key});
+
+  Future<void> _makeCall(String phone) async {
+    final uri = Uri.parse('tel:$phone');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final customersAsync = ref.watch(customersListProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(context.tr('customers_title')),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            onPressed: () => ref.refresh(customersListProvider),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_rounded),
+        label: Text(context.tr('add_customer')),
+        onPressed: () => context.push('/customers/create'),
+      ),
+      body: Column(
+        children: [
+          // Search input bar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'Search by customer name or 10-digit mobile...',
+                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textSecondary),
+                suffixIcon: ref.watch(customerSearchQueryProvider).isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        onPressed: () => ref.read(customerSearchQueryProvider.notifier).state = '',
+                      )
+                    : null,
+              ),
+              onChanged: (val) {
+                ref.read(customerSearchQueryProvider.notifier).state = val;
+              },
+            ),
+          ),
+
+          // Customer list view
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async => ref.refresh(customersListProvider),
+              child: customersAsync.when(
+                loading: () => const LoadingIndicator(message: 'Loading customers...'),
+                error: (err, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.error_outline, size: 40, color: AppColors.error),
+                        const SizedBox(height: 12),
+                        Text('Error loading customers: $err'),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () => ref.refresh(customersListProvider),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                data: (customers) {
+                  if (customers.isEmpty) {
+                    return EmptyStateView(
+                      icon: Icons.people_outline_rounded,
+                      title: 'No Customers Found',
+                      subtitle: ref.watch(customerSearchQueryProvider).isNotEmpty
+                          ? 'Try adjusting your search query.'
+                          : 'Start by registering your first customer.',
+                      actionText: context.tr('add_customer'),
+                      onAction: () => context.push('/customers/create'),
+                    );
+                  }
+
+                  return ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    itemCount: customers.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final customer = customers[index];
+                      return AppCard(
+                        onTap: () => context.push('/customers/${customer.id}'),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withOpacity(0.08),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  customer.name.isNotEmpty ? customer.name[0].toUpperCase() : 'C',
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    customer.name,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '+91 ${customer.phone}',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  if (customer.city != null && customer.city!.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      customer.city!,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.phone_outlined, color: AppColors.primary, size: 22),
+                              onPressed: () => _makeCall(customer.phone),
+                            ),
+                            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

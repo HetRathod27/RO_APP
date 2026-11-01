@@ -1,0 +1,588 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/date_formatter.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/loading_indicator.dart';
+import '../../../core/widgets/status_badge.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../providers/jobs_provider.dart';
+import 'widgets/transition_reason_dialog.dart';
+import 'widgets/reschedule_dialog.dart';
+import 'widgets/assign_technician_dialog.dart';
+import 'widgets/add_job_part_dialog.dart';
+
+class JobDetailScreen extends ConsumerStatefulWidget {
+  final String jobId;
+
+  const JobDetailScreen({super.key, required this.jobId});
+
+  @override
+  ConsumerState<JobDetailScreen> createState() => _JobDetailScreenState();
+}
+
+class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
+  bool _isActionLoading = false;
+
+  Future<void> _makeCall(String phone) async {
+    final uri = Uri.parse('tel:$phone');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
+  Future<void> _updateStatus(String newStatus, {String? reason}) async {
+    setState(() => _isActionLoading = true);
+    try {
+      await ref.read(jobsRepositoryProvider).updateStatus(
+            widget.jobId,
+            status: newStatus,
+            reason: reason,
+          );
+      ref.invalidate(jobDetailProvider(widget.jobId));
+      ref.invalidate(jobsListProvider);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Action failed: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
+  Future<void> _handleStartJob() async {
+    await _updateStatus('IN_PROGRESS');
+  }
+
+  Future<void> _handleCompleteJob() async {
+    await _updateStatus('COMPLETED');
+  }
+
+  Future<void> _handleRequestReschedule() async {
+    final reason = await TransitionReasonDialog.show(
+      context: context,
+      title: 'Request Job Reschedule',
+      actionLabel: 'Submit Request',
+    );
+    if (reason != null && reason.isNotEmpty) {
+      await _updateStatus('RESCHEDULE_REQUIRED', reason: reason);
+    }
+  }
+
+  Future<void> _handleCancelJob() async {
+    final reason = await TransitionReasonDialog.show(
+      context: context,
+      title: 'Cancel Service Job',
+      actionLabel: 'Confirm Cancellation',
+      isDestructive: true,
+    );
+    if (reason != null && reason.isNotEmpty) {
+      await _updateStatus('CANCELLED', reason: reason);
+    }
+  }
+
+  Future<void> _handleOwnerReschedule(DateTime currentScheduledAt) async {
+    final result = await RescheduleDialog.show(
+      context: context,
+      currentScheduledAt: currentScheduledAt,
+    );
+    if (result != null) {
+      setState(() => _isActionLoading = true);
+      try {
+        await ref.read(jobsRepositoryProvider).reschedule(
+              widget.jobId,
+              newScheduledAt: result['newScheduledAt'] as DateTime,
+              reason: result['reason'] as String,
+            );
+        ref.invalidate(jobDetailProvider(widget.jobId));
+        ref.invalidate(jobsListProvider);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Reschedule failed: $e'), backgroundColor: AppColors.error),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isActionLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleAssignTechnician() async {
+    final techId = await AssignTechnicianDialog.show(context: context);
+    if (techId != null) {
+      setState(() => _isActionLoading = true);
+      try {
+        await ref.read(jobsRepositoryProvider).assignTechnician(
+              widget.jobId,
+              technicianId: techId,
+            );
+        ref.invalidate(jobDetailProvider(widget.jobId));
+        ref.invalidate(jobsListProvider);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Assignment failed: $e'), backgroundColor: AppColors.error),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isActionLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleAddPart() async {
+    final result = await AddJobPartDialog.show(context: context);
+    if (result != null) {
+      setState(() => _isActionLoading = true);
+      try {
+        await ref.read(jobsRepositoryProvider).usePartOnJob(
+              widget.jobId,
+              inventoryItemId: result['inventoryItemId'] as String,
+              quantityUsed: result['quantityUsed'] as int,
+            );
+        ref.invalidate(jobDetailProvider(widget.jobId));
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Part usage failed: $e'), backgroundColor: AppColors.error),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isActionLoading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final jobAsync = ref.watch(jobDetailProvider(widget.jobId));
+    final authState = ref.watch(authProvider);
+    final isOwner = authState.isOwner;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Job Details & Workflow'),
+      ),
+      body: jobAsync.when(
+        loading: () => const LoadingIndicator(message: 'Loading job execution sheet...'),
+        error: (err, _) => Center(child: Text('Error loading job: $err')),
+        data: (job) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Status & Header Card
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Status: ${job.status.replaceAll('_', ' ')}',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                          ),
+                          StatusBadge.fromJobStatus(job.status),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        job.description,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                      const Divider(height: 24),
+                      _DetailItem(label: 'Customer', value: job.customerName ?? 'Customer'),
+                      if (job.customerPhone != null) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '+91 ${job.customerPhone}',
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.primary),
+                            ),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                elevation: 0,
+                              ),
+                              icon: const Icon(Icons.call, size: 15),
+                              label: const Text('Call'),
+                              onPressed: () => _makeCall(job.customerPhone!),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (job.customerAddress != null)
+                        _DetailItem(label: 'Address', value: job.customerAddress!),
+                      if (job.unitBrand != null)
+                        _DetailItem(label: 'RO Purifier', value: '${job.unitBrand} ${job.unitModel ?? ""}'),
+                      _DetailItem(label: 'Scheduled Time', value: DateFormatter.formatDateTime(job.scheduledAt)),
+                      _DetailItem(label: 'Technician Assigned', value: job.technicianName ?? 'Unassigned'),
+                      _DetailItem(label: 'AMC Covered', value: job.amcCovered ? 'Yes (Contract Visit)' : 'No'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // FSM Workflow Action Buttons
+                if (!job.isTerminal) ...[
+                  const Text(
+                    'Available Actions',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // If SCHEDULED
+                  if (job.status == 'SCHEDULED') ...[
+                    if (isOwner) ...[
+                      AppButton(
+                        text: 'Assign Technician',
+                        icon: Icons.person_pin_rounded,
+                        isLoading: _isActionLoading,
+                        onPressed: _handleAssignTechnician,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    AppButton(
+                      text: 'Start Service',
+                      icon: Icons.play_arrow_rounded,
+                      isLoading: _isActionLoading,
+                      onPressed: _handleStartJob,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppButton(
+                            text: 'Request Reschedule',
+                            variant: AppButtonVariant.secondary,
+                            isLoading: _isActionLoading,
+                            onPressed: _handleRequestReschedule,
+                          ),
+                        ),
+                        if (isOwner) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppButton(
+                              text: 'Cancel Job',
+                              variant: AppButtonVariant.destructive,
+                              isLoading: _isActionLoading,
+                              onPressed: _handleCancelJob,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+
+                  // If ASSIGNED
+                  if (job.status == 'ASSIGNED') ...[
+                    AppButton(
+                      text: 'Start Service (In Progress)',
+                      icon: Icons.play_arrow_rounded,
+                      isLoading: _isActionLoading,
+                      onPressed: _handleStartJob,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppButton(
+                            text: 'Request Reschedule',
+                            variant: AppButtonVariant.secondary,
+                            isLoading: _isActionLoading,
+                            onPressed: _handleRequestReschedule,
+                          ),
+                        ),
+                        if (isOwner) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppButton(
+                              text: 'Cancel Job',
+                              variant: AppButtonVariant.destructive,
+                              isLoading: _isActionLoading,
+                              onPressed: _handleCancelJob,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+
+                  // If IN_PROGRESS
+                  if (job.status == 'IN_PROGRESS') ...[
+                    AppButton(
+                      text: 'Complete Service',
+                      icon: Icons.check_circle_rounded,
+                      isLoading: _isActionLoading,
+                      onPressed: _handleCompleteJob,
+                    ),
+                    const SizedBox(height: 10),
+                    AppButton(
+                      text: '+ Record Parts Consumed',
+                      variant: AppButtonVariant.secondary,
+                      icon: Icons.add_circle_outline,
+                      isLoading: _isActionLoading,
+                      onPressed: _handleAddPart,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppButton(
+                            text: 'Request Reschedule',
+                            variant: AppButtonVariant.secondary,
+                            isLoading: _isActionLoading,
+                            onPressed: _handleRequestReschedule,
+                          ),
+                        ),
+                        if (isOwner) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppButton(
+                              text: 'Cancel Job',
+                              variant: AppButtonVariant.destructive,
+                              isLoading: _isActionLoading,
+                              onPressed: _handleCancelJob,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+
+                  // If RESCHEDULE_REQUIRED (Owner only sets new date)
+                  if (job.status == 'RESCHEDULE_REQUIRED') ...[
+                    if (isOwner) ...[
+                      AppButton(
+                        text: 'Set New Schedule (Owner)',
+                        icon: Icons.calendar_month_rounded,
+                        isLoading: _isActionLoading,
+                        onPressed: () => _handleOwnerReschedule(job.scheduledAt),
+                      ),
+                      const SizedBox(height: 10),
+                      AppButton(
+                        text: 'Cancel Job',
+                        variant: AppButtonVariant.destructive,
+                        isLoading: _isActionLoading,
+                        onPressed: _handleCancelJob,
+                      ),
+                    ] else ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.warningBorder),
+                        ),
+                        child: const Text(
+                          'Reschedule request has been submitted. Waiting for business owner to confirm the new appointment slot.',
+                          style: TextStyle(color: Color(0xFF92400E), fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 24),
+                ] else ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: job.status == 'COMPLETED' ? AppColors.successBg : AppColors.errorBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: job.status == 'COMPLETED' ? AppColors.successBorder : AppColors.errorBorder,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          job.status == 'COMPLETED' ? Icons.check_circle_outline : Icons.cancel_outlined,
+                          color: job.status == 'COMPLETED' ? AppColors.success : AppColors.error,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            job.status == 'COMPLETED'
+                                ? 'This job was completed successfully and is terminal.'
+                                : 'This job was cancelled and is terminal.',
+                            style: TextStyle(
+                              color: job.status == 'COMPLETED' ? AppColors.success : AppColors.error,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+
+                // Parts Consumed on this Job
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Parts Consumed on Job',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    if (job.status == 'IN_PROGRESS')
+                      TextButton(
+                        onPressed: _handleAddPart,
+                        child: const Text('+ Add Part'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                if (job.partsUsed.isEmpty)
+                  AppCard(
+                    padding: const EdgeInsets.all(16),
+                    child: const Center(
+                      child: Text('No parts recorded for this job.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: job.partsUsed.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final part = job.partsUsed[index];
+                      return AppCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(part.itemName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                            Text('Qty: ${part.quantityUsed}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                const SizedBox(height: 24),
+
+                // Audit History Timeline
+                if (job.statusHistory.isNotEmpty) ...[
+                  const Text(
+                    'Status Audit Trail',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  AppCard(
+                    child: Column(
+                      children: job.statusHistory.map((sh) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.circle, size: 10, color: AppColors.primary),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${sh.previousStatus} → ${sh.newStatus}',
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                    ),
+                                    if (sh.reason != null && sh.reason!.isNotEmpty)
+                                      Text(
+                                        'Reason: ${sh.reason}',
+                                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      ),
+                                    Text(
+                                      DateFormatter.formatDateTime(sh.changedAt),
+                                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+
+                // Schedule History Timeline
+                if (job.scheduleHistory.isNotEmpty) ...[
+                  const Text(
+                    'Schedule Changes Audit Trail',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  AppCard(
+                    child: Column(
+                      children: job.scheduleHistory.map((sch) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${DateFormatter.formatDateTime(sch.previousScheduledAt)} → ${DateFormatter.formatDateTime(sch.newScheduledAt)}',
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                              ),
+                              Text('Reason: ${sch.reason}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                              Text(DateFormatter.formatDateTime(sch.changedAt), style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DetailItem extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _DetailItem({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 140,
+            child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+          ),
+          Expanded(
+            child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/empty_state_view.dart';
+import '../../../core/widgets/loading_indicator.dart';
+import '../../../core/widgets/confirmation_dialog.dart';
+import '../providers/technicians_provider.dart';
+
+class TechnicianListScreen extends ConsumerWidget {
+  const TechnicianListScreen({super.key});
+
+  Future<void> _makeCall(String phone) async {
+    final uri = Uri.parse('tel:$phone');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
+  Future<void> _toggleStatus(BuildContext context, WidgetRef ref, String id, bool currentlyActive) async {
+    final newStatus = currentlyActive ? 'INACTIVE' : 'ACTIVE';
+    final confirmed = await ConfirmationDialog.show(
+      context: context,
+      title: currentlyActive ? 'Deactivate Technician' : 'Activate Technician',
+      message: currentlyActive
+          ? 'Deactivating will prevent this technician from accessing the system and receiving new jobs.'
+          : 'Activate this technician for service job assignments?',
+      confirmText: currentlyActive ? 'Deactivate' : 'Activate',
+      isDestructive: currentlyActive,
+    );
+
+    if (confirmed) {
+      await ref.read(techniciansRepositoryProvider).updateStatus(id, newStatus);
+      ref.invalidate(techniciansListProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final techniciansAsync = ref.watch(techniciansListProvider);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Staff & Technicians'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            onPressed: () => ref.invalidate(techniciansListProvider),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.person_add_rounded),
+        label: const Text('Onboard Technician'),
+        onPressed: () => context.push('/technicians/create'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => ref.invalidate(techniciansListProvider),
+        child: techniciansAsync.when(
+          loading: () => const LoadingIndicator(message: 'Loading staff...'),
+          error: (err, _) => Center(child: Text('Error: $err')),
+          data: (techs) {
+            if (techs.isEmpty) {
+              return EmptyStateView(
+                icon: Icons.engineering_outlined,
+                title: 'No Technicians Onboarded',
+                subtitle: 'Add field staff to assign service tickets.',
+                actionText: 'Onboard Technician',
+                onAction: () => context.push('/technicians/create'),
+              );
+            }
+
+            return ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: techs.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final tech = techs[index];
+                return AppCard(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: tech.isActive ? AppColors.primary.withOpacity(0.1) : AppColors.surfaceDim,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.engineering_rounded,
+                          color: tech.isActive ? AppColors.primary : AppColors.textMuted,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  tech.name,
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: tech.isActive ? AppColors.successBg : AppColors.errorBg,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    tech.status,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: tech.isActive ? AppColors.success : AppColors.error,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text('+91 ${tech.phone}', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                            Text(tech.email, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.phone_outlined, color: AppColors.primary, size: 20),
+                        onPressed: () => _makeCall(tech.phone),
+                      ),
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert, size: 20, color: AppColors.textSecondary),
+                        onSelected: (val) {
+                          if (val == 'toggle_status') {
+                            _toggleStatus(context, ref, tech.membershipId, tech.isActive);
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: 'toggle_status',
+                            child: Text(tech.isActive ? 'Deactivate' : 'Activate'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+

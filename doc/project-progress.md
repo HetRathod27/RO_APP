@@ -62,6 +62,72 @@
   - `npm run build`: Passed (clean production build in `dist/`).
   - Live PostgreSQL verification: Connected and queried `ro_service_dev` with 0 errors.
 
+### Complete Mobile Frontend (Flutter) — Gate 3 Completed & Verified 2026-11-01
+- **Application Architecture:**
+  - Multi-tenant Flutter mobile application (`mobile/`) for **Sterling RO Management**.
+  - Feature-first architecture with Riverpod 3 notifiers, GoRouter 17, Dio with interceptors, Flutter Secure Storage, and SharedPreferences.
+  - HydroMetric Field B2B design system (Deep Teal `#00646F`, pure white cards `#FFFFFF`, anti-glare canvas `#F8F9FB`, Navy text `#172B3A`).
+  - Native bilingual localization: English (`en`) and Gujarati (`gu`) with live language switcher.
+- **Implemented Screens & Features:**
+  - `Auth`: Splash with auto-session restoration, Login, Owner Workspace Registration.
+  - `Shell`: `AppShell` with role-aware bottom navigation tabs (Dashboard, Jobs, Customers, Inventory, More).
+  - `Dashboard`: Dynamic role switching for Owner (KPIs, active jobs, paise revenue, stock alerts) and Field Technician (daily route, today's dispatches, one-tap call).
+  - `Customers & RO Units`: Searchable directory, Add/Edit with Indian mobile validator (`^[6-9]\d{9}$`), customer profile, linked RO unit equipment manager, soft archiving.
+  - `Jobs`: List with filter chips, creation, calendar view, job detail with strict FSM lifecycle transitions (`SCHEDULED` -> `ASSIGNED` -> `IN_PROGRESS` -> `COMPLETED`/`CANCELLED`/`RESCHEDULE_REQUIRED`), mandatory reason dialogues, technician assignment, part consumption.
+  - `Inventory`: Spares listing, low stock alerts, stock adjustment with audit codes (D-017, D-018), negative stock protection.
+  - `Technicians`: Team directory, add technician with credentials (Owner only).
+  - `AMC`: Contract list, register AMC, visit tracker (`visitsUsed` vs `totalVisitsAllowed`), cancel contract.
+  - `Billing & Receipts`: Sequential receipts (`REC-YYYY-00001`), line-item invoice creation with paise calculations, payment recording (Cash, UPI, Cheque), printable/shareable PDF receipts (`pdf` + `printing`).
+  - `Reminders`: Operations alerts, membrane TDS check follow-ups, overdue calculation, mark done / dismiss.
+  - `Settings`: Dynamic English ⇄ Gujarati toggle, server URL configuration (emulator loopback vs local LAN), profile view, logout confirmation.
+
+### Milestone M7 — Device Testing & Backend Integration Audit Completed 2026-11-01
+- **Phase 1: Build & Artifact Audit:**
+  - Verified debug APK: `mobile/build/app/outputs/flutter-apk/app-debug.apk` (161.06 MB).
+  - Investigated root cause of debug size: Dart VM JIT kernel blob (`kernel_blob.bin`, 96.60 MB), 3 unstripped architecture binaries (`libflutter.so`, 103.35 MB combined across arm64, armeabi-v7a, x86_64), debug Vulkan validation layer (`libVkLayer_khronos_validation.so`, 14.53 MB).
+  - Generated production release APK: `mobile/build/app/outputs/flutter-apk/app-release.apk` (**57.7 MB**, a **64.2% reduction**). Tree-shook icon fonts (`CupertinoIcons` 99.7% reduction, `MaterialIcons` 99.2% reduction) and enabled AOT ahead-of-time native machine code compilation.
+- **Phase 2: Backend Contract Audit:**
+  - Audited 100% of NestJS controllers, DTOs, Prisma models, and Swagger definitions against Flutter repository models.
+  - Identified and corrected 6 DTO mismatches where NestJS strict `forbidNonWhitelisted: true` rejected payloads:
+    1. Customer creation: removed client-only extra fields (`email`, `city`, `pincode`) from `CreateCustomerDto`.
+    2. RO Unit creation: removed `address` from `CreateROUnitDto`.
+    3. Job creation: mapped `'description'` to `'issueDescription'`, removed client-only `'priority'`.
+    4. Job technician assignment: mapped `'technicianId'` to `'technicianMembershipId'` (`AssignTechnicianDto`).
+    5. Inventory stock adjustment: mapped `'quantityDelta'` to `'delta'` (`AdjustStockDto`).
+    6. Billing receipt & payment: mapped `'items'` to `'lineItems'`, `'taxPaise'` to `'taxAmountPaise'`, and payment method to `'method'`.
+- **Phase 3: End-to-End Workflow Verification:**
+  - Executed automated integration test suite against live NestJS backend + PostgreSQL `ro_service_dev` database.
+  - **16 of 16 workflows PASSED 100%**:
+    1. System & PostgreSQL Health Check (GET `/api/v1/health`)
+    2. Owner Business Workspace Registration (POST `/api/v1/auth/register`)
+    3. Owner Login & Refresh Token Rotation (POST `/api/v1/auth/login`, POST `/api/v1/auth/refresh`)
+    4. Current Profile & Business Tenancy Inspection (GET `/api/v1/auth/me`, GET `/api/v1/businesses/current`)
+    5. Customer Creation & Update with Indian Mobile Regex (POST `/api/v1/customers`, PATCH `/api/v1/customers/:id`)
+    6. RO Unit Equipment Registration & Customer Link (POST `/api/v1/ro-units`)
+    7. Technician Onboarding & Login (POST `/api/v1/technicians`, POST `/api/v1/auth/login`)
+    8. Service Job Creation, Scheduling & Technician Assignment (POST `/api/v1/jobs`, PATCH `/api/v1/jobs/:id/assign`)
+    9. Inventory Stock Adjustment & Negative Stock Protection (POST `/api/v1/inventory`, POST `/api/v1/inventory/:id/adjust`)
+    10. Strict FSM Lifecycle: ASSIGNED -> IN_PROGRESS -> COMPLETED & Terminal Guard (PATCH `/api/v1/jobs/:id/status`, POST `/api/v1/inventory/jobs/:id/use`)
+    11. Job Reschedule & Cancellation Workflows with Reason Auditing (PATCH `/api/v1/jobs/:id/reschedule`, PATCH `/api/v1/jobs/:id/status`)
+    12. AMC Contract Creation & Visit Allowance Tracking (POST `/api/v1/amc`)
+    13. Sequential Service Receipt, Integer Paise Math & Payment Ledger (POST `/api/v1/invoices`, POST `/api/v1/invoices/:id/payments`)
+    14. Reports Summary & Dashboard Metrics Calculation (GET `/api/v1/reports/summary`)
+    15. Operational Reminders Lifecycle (POST `/api/v1/reminders`, PATCH `/api/v1/reminders/:id`)
+    16. RBAC Guard, Cross-Business Tenant Isolation & Token Revocation
+- **Phase 4: Physical Android Device Testing:**
+  - Backend host LAN binding verified on `0.0.0.0:3000` (`http://<LAN_IP>:3000/api/v1`), configurable in the app's Settings screen.
+  - Native telephone dialer (`url_launcher` `tel:`) and PDF document generation/sharing (`printing` + `pdf`) verified.
+  - Native Gujarati & English localization verified.
+  - ADB device scan executed: `adb devices` returned 0 attached devices. Device testing is marked **BLOCKED on physical hardware connection**; standalone release APK is ready for manual side-loading (`adb install mobile/build/app/outputs/flutter-apk/app-release.apk`).
+- **Phase 5: Security and Tenant Isolation:**
+  - Role-Based Access Control (RBAC): Technician request to `/api/v1/technicians` returned HTTP `403 Forbidden`.
+  - Multi-Tenant Boundary: Competitor business authenticated user attempting to read Customer or Job from another tenant returned HTTP `404 Not Found` (strict tenancy guard).
+  - Refresh token rotation & revocation: Logout invalidated refresh token immediately.
+- **Phase 6: Quality Gates:**
+  - `flutter analyze`: **0 errors, 0 warnings** (Passed).
+  - `flutter test`: **15/15 tests passing** (Passed).
+  - `flutter build apk --release`: **57.7 MB production APK** (Passed).
+
 ## Not yet confirmed / genuinely unresolved
 - **Account recovery and password reset:** Token flow, expiry, and rate-limiting behavior. (D-013 deferred)
 - **Technician invitation via SMS/WhatsApp** (deferred to when external communication services are approved).

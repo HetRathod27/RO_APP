@@ -24,6 +24,9 @@ async function bootstrap() {
     logger: process.env.NODE_ENV === 'test' ? false : ['log', 'warn', 'error'],
   });
 
+  // Enable CORS for browser clients (including Flutter Web)
+  app.enableCors();
+
   // ─── Global API prefix and versioning ─────────────────────────────────────
   const apiPrefix = process.env.API_PREFIX ?? 'api/v1';
   app.setGlobalPrefix(apiPrefix);

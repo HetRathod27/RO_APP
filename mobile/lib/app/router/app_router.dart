@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/constants/app_colors.dart';
 
 import '../../features/amc/presentation/amc_detail_screen.dart';
 import '../../features/amc/presentation/amc_list_screen.dart';
@@ -37,6 +38,37 @@ final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
+    errorBuilder: (context, state) => Scaffold(
+      appBar: AppBar(title: const Text('Navigation Error')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+              const SizedBox(height: 16),
+              Text(
+                'Page not found: ${state.uri}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                state.error?.toString() ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => context.go('/dashboard'),
+                child: const Text('Back to Dashboard'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
     routes: [
       GoRoute(
         path: '/splash',
@@ -73,6 +105,30 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/jobs',
                 builder: (context, state) => const JobListScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'create',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) {
+                      final customerId = state.uri.queryParameters['customerId'];
+                      final roUnitId = state.uri.queryParameters['roUnitId'];
+                      return CreateJobScreen(customerId: customerId, roUnitId: roUnitId);
+                    },
+                  ),
+                  GoRoute(
+                    path: 'calendar',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) => const ScheduleCalendarScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) {
+                      final jobId = state.pathParameters['id'] ?? '';
+                      return JobDetailScreen(jobId: jobId);
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -83,6 +139,31 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/customers',
                 builder: (context, state) => const CustomerListScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'create',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) => const AddEditCustomerScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) {
+                      final customerId = state.pathParameters['id'] ?? '';
+                      return CustomerDetailScreen(customerId: customerId);
+                    },
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        parentNavigatorKey: _rootNavigatorKey,
+                        builder: (context, state) {
+                          final customerId = state.pathParameters['id'];
+                          return AddEditCustomerScreen(customerId: customerId);
+                        },
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
@@ -93,6 +174,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/inventory',
                 builder: (context, state) => const InventoryListScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'create',
+                    parentNavigatorKey: _rootNavigatorKey,
+                    builder: (context, state) => const AddItemScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -109,53 +197,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      // App Sub-routes / Pushed screens
-      // Jobs
-      GoRoute(
-        path: '/jobs/create',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) {
-          final customerId = state.uri.queryParameters['customerId'];
-          final roUnitId = state.uri.queryParameters['roUnitId'];
-          return CreateJobScreen(customerId: customerId, roUnitId: roUnitId);
-        },
-      ),
-      GoRoute(
-        path: '/jobs/calendar',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ScheduleCalendarScreen(),
-      ),
-      GoRoute(
-        path: '/jobs/:id',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) {
-          final jobId = state.pathParameters['id'] ?? '';
-          return JobDetailScreen(jobId: jobId);
-        },
-      ),
-
-      // Customers
-      GoRoute(
-        path: '/customers/create',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const AddEditCustomerScreen(),
-      ),
-      GoRoute(
-        path: '/customers/:id',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) {
-          final customerId = state.pathParameters['id'] ?? '';
-          return CustomerDetailScreen(customerId: customerId);
-        },
-      ),
-      GoRoute(
-        path: '/customers/:id/edit',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) {
-          final customerId = state.pathParameters['id'];
-          return AddEditCustomerScreen(customerId: customerId);
-        },
-      ),
 
       // RO Units
       GoRoute(
@@ -184,12 +225,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // Inventory
-      GoRoute(
-        path: '/inventory/create',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const AddItemScreen(),
-      ),
 
       // Technicians
       GoRoute(

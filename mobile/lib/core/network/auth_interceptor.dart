@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import '../storage/secure_storage_service.dart';
 import '../constants/api_endpoints.dart';
@@ -5,7 +6,7 @@ import '../constants/api_endpoints.dart';
 class AuthInterceptor extends Interceptor {
   final Dio dio;
   final void Function()? onSessionExpired;
-  bool _isRefreshing = false;
+  Completer<String?>? _refreshCompleter;
 
   AuthInterceptor({required this.dio, this.onSessionExpired});
 
@@ -38,11 +39,26 @@ class AuthInterceptor extends Interceptor {
     final isLoginRoute = err.requestOptions.path.contains(ApiEndpoints.login);
 
     if (isAuthError && !isRefreshRoute && !isLoginRoute) {
-      if (!_isRefreshing) {
-        _isRefreshing = true;
+      if (_refreshCompleter != null && !_refreshCompleter!.isCompleted) {
+        // Another concurrent request is already refreshing tokens. Wait for it.
+        try {
+          final newToken = await _refreshCompleter!.future;
+          if (newToken != null && newToken.isNotEmpty) {
+            final retryOptions = err.requestOptions;
+            retryOptions.headers['Authorization'] = 'Bearer $newToken';
+            final retryResponse = await dio.fetch(retryOptions);
+            return handler.resolve(retryResponse);
+          }
+        } catch (_) {
+          return handler.next(err);
+        }
+      } else {
+        _refreshCompleter = Completer<String?>();
         try {
           final refreshToken = await StorageService.getRefreshToken();
           if (refreshToken == null || refreshToken.isEmpty) {
+            _refreshCompleter?.complete(null);
+            _refreshCompleter = null;
             await StorageService.clearSession();
             onSessionExpired?.call();
             return handler.reject(err);
@@ -65,7 +81,8 @@ class AuthInterceptor extends Interceptor {
                 refreshToken: newRefreshToken,
               );
 
-              _isRefreshing = false;
+              _refreshCompleter?.complete(newAccessToken);
+              _refreshCompleter = null;
 
               // Retry original request with newly acquired access token
               final retryOptions = err.requestOptions;
@@ -74,13 +91,15 @@ class AuthInterceptor extends Interceptor {
               return handler.resolve(retryResponse);
             }
           }
+
+          _refreshCompleter?.complete(null);
+          _refreshCompleter = null;
         } catch (_) {
-          _isRefreshing = false;
+          _refreshCompleter?.complete(null);
+          _refreshCompleter = null;
           await StorageService.clearSession();
           onSessionExpired?.call();
           return handler.reject(err);
-        } finally {
-          _isRefreshing = false;
         }
       }
     }
@@ -88,4 +107,3 @@ class AuthInterceptor extends Interceptor {
     return handler.next(err);
   }
 }
-

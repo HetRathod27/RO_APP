@@ -49,6 +49,16 @@ class CustomerDetailScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Customer Details'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/customers');
+            }
+          },
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit_outlined),
@@ -62,7 +72,36 @@ class CustomerDetailScreen extends ConsumerWidget {
       ),
       body: customerAsync.when(
         loading: () => const LoadingIndicator(message: 'Loading customer profile...'),
-        error: (err, _) => Center(child: Text('Error: $err')),
+        error: (err, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                const SizedBox(height: 12),
+                const Text(
+                  'Failed to load customer profile',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  err.toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    ref.invalidate(customerDetailProvider(customerId));
+                    ref.invalidate(roUnitsByCustomerProvider(customerId));
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
         data: (customer) {
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),

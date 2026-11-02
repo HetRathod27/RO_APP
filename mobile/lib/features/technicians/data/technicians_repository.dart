@@ -9,15 +9,20 @@ class TechniciansRepository {
 
   Future<List<TechnicianModel>> getTechnicians() async {
     final response = await apiClient.get(ApiEndpoints.technicians);
-    if (response is List) {
-      return response.map((e) => TechnicianModel.fromJson(e)).toList();
+    final rawList = response is List
+        ? response
+        : (response is Map ? (response['items'] ?? response['data']) : null);
+    if (rawList is List) {
+      return rawList
+          .map((e) => TechnicianModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     }
     return [];
   }
 
   Future<TechnicianModel> getTechnicianById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.technicians}/$id');
-    return TechnicianModel.fromJson(response);
+    return TechnicianModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<TechnicianModel> createTechnician({
@@ -35,7 +40,7 @@ class TechniciansRepository {
         'phone': phone.trim(),
       },
     );
-    return TechnicianModel.fromJson(response);
+    return TechnicianModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<TechnicianModel> updateStatus(String id, String status) async {
@@ -43,7 +48,7 @@ class TechniciansRepository {
       '${ApiEndpoints.technicians}/$id',
       data: {'status': status},
     );
-    return TechnicianModel.fromJson(response);
+    return TechnicianModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 }
 

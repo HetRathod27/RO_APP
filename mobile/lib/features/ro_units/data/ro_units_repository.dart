@@ -19,15 +19,20 @@ class ROUnitsRepository {
       },
     );
 
-    if (response is List) {
-      return response.map((e) => ROUnitModel.fromJson(e)).toList();
+    final rawList = response is List
+        ? response
+        : (response is Map ? (response['items'] ?? response['data']) : null);
+    if (rawList is List) {
+      return rawList
+          .map((e) => ROUnitModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     }
     return [];
   }
 
   Future<ROUnitModel> getROUnitById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.roUnits}/$id');
-    return ROUnitModel.fromJson(response);
+    return ROUnitModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<ROUnitModel> createROUnit(ROUnitModel unit) async {
@@ -35,7 +40,7 @@ class ROUnitsRepository {
       ApiEndpoints.roUnits,
       data: unit.toJson(),
     );
-    return ROUnitModel.fromJson(response);
+    return ROUnitModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<ROUnitModel> updateROUnit(String id, ROUnitModel unit) async {
@@ -43,7 +48,7 @@ class ROUnitsRepository {
       '${ApiEndpoints.roUnits}/$id',
       data: unit.toJson(),
     );
-    return ROUnitModel.fromJson(response);
+    return ROUnitModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<void> archiveROUnit(String id) async {

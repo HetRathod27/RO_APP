@@ -25,17 +25,20 @@ class JobsRepository {
       },
     );
 
-    if (response is List) {
-      return response.map((e) => JobModel.fromJson(e)).toList();
-    } else if (response is Map && response['data'] is List) {
-      return (response['data'] as List).map((e) => JobModel.fromJson(e)).toList();
+    final rawList = response is List
+        ? response
+        : (response is Map ? (response['items'] ?? response['data']) : null);
+    if (rawList is List) {
+      return rawList
+          .map((e) => JobModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     }
     return [];
   }
 
   Future<JobModel> getJobById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.jobs}/$id');
-    return JobModel.fromJson(response);
+    return JobModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<JobModel> createJob(JobModel job) async {
@@ -43,7 +46,7 @@ class JobsRepository {
       ApiEndpoints.jobs,
       data: job.toJson(),
     );
-    return JobModel.fromJson(response);
+    return JobModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<JobModel> updateStatus(
@@ -58,7 +61,7 @@ class JobsRepository {
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       },
     );
-    return JobModel.fromJson(response);
+    return JobModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<JobModel> reschedule(
@@ -73,7 +76,7 @@ class JobsRepository {
         'reason': reason.trim(),
       },
     );
-    return JobModel.fromJson(response);
+    return JobModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<JobModel> assignTechnician(
@@ -84,7 +87,7 @@ class JobsRepository {
       ApiEndpoints.jobAssign(id),
       data: {'technicianMembershipId': technicianId},
     );
-    return JobModel.fromJson(response);
+    return JobModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<void> usePartOnJob(

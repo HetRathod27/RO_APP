@@ -15,17 +15,20 @@ class RemindersRepository {
       },
     );
 
-    if (response is List) {
-      return response.map((e) => ReminderModel.fromJson(e)).toList();
-    } else if (response is Map && response['data'] is List) {
-      return (response['data'] as List).map((e) => ReminderModel.fromJson(e)).toList();
+    final rawList = response is List
+        ? response
+        : (response is Map ? (response['items'] ?? response['data']) : null);
+    if (rawList is List) {
+      return rawList
+          .map((e) => ReminderModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     }
     return [];
   }
 
   Future<ReminderModel> getReminderById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.reminders}/$id');
-    return ReminderModel.fromJson(response);
+    return ReminderModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<ReminderModel> createReminder({
@@ -45,7 +48,7 @@ class RemindersRepository {
         if (serviceJobId != null && serviceJobId.isNotEmpty) 'serviceJobId': serviceJobId,
       },
     );
-    return ReminderModel.fromJson(response);
+    return ReminderModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<ReminderModel> updateReminder(

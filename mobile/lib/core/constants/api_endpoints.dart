@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
+
 class ApiEndpoints {
-  // Configurable base URL: 10.0.2.2 is Android emulator host loopback
-  static const String defaultBaseUrl = 'http://10.0.2.2:3000/api/v1';
+  // Configurable base URL: localhost for Chrome/Web, 10.0.2.2 for Android emulator
+  static String get defaultBaseUrl =>
+      kIsWeb ? 'http://localhost:3000/api/v1' : 'http://10.0.2.2:3000/api/v1';
 
   // Auth
   static const String register = '/auth/register';

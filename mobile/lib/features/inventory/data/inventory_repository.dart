@@ -19,17 +19,20 @@ class InventoryRepository {
       },
     );
 
-    if (response is List) {
-      return response.map((e) => InventoryItemModel.fromJson(e)).toList();
-    } else if (response is Map && response['data'] is List) {
-      return (response['data'] as List).map((e) => InventoryItemModel.fromJson(e)).toList();
+    final rawList = response is List
+        ? response
+        : (response is Map ? (response['items'] ?? response['data']) : null);
+    if (rawList is List) {
+      return rawList
+          .map((e) => InventoryItemModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     }
     return [];
   }
 
   Future<InventoryItemModel> getItemById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.inventory}/$id');
-    return InventoryItemModel.fromJson(response);
+    return InventoryItemModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<InventoryItemModel> createItem(InventoryItemModel item) async {
@@ -37,7 +40,7 @@ class InventoryRepository {
       ApiEndpoints.inventory,
       data: item.toJson(),
     );
-    return InventoryItemModel.fromJson(response);
+    return InventoryItemModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<void> adjustStock(

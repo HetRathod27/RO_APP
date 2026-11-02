@@ -19,17 +19,20 @@ class AMCRepository {
       },
     );
 
-    if (response is List) {
-      return response.map((e) => AMCModel.fromJson(e)).toList();
-    } else if (response is Map && response['data'] is List) {
-      return (response['data'] as List).map((e) => AMCModel.fromJson(e)).toList();
+    final rawList = response is List
+        ? response
+        : (response is Map ? (response['items'] ?? response['data']) : null);
+    if (rawList is List) {
+      return rawList
+          .map((e) => AMCModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     }
     return [];
   }
 
   Future<AMCModel> getContractById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.amc}/$id');
-    return AMCModel.fromJson(response);
+    return AMCModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<AMCModel> createContract(AMCModel contract) async {
@@ -37,7 +40,7 @@ class AMCRepository {
       ApiEndpoints.amc,
       data: contract.toJson(),
     );
-    return AMCModel.fromJson(response);
+    return AMCModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<AMCModel> updateContract(String id, {String? status, String? notes}) async {
@@ -48,7 +51,7 @@ class AMCRepository {
         if (notes != null) 'notes': notes,
       },
     );
-    return AMCModel.fromJson(response);
+    return AMCModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 }
 

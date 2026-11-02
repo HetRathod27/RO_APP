@@ -23,17 +23,20 @@ class CustomersRepository {
       },
     );
 
-    if (response is List) {
-      return response.map((e) => CustomerModel.fromJson(e)).toList();
-    } else if (response is Map && response['data'] is List) {
-      return (response['data'] as List).map((e) => CustomerModel.fromJson(e)).toList();
+    final rawList = response is List
+        ? response
+        : (response is Map ? (response['items'] ?? response['data']) : null);
+    if (rawList is List) {
+      return rawList
+          .map((e) => CustomerModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     }
     return [];
   }
 
   Future<CustomerModel> getCustomerById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.customers}/$id');
-    return CustomerModel.fromJson(response);
+    return CustomerModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<CustomerModel> createCustomer(CustomerModel customer) async {
@@ -41,7 +44,7 @@ class CustomersRepository {
       ApiEndpoints.customers,
       data: customer.toJson(),
     );
-    return CustomerModel.fromJson(response);
+    return CustomerModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<CustomerModel> updateCustomer(String id, CustomerModel customer) async {
@@ -49,7 +52,7 @@ class CustomersRepository {
       '${ApiEndpoints.customers}/$id',
       data: customer.toJson(),
     );
-    return CustomerModel.fromJson(response);
+    return CustomerModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
   Future<void> archiveCustomer(String id) async {

@@ -255,13 +255,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    AppButton(
-                      text: 'Start Service',
-                      icon: Icons.play_arrow_rounded,
-                      isLoading: _isActionLoading,
-                      onPressed: _handleStartJob,
-                    ),
-                    const SizedBox(height: 10),
+
                     Row(
                       children: [
                         Expanded(

@@ -107,7 +107,7 @@ class CustomerListScreen extends ConsumerWidget {
                     itemBuilder: (context, index) {
                       final customer = customers[index];
                       return AppCard(
-                        onTap: () => context.go('/customers/${customer.id}'),
+                        onTap: () => context.push('/customers/${customer.id}'),
                         child: Row(
                           children: [
                             Container(

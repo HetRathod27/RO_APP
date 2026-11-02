@@ -21,9 +21,12 @@ class AuthInterceptor extends Interceptor {
       return handler.next(options);
     }
 
-    final token = await StorageService.getAccessToken();
-    if (token != null && token.isNotEmpty) {
-      options.headers['Authorization'] = 'Bearer $token';
+    if (!options.headers.containsKey('Authorization') ||
+        options.headers['Authorization'] == null) {
+      final token = await StorageService.getAccessToken();
+      if (token != null && token.isNotEmpty) {
+        options.headers['Authorization'] = 'Bearer $token';
+      }
     }
     return handler.next(options);
   }

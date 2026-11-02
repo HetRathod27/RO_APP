@@ -168,7 +168,9 @@ class CustomerDetailScreen extends ConsumerWidget {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
+                              minimumSize: Size.zero,
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               elevation: 0,
                             ),

@@ -204,7 +204,9 @@ class InventoryListScreen extends ConsumerWidget {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
+                                minimumSize: Size.zero,
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 elevation: 0,
                               ),

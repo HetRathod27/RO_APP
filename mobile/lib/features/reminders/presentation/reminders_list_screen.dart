@@ -212,7 +212,9 @@ class _ReminderCard extends ConsumerWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.success,
                     foregroundColor: Colors.white,
+                    minimumSize: Size.zero,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
               ],

@@ -212,7 +212,9 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
+                                minimumSize: Size.zero,
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 elevation: 0,
                               ),

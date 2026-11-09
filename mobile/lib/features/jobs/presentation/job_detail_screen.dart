@@ -463,7 +463,15 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(part.itemName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                            Expanded(
+                              child: Text(
+                                part.itemName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             Text('Qty: ${part.quantityUsed}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
                           ],
                         ),

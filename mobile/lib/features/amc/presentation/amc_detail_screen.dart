@@ -57,10 +57,15 @@ class AMCDetailScreen extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            amc.customerName ?? 'Customer Contract',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                          Expanded(
+                            child: Text(
+                              amc.customerName ?? 'Customer Contract',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           StatusBadge.fromAMCStatus(amc.status),
                         ],
                       ),

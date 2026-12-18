@@ -1,0 +1,128 @@
+const Map<String, String> enStrings = {
+  // App
+  'app_title': 'Sterling RO Management',
+  'tagline': 'Enterprise Field Service Platform',
+
+  // Common
+  'save': 'Save',
+  'cancel': 'Cancel',
+  'delete': 'Delete',
+  'archive': 'Archive',
+  'edit': 'Edit',
+  'confirm': 'Confirm',
+  'search': 'Search...',
+  'loading': 'Loading...',
+  'retry': 'Retry',
+  'close': 'Close',
+  'back': 'Back',
+  'actions': 'Actions',
+  'status': 'Status',
+  'date': 'Date',
+  'time': 'Time',
+  'notes': 'Notes',
+  'optional': 'Optional',
+  'required': 'Required',
+  'no_data': 'No records found',
+  'filter': 'Filter',
+  'all': 'All',
+  'view_all': 'View All',
+
+  // Auth
+  'login': 'Login',
+  'register': 'Register Business',
+  'email': 'Email Address',
+  'password': 'Password',
+  'business_name': 'Business Name',
+  'owner_name': 'Your Full Name',
+  'phone': 'Mobile Number',
+  'dont_have_account': "Don't have an account? Register",
+  'already_have_account': 'Already registered? Login',
+  'login_subtitle': 'Sign in to manage your RO service operations',
+  'register_subtitle': 'Create your business workspace',
+  'logout': 'Logout',
+  'logout_confirm': 'Are you sure you want to log out?',
+
+  // Navigation
+  'nav_dashboard': 'Dashboard',
+  'nav_jobs': 'Jobs',
+  'nav_customers': 'Customers',
+  'nav_inventory': 'Inventory',
+  'nav_more': 'More',
+
+  // Dashboard
+  'metrics_title': 'Operations Overview',
+  'total_customers': 'Customers',
+  'total_units': 'RO Units',
+  'active_jobs': 'Active Jobs',
+  'monthly_revenue': 'Month Revenue',
+  'pending_amount': 'Pending Payments',
+  'active_amc': 'Active AMCs',
+  'low_stock_alerts': 'Low Stock Parts',
+  'todays_schedule': "Today's Schedule",
+  'quick_actions': 'Quick Actions',
+  'new_job': 'New Job',
+  'add_customer': 'Add Customer',
+  'record_receipt': 'New Receipt',
+
+  // Jobs
+  'jobs_title': 'Service Jobs',
+  'job_details': 'Job Details',
+  'schedule_job': 'Schedule Job',
+  'assigned_tech': 'Technician',
+  'scheduled_at': 'Scheduled For',
+  'amc_covered': 'AMC Covered',
+  'start_job': 'Start Service',
+  'complete_job': 'Complete Service',
+  'request_reschedule': 'Request Reschedule',
+  'reschedule_job': 'Reschedule Job',
+  'cancel_job': 'Cancel Job',
+  'assign_technician': 'Assign Technician',
+  'reason_mandatory': 'Reason is mandatory',
+  'parts_used': 'Parts Consumed',
+  'add_part': 'Add Part',
+
+  // Customers & Units
+  'customers_title': 'Customers',
+  'customer_details': 'Customer Details',
+  'linked_units': 'Installed RO Units',
+  'add_unit': 'Add RO Unit',
+  'brand': 'Brand',
+  'model': 'Model',
+  'serial_number': 'Serial Number',
+  'installation_date': 'Installation Date',
+  'address': 'Service Address',
+  'city': 'City',
+  'pincode': 'Pincode',
+
+  // Inventory
+  'inventory_title': 'Parts & Spares',
+  'stock_quantity': 'Stock Available',
+  'unit_price': 'Unit Price',
+  'adjust_stock': 'Adjust Stock',
+  'low_stock': 'Low Stock',
+
+  // AMC
+  'amc_title': 'AMC Contracts',
+  'new_amc': 'New AMC Contract',
+  'visits_allowed': 'Total Visits',
+  'visits_used': 'Visits Used',
+  'start_date': 'Start Date',
+  'end_date': 'End Date',
+
+  // Billing
+  'billing_title': 'Receipts & Billing',
+  'new_receipt': 'Generate Receipt',
+  'total_amount': 'Total Amount',
+  'paid_amount': 'Paid Amount',
+  'balance_amount': 'Balance Due',
+  'record_payment': 'Record Payment',
+  'print_receipt': 'Print / Share PDF',
+
+  // Settings
+  'settings_title': 'Settings',
+  'language': 'Language',
+  'english': 'English',
+  'gujarati': 'ગુજરાતી (Gujarati)',
+  'api_url': 'Server URL (Development)',
+};
+

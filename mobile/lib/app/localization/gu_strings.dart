@@ -1,0 +1,128 @@
+const Map<String, String> guStrings = {
+  // App
+  'app_title': 'સ્ટર્લિંગ આર.ઓ. મેનેજમેન્ટ',
+  'tagline': 'એન્ટરપ્રાઇઝ ફિલ્ડ સર્વિસ પ્લેટફોર્મ',
+
+  // Common
+  'save': 'સાચવો',
+  'cancel': 'રદ કરો',
+  'delete': 'કાઢી નાખો',
+  'archive': 'આર્કાઇવ કરો',
+  'edit': 'ફેરફાર કરો',
+  'confirm': 'ખાતરી કરો',
+  'search': 'શોધો...',
+  'loading': 'લોડ થઈ રહ્યું છે...',
+  'retry': 'ફરી પ્રયાસ કરો',
+  'close': 'બંધ કરો',
+  'back': 'પાછા જાઓ',
+  'actions': 'ક્રિયાઓ',
+  'status': 'સ્થિતિ',
+  'date': 'તારીખ',
+  'time': 'સમય',
+  'notes': 'નોંધ',
+  'optional': 'વૈકલ્પિક',
+  'required': 'જરૂરી',
+  'no_data': 'કોઈ રેકોર્ડ મળ્યો નથી',
+  'filter': 'ફિલ્ટર',
+  'all': 'બધા',
+  'view_all': 'બધું જુઓ',
+
+  // Auth
+  'login': 'લોગ ઇન',
+  'register': 'વ્યવસાય નોંધણી',
+  'email': 'ઈમેલ એડ્રેસ',
+  'password': 'પાસવર્ડ',
+  'business_name': 'વ્યવસાયનું નામ',
+  'owner_name': 'તમારું પૂરું નામ',
+  'phone': 'મોબાઈલ નંબર',
+  'dont_have_account': 'ખાતું નથી? નોંધણી કરો',
+  'already_have_account': 'પહેલેથી નોંધાયેલ છો? લોગ ઇન કરો',
+  'login_subtitle': 'તમારા આર.ઓ. સર્વિસ કામગીરીનું સંચાલન કરવા સાઇન ઇન કરો',
+  'register_subtitle': 'તમારો બિઝનેસ વર્કસ્પેસ બનાવો',
+  'logout': 'લોગ આઉટ',
+  'logout_confirm': 'શું તમે ખરેખર લોગ આઉટ કરવા માંગો છો?',
+
+  // Navigation
+  'nav_dashboard': 'ડેશબોર્ડ',
+  'nav_jobs': 'સર્વિસ કામો',
+  'nav_customers': 'ગ્રાહકો',
+  'nav_inventory': 'ઇન્વેન્ટરી',
+  'nav_more': 'વધુ',
+
+  // Dashboard
+  'metrics_title': 'કામગીરીનો ઓવરવ્યૂ',
+  'total_customers': 'કુલ ગ્રાહકો',
+  'total_units': 'આર.ઓ. યુનિટ્સ',
+  'active_jobs': 'ચાલુ કામો',
+  'monthly_revenue': 'માસિક આવક',
+  'pending_amount': 'બાકી લેણી રકમ',
+  'active_amc': 'સક્રિય AMC',
+  'low_stock_alerts': 'ઓછો સ્ટોક',
+  'todays_schedule': 'આજનું સમયપત્રક',
+  'quick_actions': 'ઝડપી ક્રિયાઓ',
+  'new_job': 'નવું કામ',
+  'add_customer': 'ગ્રાહક ઉમેરો',
+  'record_receipt': 'નવી રસીદ',
+
+  // Jobs
+  'jobs_title': 'સર્વિસ કામો',
+  'job_details': 'કામની વિગતો',
+  'schedule_job': 'કામ શેડ્યૂલ કરો',
+  'assigned_tech': 'ટેકનિશિયન',
+  'scheduled_at': 'શેડ્યૂલ કરેલ સમય',
+  'amc_covered': 'AMC હેઠળ',
+  'start_job': 'કામ શરૂ કરો',
+  'complete_job': 'કામ પૂર્ણ કરો',
+  'request_reschedule': 'પુનઃશેડ્યૂલ વિનંતી',
+  'reschedule_job': 'નવો સમય નક્કી કરો',
+  'cancel_job': 'કામ રદ કરો',
+  'assign_technician': 'ટેકનિશિયન સોંપો',
+  'reason_mandatory': 'કારણ આપવું ફરજિયાત છે',
+  'parts_used': 'વપરાયેલ પાર્ટ્સ',
+  'add_part': 'પાર્ટ ઉમેરો',
+
+  // Customers & Units
+  'customers_title': 'ગ્રાહકો',
+  'customer_details': 'ગ્રાહકની વિગત',
+  'linked_units': 'ઇન્સ્ટોલ કરેલ RO યુનિટ',
+  'add_unit': 'RO યુનિટ ઉમેરો',
+  'brand': 'બ્રાન્ડ',
+  'model': 'મોડેલ',
+  'serial_number': 'સીરીયલ નંબર',
+  'installation_date': 'ઇન્સ્ટોલેશન તારીખ',
+  'address': 'સરનામું',
+  'city': 'શહેર',
+  'pincode': 'પીનકોડ',
+
+  // Inventory
+  'inventory_title': 'સ્પેરપાર્ટ્સ અને સ્ટોક',
+  'stock_quantity': 'ઉપલબ્ધ સ્ટોક',
+  'unit_price': 'એકમ દીઠ ભાવ',
+  'adjust_stock': 'સ્ટોક એડજસ્ટ કરો',
+  'low_stock': 'ઓછો સ્ટોક',
+
+  // AMC
+  'amc_title': 'AMC કરાર',
+  'new_amc': 'નવો AMC કરાર',
+  'visits_allowed': 'કુલ મુલાકાતો',
+  'visits_used': 'વપરાયેલ મુલાકાતો',
+  'start_date': 'શરૂઆત તારીખ',
+  'end_date': 'સમાપ્તિ તારીખ',
+
+  // Billing
+  'billing_title': 'રસીદ અને બિલિંગ',
+  'new_receipt': 'રસીદ બનાવો',
+  'total_amount': 'કુલ રકમ',
+  'paid_amount': 'ચૂકવેલ રકમ',
+  'balance_amount': 'બાકી રકમ',
+  'record_payment': 'પેમેન્ટ નોંધો',
+  'print_receipt': 'પ્રિન્ટ / PDF શેર કરો',
+
+  // Settings
+  'settings_title': 'સેટિંગ્સ',
+  'language': 'ભાષા',
+  'english': 'English (અંગ્રેજી)',
+  'gujarati': 'ગુજરાતી',
+  'api_url': 'સર્વર URL (ડેવલપમેન્ટ)',
+};
+

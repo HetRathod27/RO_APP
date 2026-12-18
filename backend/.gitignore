@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+coverage/
+
+# Environment files — never commit real credentials
+.env
+.env.local
+.env.*.local
+.env.test
+.env.production
+
+# Prisma generated client (regenerated from schema)
+# Keep prisma/schema.prisma and prisma/migrations/ in version control
+# Do NOT commit generated client binaries
+prisma/generated/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/settings.json
+.idea/
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Jest
+jest_html_reporters.html

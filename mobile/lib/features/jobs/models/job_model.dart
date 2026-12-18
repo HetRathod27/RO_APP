@@ -1,0 +1,213 @@
+class JobModel {
+  final String id;
+  final String customerId;
+  final String? roUnitId;
+  final String? technicianId;
+  final String status; // SCHEDULED, ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED, RESCHEDULE_REQUIRED
+  final String priority; // LOW, MEDIUM, HIGH, URGENT
+  final String description;
+  final DateTime scheduledAt;
+  final DateTime? completedAt;
+  final bool amcCovered;
+  final DateTime? createdAt;
+
+  // Joined metadata
+  final String? customerName;
+  final String? customerPhone;
+  final String? customerAddress;
+  final String? unitBrand;
+  final String? unitModel;
+  final String? technicianName;
+
+  final List<JobPartUsageModel> partsUsed;
+  final List<JobStatusHistoryModel> statusHistory;
+  final List<JobScheduleHistoryModel> scheduleHistory;
+
+  JobModel({
+    required this.id,
+    required this.customerId,
+    this.roUnitId,
+    this.technicianId,
+    required this.status,
+    required this.priority,
+    required this.description,
+    required this.scheduledAt,
+    this.completedAt,
+    this.amcCovered = false,
+    this.createdAt,
+    this.customerName,
+    this.customerPhone,
+    this.customerAddress,
+    this.unitBrand,
+    this.unitModel,
+    this.technicianName,
+    this.partsUsed = const [],
+    this.statusHistory = const [],
+    this.scheduleHistory = const [],
+  });
+
+  bool get isTerminal => status == 'COMPLETED' || status == 'CANCELLED';
+  bool get isScheduled => status == 'SCHEDULED';
+  bool get isAssigned => status == 'ASSIGNED';
+  bool get isInProgress => status == 'IN_PROGRESS';
+  bool get isCompleted => status == 'COMPLETED';
+  bool get isCancelled => status == 'CANCELLED';
+  bool get isRescheduleRequired => status == 'RESCHEDULE_REQUIRED';
+
+  factory JobModel.fromJson(Map<String, dynamic> json) {
+    String? cName;
+    String? cPhone;
+    String? cAddress;
+    if (json['customer'] is Map) {
+      cName = json['customer']['name']?.toString();
+      cPhone = json['customer']['phone']?.toString();
+      cAddress = json['customer']['address']?.toString();
+    }
+
+    String? uBrand;
+    String? uModel;
+    if (json['roUnit'] is Map) {
+      uBrand = json['roUnit']['brand']?.toString();
+      uModel = json['roUnit']['model']?.toString();
+    }
+
+    String? tName;
+    if (json['technician'] is Map && json['technician']['user'] is Map) {
+      tName = json['technician']['user']['name']?.toString();
+    }
+
+    List<JobPartUsageModel> parts = [];
+    if (json['partsUsed'] is List) {
+      parts = (json['partsUsed'] as List)
+          .map((e) => JobPartUsageModel.fromJson(e))
+          .toList();
+    }
+
+    List<JobStatusHistoryModel> sHistory = [];
+    if (json['statusHistory'] is List) {
+      sHistory = (json['statusHistory'] as List)
+          .map((e) => JobStatusHistoryModel.fromJson(e))
+          .toList();
+    }
+
+    List<JobScheduleHistoryModel> schHistory = [];
+    if (json['scheduleHistory'] is List) {
+      schHistory = (json['scheduleHistory'] as List)
+          .map((e) => JobScheduleHistoryModel.fromJson(e))
+          .toList();
+    }
+
+    return JobModel(
+      id: json['id']?.toString() ?? '',
+      customerId: json['customerId']?.toString() ?? '',
+      roUnitId: json['roUnitId']?.toString(),
+      technicianId: json['technicianId']?.toString(),
+      status: json['status']?.toString() ?? 'SCHEDULED',
+      priority: json['priority']?.toString() ?? 'MEDIUM',
+      description: json['description']?.toString() ?? '',
+      scheduledAt: DateTime.tryParse(json['scheduledAt']?.toString() ?? json['scheduledDate']?.toString() ?? '') ?? DateTime.now(),
+      completedAt: json['completedAt'] != null ? DateTime.tryParse(json['completedAt'].toString()) : null,
+      amcCovered: json['amcCovered'] == true,
+      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
+      customerName: cName,
+      customerPhone: cPhone,
+      customerAddress: cAddress,
+      unitBrand: uBrand,
+      unitModel: uModel,
+      technicianName: tName,
+      partsUsed: parts,
+      statusHistory: sHistory,
+      scheduleHistory: schHistory,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'customerId': customerId,
+      if (roUnitId != null && roUnitId!.isNotEmpty) 'roUnitId': roUnitId,
+      'issueDescription': description,
+      'scheduledAt': scheduledAt.toIso8601String(),
+      if (amcCovered) 'amcCovered': true,
+    };
+  }
+}
+
+class JobPartUsageModel {
+  final String id;
+  final String inventoryItemId;
+  final String itemName;
+  final int quantityUsed;
+
+  JobPartUsageModel({
+    required this.id,
+    required this.inventoryItemId,
+    required this.itemName,
+    required this.quantityUsed,
+  });
+
+  factory JobPartUsageModel.fromJson(Map<String, dynamic> json) {
+    String name = 'Part';
+    if (json['inventoryItem'] is Map) {
+      name = json['inventoryItem']['name']?.toString() ?? 'Part';
+    }
+    return JobPartUsageModel(
+      id: json['id']?.toString() ?? '',
+      inventoryItemId: json['inventoryItemId']?.toString() ?? '',
+      itemName: name,
+      quantityUsed: int.tryParse(json['quantityUsed']?.toString() ?? '1') ?? 1,
+    );
+  }
+}
+
+class JobStatusHistoryModel {
+  final String id;
+  final String previousStatus;
+  final String newStatus;
+  final String? reason;
+  final DateTime changedAt;
+
+  JobStatusHistoryModel({
+    required this.id,
+    required this.previousStatus,
+    required this.newStatus,
+    this.reason,
+    required this.changedAt,
+  });
+
+  factory JobStatusHistoryModel.fromJson(Map<String, dynamic> json) {
+    return JobStatusHistoryModel(
+      id: json['id']?.toString() ?? '',
+      previousStatus: json['previousStatus']?.toString() ?? '',
+      newStatus: json['newStatus']?.toString() ?? '',
+      reason: json['reason']?.toString(),
+      changedAt: DateTime.tryParse(json['changedAt']?.toString() ?? '') ?? DateTime.now(),
+    );
+  }
+}
+
+class JobScheduleHistoryModel {
+  final String id;
+  final DateTime previousScheduledAt;
+  final DateTime newScheduledAt;
+  final String reason;
+  final DateTime changedAt;
+
+  JobScheduleHistoryModel({
+    required this.id,
+    required this.previousScheduledAt,
+    required this.newScheduledAt,
+    required this.reason,
+    required this.changedAt,
+  });
+
+  factory JobScheduleHistoryModel.fromJson(Map<String, dynamic> json) {
+    return JobScheduleHistoryModel(
+      id: json['id']?.toString() ?? '',
+      previousScheduledAt: DateTime.tryParse(json['previousScheduledAt']?.toString() ?? '') ?? DateTime.now(),
+      newScheduledAt: DateTime.tryParse(json['newScheduledAt']?.toString() ?? '') ?? DateTime.now(),
+      reason: json['reason']?.toString() ?? '',
+      changedAt: DateTime.tryParse(json['changedAt']?.toString() ?? '') ?? DateTime.now(),
+    );
+  }
+}
+

@@ -38,6 +38,7 @@ export class InvoiceLineItemDto {
 }
 
 export class CreateInvoiceDto {
+  @IsOptional() @IsUUID('4') requestId?: string;
   @ApiProperty({ description: 'Customer ID for this service receipt' })
   @IsUUID('4', { message: 'customerId must be a valid UUID' })
   @IsNotEmpty()

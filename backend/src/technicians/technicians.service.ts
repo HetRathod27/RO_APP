@@ -20,19 +20,7 @@ export class TechniciansService {
     });
 
     if (user) {
-      // Check if already a member of this business
-      const existingMembership = await this.prisma.businessMembership.findUnique({
-        where: {
-          businessId_userId: {
-            businessId,
-            userId: user.id,
-          },
-        },
-      });
-
-      if (existingMembership) {
-        throw new ConflictException('This user is already a member of this business.');
-      }
+      throw new ConflictException('Choose a new technician email address.');
     } else {
       const passwordHash = await bcrypt.hash(dto.password, this.bcryptRounds);
       user = await this.prisma.user.create({

@@ -2,6 +2,8 @@ import { IsBoolean, IsDateString, IsOptional, IsString } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateROUnitDto {
+  @IsOptional() @IsString() address?: string;
+
   @ApiPropertyOptional({ example: 'Kent' })
   @IsOptional()
   @IsString()

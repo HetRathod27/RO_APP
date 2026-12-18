@@ -1,3 +1,5 @@
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InventoryService } from './inventory.service';
@@ -18,6 +20,7 @@ import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-use
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 
+  @Roles(Role.OWNER)
   @Post()
   @ApiOperation({ summary: 'Create a new inventory item or part' })
   @ApiResponse({ status: 201, description: 'Inventory item created.' })
@@ -28,10 +31,27 @@ export class InventoryController {
   @Get()
   @ApiOperation({ summary: 'List inventory items with search and low-stock filters' })
   @ApiResponse({ status: 200, description: 'Returns paginated inventory items.' })
-  findAll(@CurrentUser('businessId') businessId: string, @Query() query: InventoryQueryDto) {
-    return this.inventoryService.findAll(businessId, query);
+  findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: InventoryQueryDto) {
+    return this.inventoryService.findAll(user.businessId, query).then((result) =>
+      user.role === Role.OWNER
+        ? result
+        : {
+            ...result,
+            items: result.items.map(
+              ({ id, name, sku, quantityInStock, unit, reorderThreshold }) => ({
+                id,
+                name,
+                sku,
+                quantityInStock,
+                unit,
+                reorderThreshold,
+              }),
+            ),
+          },
+    );
   }
 
+  @Roles(Role.OWNER)
   @Get(':id')
   @ApiOperation({ summary: 'Get inventory item details with adjustment and usage history' })
   @ApiResponse({ status: 200, description: 'Returns item details.' })
@@ -40,6 +60,7 @@ export class InventoryController {
     return this.inventoryService.findOne(businessId, itemId);
   }
 
+  @Roles(Role.OWNER)
   @Patch(':id')
   @ApiOperation({ summary: 'Update item metadata (does not overwrite stock quantity, D-017)' })
   @ApiResponse({ status: 200, description: 'Item metadata updated.' })
@@ -52,6 +73,7 @@ export class InventoryController {
     return this.inventoryService.update(businessId, itemId, dto);
   }
 
+  @Roles(Role.OWNER)
   @Post(':id/adjust')
   @ApiOperation({ summary: 'Adjust item stock quantity with mandatory reason code (D-017)' })
   @ApiResponse({ status: 200, description: 'Stock adjusted and adjustment record created.' })
@@ -73,6 +95,6 @@ export class InventoryController {
     @Param('jobId') jobId: string,
     @Body() dto: UseJobPartDto,
   ) {
-    return this.inventoryService.usePartOnJob(user.businessId, jobId, user.userId, dto);
+    return this.inventoryService.usePartOnJob(user.businessId, jobId, user.userId, dto, user.role);
   }
 }

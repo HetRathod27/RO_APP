@@ -2,6 +2,10 @@ import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateCustomerDto {
+  @IsOptional() @IsString() city?: string;
+  @IsOptional() @IsString() email?: string;
+  @IsOptional() @IsString() pincode?: string;
+
   @ApiProperty({ example: 'Ramesh Patel' })
   @IsString()
   @IsNotEmpty({ message: 'Customer name is required' })

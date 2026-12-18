@@ -1,3 +1,5 @@
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import {
   Body,
   Controller,
@@ -22,6 +24,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 @ApiTags('customers')
 @Controller('customers')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+@Roles(Role.OWNER)
 @ApiBearerAuth()
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}

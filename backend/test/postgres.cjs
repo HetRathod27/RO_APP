@@ -1,0 +1,193 @@
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+assert.equal(process.env.DATABASE_URL, 'postgresql://roqa@127.0.0.1:55483/postgres');
+process.env.JWT_ACCESS_SECRET = randomUUID();
+const { NestFactory } = require('@nestjs/core');
+const { ValidationPipe } = require('@nestjs/common');
+const { AppModule } = require('../dist/app.module');
+const { PrismaService } = require('../dist/prisma/prisma.service');
+const { BigIntInterceptor } = require('../dist/common/interceptors/bigint.interceptor');
+async function main() {
+  const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+  try {
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    app.useGlobalInterceptors(new BigIntInterceptor());
+    app.enableCors();
+    if (process.argv.includes('--serve')) {
+      app.setGlobalPrefix('api/v1');
+      await app.listen(35483, '127.0.0.1');
+      console.log('Isolated Flutter test API ready');
+      await new Promise((resolve) => process.once('SIGINT', resolve));
+      return;
+    }
+    await app.listen(0, '127.0.0.1');
+    const url = await app.getUrl();
+    const db = app.get(PrismaService);
+    function client(token) {
+      return async (path, body, expected, method = body ? 'POST' : 'GET') => {
+        const r = await fetch(url + '/' + path, {
+          method,
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json();
+        if (expected ? expected !== r.status : !r.ok)
+          throw Error(path + ' ' + r.status + ' ' + JSON.stringify(data));
+        return data;
+      };
+    }
+    const anon = client('');
+    const account = () => ({
+      email: randomUUID() + '@example.org',
+      password: randomUUID() + 'Za2!',
+      name: 'Demo',
+    });
+    const owner = account(),
+      tech = account();
+    await anon('auth/register', { ...owner, businessName: 'Service QA' });
+    const login = async ({ email, password }) => anon('auth/login', { email, password });
+    const auth = await login(owner);
+    const api = client(auth.accessToken);
+    const customer = await api('customers', { name: 'Ravi', phone: '9876543210', city: 'Surat' });
+    assert.equal(customer.city, 'Surat');
+    const customerId = customer.id;
+    const unit = await api('ro-units', { customerId, brand: 'Water' });
+    const other = await api('ro-units', { customerId, brand: 'Aqua' });
+    const assignedTechnicianId = (await api('technicians', tech)).id;
+    const t = client((await login(tech)).accessToken);
+    const item = await api('inventory', { name: 'Filter', initialStock: 2, unitPricePaise: 12500 });
+    const roUnitId = unit.id;
+    const contract = await api('amc', {
+      customerId,
+      roUnitId,
+      startDate: '2020-01-01',
+      endDate: '2040-01-01',
+      totalVisitsAllowed: 1,
+      amountPaise: 99900,
+    });
+    const scheduledAt = new Date().toISOString();
+    const normal = { customerId, roUnitId: other.id, scheduledAt, issueDescription: 'Check' };
+    const plain = await api('jobs', normal);
+    const covered = {
+      ...normal,
+      roUnitId,
+      assignedTechnicianId,
+      amcCovered: true,
+      amcContractId: contract.id,
+    };
+    await api('jobs', { ...covered, roUnitId: other.id }, 400);
+    const jobs = await Promise.all([api('jobs', covered), api('jobs', covered)]);
+    const visits = async () =>
+      (await db.aMCContract.findUniqueOrThrow({ where: { id: contract.id } })).visitsUsed;
+    assert.equal(await visits(), 0);
+    assert.equal((await t('jobs')).items.length, 2);
+    await t('jobs/' + plain.id, undefined, 404);
+    await t('invoices', undefined, 403);
+    const status = (job, status) => t('jobs/' + job.id + '/status', { status }, 200, 'PATCH');
+    for (const j of jobs) await status(j, 'IN_PROGRESS');
+    async function race(calls) {
+      const results = await Promise.allSettled(calls);
+      const ok = results.filter((r) => r.status === 'fulfilled');
+      assert.equal(ok.length, 1, JSON.stringify(results));
+      assert.match(results.find((r) => r.status === 'rejected').reason.message, / 400 /);
+      return ok[0].value;
+    }
+    const adjustment = { requestId: randomUUID(), delta: 1, reasonCode: 'PURCHASE_RECEIPT' };
+    await api('inventory/' + item.id + '/adjust', adjustment);
+    await api('inventory/' + item.id + '/adjust', adjustment, 409);
+    await api('inventory/' + item.id + '/adjust', {
+      ...adjustment,
+      requestId: randomUUID(),
+      delta: -1,
+      reasonCode: 'PHYSICAL_AUDIT_CORRECTION',
+    });
+    const use = () =>
+      t('inventory/jobs/' + jobs[0].id + '/use', { inventoryItemId: item.id, quantityUsed: 2 });
+    await race([use(), use()]);
+    assert.equal(
+      (await db.inventoryItem.findUniqueOrThrow({ where: { id: item.id } })).quantityInStock,
+      0,
+    );
+    const done = await race(jobs.map((j) => status(j, 'COMPLETED')));
+    assert.equal(await visits(), 1);
+    const serviceJobId = done.id;
+    const bill = await api('invoices', {
+      customerId,
+      serviceJobId,
+      lineItems: [{ description: 'Work', quantity: 2, unitRatePaise: 10000 }],
+      taxAmountPaise: 500,
+    });
+    assert.equal(bill.totalPaise, '20500');
+    const pay = (amountPaise, referencePaymentId) =>
+      api('invoices/' + bill.id + '/payments', { amountPaise, method: 'UPI', referencePaymentId });
+    const partial = await race([pay(15000), pay(15000)]);
+    assert.equal(partial.invoice.status, 'PARTIALLY_PAID');
+    assert.equal((await pay(5500)).invoice.status, 'PAID');
+    await pay(-10000, partial.payment.id);
+    await assert.rejects(pay(-5500, partial.payment.id), / 400 /);
+    assert.equal(
+      (await db.invoice.findUniqueOrThrow({ where: { id: bill.id } })).paidAmountPaise,
+      10500n,
+    );
+    await api('reminders', { customerId, serviceJobId, title: 'Next visit', dueDate: scheduledAt });
+    assert.equal((await api('reports/summary')).financial.totalOutstandingPaise, '10000');
+    assert.ok(
+      (await api('customers/' + customerId)).serviceJobs.some((j) => j.id === serviceJobId),
+    );
+    await api(
+      'jobs/' + plain.id + '/reschedule',
+      { reason: 'Later', newScheduledAt: '2030-01-01T10:00:00Z' },
+      200,
+      'PATCH',
+    );
+    await api('jobs/' + plain.id + '/status', { status: 'CANCELLED' }, 200, 'PATCH');
+    const second = client(
+      (await anon('auth/register', { ...account(), businessName: 'Other' })).accessToken,
+    );
+    await second('customers/' + customerId, undefined, 404);
+    await api('technicians/' + assignedTechnicianId, { status: 'INACTIVE' }, 200, 'PATCH');
+    await t('jobs', undefined, 401);
+    const businessId = customer.businessId;
+    await db.customer.createMany({
+      data: Array.from({ length: 1000 }, (_, i) => ({
+        businessId,
+        name: 'Customer ' + i,
+        phone: String(9000000000 + i),
+      })),
+    });
+    await db.serviceJob.createMany({
+      data: Array.from({ length: 2500 }, (_, i) => ({
+        businessId,
+        customerId,
+        issueDescription: 'Inspection ' + i,
+        scheduledAt: new Date(),
+      })),
+    });
+    await db.inventoryItem.createMany({
+      data: Array.from({ length: 1000 }, (_, i) => ({ businessId, name: 'Filter ' + i })),
+    });
+    const start = performance.now();
+    const page = await api('customers?page=11&limit=100');
+    assert.equal(page.meta.total, 1001);
+    assert.equal(page.items.length, 1);
+    const found = await api('customers?search=9000000999');
+    assert.equal(found.items[0].name, 'Customer 999');
+    const summary = await api('reports/summary');
+    assert.equal(summary.overview.totalJobs, 2503);
+    assert.equal(summary.inventory.totalItemTypes, 1001);
+    console.log(
+      'Last customer page, phone search, summary in ms:',
+      Math.round(performance.now() - start),
+    );
+    await api('auth/logout', { refreshToken: auth.refreshToken });
+    console.log('PostgreSQL workflow passed');
+  } finally {
+    await app.close();
+  }
+}
+main().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

@@ -1,7 +1,8 @@
-import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
+import { Max, IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateInventoryItemDto {
+  @IsOptional() @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) unitPricePaise?: number;
   @ApiProperty({ example: 'Sediment Filter 5 Micron' })
   @IsString()
   @IsNotEmpty({ message: 'Item name is required' })

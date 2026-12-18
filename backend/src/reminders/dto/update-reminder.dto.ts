@@ -1,8 +1,10 @@
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsEnum, IsOptional, IsString } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ReminderStatus } from '@prisma/client';
 
 export class UpdateReminderDto {
+  @IsOptional() @IsDateString() dueDate?: string;
+  @IsOptional() @IsString() @IsNotEmpty() title?: string;
   @ApiPropertyOptional({ enum: ReminderStatus, example: ReminderStatus.COMPLETED })
   @IsOptional()
   @IsEnum(ReminderStatus)

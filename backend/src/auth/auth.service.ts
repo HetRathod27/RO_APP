@@ -164,10 +164,11 @@ export class AuthService {
     }
 
     // Invalidate old token immediately as part of rotation
-    await this.prisma.refreshToken.update({
-      where: { id: tokenRecord.id },
+    const claimed = await this.prisma.refreshToken.updateMany({
+      where: { id: tokenRecord.id, revoked: false },
       data: { revoked: true },
     });
+    if (!claimed.count) throw new UnauthorizedException('Session already refreshed');
 
     const primaryMembership = tokenRecord.user.memberships[0];
     if (!primaryMembership) {
@@ -280,7 +281,6 @@ export class AuthService {
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
-      secret: process.env.JWT_ACCESS_SECRET || 'ro-service-access-secret-32-chars-minimum-fallback',
       expiresIn: `${this.accessExpirySeconds}s`,
     });
 

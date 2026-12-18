@@ -11,6 +11,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaymentMethod } from '@prisma/client';
 
 export class RecordPaymentDto {
+  @IsOptional() @IsUUID('4') requestId?: string;
   @ApiProperty({
     example: 180000,
     description:

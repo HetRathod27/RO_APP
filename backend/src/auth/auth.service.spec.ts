@@ -193,13 +193,13 @@ describe('AuthService', () => {
           ],
         },
       });
-      prisma.refreshToken.update.mockResolvedValue({ id: 'rt-valid', revoked: true });
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
       prisma.refreshToken.create.mockResolvedValue({ id: 'rt-new' });
 
       const result = await service.refreshTokens('dummy-raw-token');
 
-      expect(prisma.refreshToken.update).toHaveBeenCalledWith({
-        where: { id: 'rt-valid' },
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rt-valid', revoked: false },
         data: { revoked: true },
       });
       expect(result.accessToken).toBe('mock-access-jwt');

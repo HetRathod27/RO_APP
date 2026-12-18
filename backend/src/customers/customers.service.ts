@@ -28,6 +28,9 @@ export class CustomersService {
         name: dto.name.trim(),
         phone: cleanPhone,
         address: dto.address?.trim() ?? null,
+        city: dto.city?.trim() || null,
+        email: dto.email?.trim() || null,
+        pincode: dto.pincode?.trim() || null,
         notes: dto.notes?.trim() ?? null,
       },
     });
@@ -57,7 +60,7 @@ export class CustomersService {
         where,
         skip: query.skip,
         take: query.limit ?? 20,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         include: {
           _count: {
             select: {
@@ -117,6 +120,9 @@ export class CustomersService {
     if (dto.name !== undefined) data.name = dto.name.trim();
     if (dto.phone !== undefined) data.phone = dto.phone.trim();
     if (dto.address !== undefined) data.address = dto.address?.trim() ?? null;
+    if (dto.city !== undefined) data.city = dto.city?.trim() || null;
+    if (dto.email !== undefined) data.email = dto.email?.trim() || null;
+    if (dto.pincode !== undefined) data.pincode = dto.pincode?.trim() || null;
     if (dto.notes !== undefined) data.notes = dto.notes?.trim() ?? null;
     if (dto.isArchived !== undefined) data.isArchived = dto.isArchived;
 

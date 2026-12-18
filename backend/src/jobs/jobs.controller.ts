@@ -1,3 +1,5 @@
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JobsService } from './jobs.service';
@@ -18,6 +20,7 @@ import { CurrentUser, AuthenticatedUser } from '../common/decorators/current-use
 export class JobsController {
   constructor(private readonly jobsService: JobsService) {}
 
+  @Roles(Role.OWNER)
   @Post()
   @ApiOperation({ summary: 'Create and schedule a new service job' })
   @ApiResponse({ status: 201, description: 'Service job created.' })
@@ -28,16 +31,24 @@ export class JobsController {
   @Get()
   @ApiOperation({ summary: 'List and filter service jobs with pagination' })
   @ApiResponse({ status: 200, description: 'Returns paginated service jobs.' })
-  findAll(@CurrentUser('businessId') businessId: string, @Query() query: JobQueryDto) {
-    return this.jobsService.findAll(businessId, query);
+  findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: JobQueryDto) {
+    return this.jobsService.findAll(
+      user.businessId,
+      query,
+      user.role === Role.TECHNICIAN ? user.userId : undefined,
+    );
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get service job details, status history, and schedule history' })
   @ApiResponse({ status: 200, description: 'Returns complete job details.' })
   @ApiResponse({ status: 404, description: 'Job not found.' })
-  findOne(@CurrentUser('businessId') businessId: string, @Param('id') jobId: string) {
-    return this.jobsService.findOne(businessId, jobId);
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') jobId: string) {
+    return this.jobsService.findOne(
+      user.businessId,
+      jobId,
+      user.role === Role.TECHNICIAN ? user.userId : undefined,
+    );
   }
 
   @Patch(':id/status')

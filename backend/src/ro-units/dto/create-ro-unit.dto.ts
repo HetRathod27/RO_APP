@@ -2,6 +2,8 @@ import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-va
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateROUnitDto {
+  @IsOptional() @IsString() address?: string;
+
   @ApiProperty({ description: 'ID of the customer who owns this purifier' })
   @IsUUID('4', { message: 'Customer ID must be a valid UUID' })
   @IsNotEmpty()

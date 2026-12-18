@@ -151,6 +151,10 @@ model RefreshToken {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Customer {
+  city String?
+  email String?
+  pincode String?
+
   id          String        @id @default(uuid())
   businessId  String        @map("business_id")
   name        String
@@ -173,6 +177,8 @@ model Customer {
 }
 
 model ROUnit {
+  address String?
+
   id               String        @id @default(uuid())
   businessId       String        @map("business_id")
   customerId       String        @map("customer_id")
@@ -270,6 +276,7 @@ model JobScheduleHistory {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model InventoryItem {
+  unitPricePaise BigInt? @map("unit_price_paise")
   id               String                @id @default(uuid())
   businessId       String                @map("business_id")
   name             String
@@ -332,6 +339,7 @@ model JobPartUsage {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model AMCContract {
+  amountPaise BigInt? @map("amount_paise")
   id                 String             @id @default(uuid())
   businessId         String             @map("business_id")
   customerId         String             @map("customer_id")
@@ -459,4 +467,13 @@ model SystemCheck {
   checkedAt DateTime @default(now()) @map("checked_at")
 
   @@map("system_checks")
+}
+
+model MutationKey {
+  businessId String @map("business_id")
+  operation String
+  requestId String @map("request_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  @@id([businessId, operation, requestId])
+  @@map("mutation_keys")
 }

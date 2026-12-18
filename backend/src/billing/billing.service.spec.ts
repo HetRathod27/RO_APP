@@ -20,6 +20,7 @@ describe('BillingService', () => {
       findFirst: jest.Mock;
       findMany: jest.Mock;
     };
+    $queryRaw: jest.Mock;
     $transaction: jest.Mock;
   };
 
@@ -41,6 +42,7 @@ describe('BillingService', () => {
         findFirst: jest.fn(),
         findMany: jest.fn(),
       },
+      $queryRaw: jest.fn(),
       $transaction: jest.fn((callback) => callback(prisma)),
     };
 

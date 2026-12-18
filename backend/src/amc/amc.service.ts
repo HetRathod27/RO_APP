@@ -41,6 +41,7 @@ export class AMCService {
         startDate: start,
         endDate: end,
         totalVisitsAllowed: dto.totalVisitsAllowed,
+        amountPaise: dto.amountPaise,
         visitsUsed: 0,
         status: AMCContractStatus.ACTIVE,
         notes: dto.notes?.trim() ?? null,
@@ -68,7 +69,7 @@ export class AMCService {
         where,
         skip: query.skip,
         take: query.limit ?? 20,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         include: {
           customer: { select: { id: true, name: true, phone: true } },
           roUnit: { select: { id: true, brand: true, model: true } },

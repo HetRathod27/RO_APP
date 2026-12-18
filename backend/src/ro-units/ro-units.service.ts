@@ -40,6 +40,7 @@ export class ROUnitsService {
         model: dto.model?.trim() ?? null,
         serialNumber: dto.serialNumber?.trim() ?? null,
         installationDate: dto.installationDate ? new Date(dto.installationDate) : null,
+        address: dto.address?.trim() || null,
         notes: dto.notes?.trim() ?? null,
       },
     });
@@ -121,6 +122,7 @@ export class ROUnitsService {
     if (dto.installationDate !== undefined) {
       data.installationDate = dto.installationDate ? new Date(dto.installationDate) : null;
     }
+    if (dto.address !== undefined) data.address = dto.address?.trim() || null;
     if (dto.notes !== undefined) data.notes = dto.notes?.trim() ?? null;
     if (dto.isArchived !== undefined) data.isArchived = dto.isArchived;
 

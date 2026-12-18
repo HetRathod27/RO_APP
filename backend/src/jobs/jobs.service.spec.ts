@@ -11,6 +11,8 @@ describe('JobsService', () => {
       create: jest.Mock;
       findFirst: jest.Mock;
       update: jest.Mock;
+      updateMany: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
     };
     customer: { findFirst: jest.Mock };
     rOUnit: { findFirst: jest.Mock };
@@ -31,6 +33,8 @@ describe('JobsService', () => {
         create: jest.fn(),
         findFirst: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn(),
       },
       customer: { findFirst: jest.fn() },
       rOUnit: { findFirst: jest.fn() },
@@ -117,7 +121,7 @@ describe('JobsService', () => {
         status: JobStatus.ASSIGNED,
       });
 
-      prisma.serviceJob.update.mockResolvedValue({
+      prisma.serviceJob.findUniqueOrThrow.mockResolvedValue({
         id: 'job-1',
         status: JobStatus.IN_PROGRESS,
       });

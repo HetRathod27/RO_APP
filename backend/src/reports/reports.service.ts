@@ -1,13 +1,37 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AMCContractStatus, JobStatus } from '@prisma/client';
+import { JobStatus } from '@prisma/client';
 
 @Injectable()
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getBusinessSummary(businessId: string) {
+    const today = new Date(Date.now() + 330 * 60000);
+    today.setUTCHours(0, 0, 0, 0);
+    const start = new Date(today.getTime() - 330 * 60000);
+    const tomorrow = new Date(start.getTime() + 86400000);
+    const open = {
+      businessId,
+      status: { in: [JobStatus.SCHEDULED, JobStatus.ASSIGNED, JobStatus.IN_PROGRESS] },
+    };
+    const invoiceGroups = this.prisma.invoice.groupBy({
+      where: { businessId },
+      by: ['status'],
+      _count: true,
+      _sum: { totalPaise: true, paidAmountPaise: true },
+    });
+    const serviceJobGroups = this.prisma.serviceJob.groupBy({
+      by: ['status'],
+      where: { businessId },
+      _count: { id: true },
+    });
     const [
+      todayVisits,
+      overdueVisits,
+      followUps,
+      expiring,
+      lowStockCount,
       // 1. Job counts by status
       jobCounts,
       // 2. Customer and unit counts
@@ -20,47 +44,55 @@ export class ReportsService {
       inventoryItems,
       // 5. AMC contract counts
       amcContracts,
-    ] = await Promise.all([
-      this.prisma.serviceJob.groupBy({
-        by: ['status'],
-        where: { businessId },
-        _count: { id: true },
-      }),
-      this.prisma.customer.count({
-        where: { businessId, isArchived: false },
-      }),
-      this.prisma.rOUnit.count({
-        where: { businessId, isArchived: false },
-      }),
-      this.prisma.invoice.findMany({
-        where: { businessId },
-        select: {
-          totalPaise: true,
-          paidAmountPaise: true,
-          status: true,
-        },
-      }),
-      this.prisma.payment.findMany({
-        where: { businessId },
-        select: { amountPaise: true },
-      }),
-      this.prisma.inventoryItem.findMany({
-        where: { businessId },
-        select: {
-          quantityInStock: true,
-          reorderThreshold: true,
-        },
-      }),
-      this.prisma.aMCContract.findMany({
-        where: { businessId },
-        select: {
-          status: true,
-          totalVisitsAllowed: true,
-          visitsUsed: true,
-        },
-      }),
-    ]);
-
+    ] = await this.prisma.$transaction(
+      [
+        this.prisma.serviceJob.count({
+          where: { ...open, scheduledAt: { gte: start, lt: tomorrow } },
+        }),
+        this.prisma.serviceJob.count({ where: { ...open, scheduledAt: { lt: start } } }),
+        this.prisma.reminder.count({
+          where: { businessId, status: 'PENDING', dueDate: { lt: tomorrow } },
+        }),
+        this.prisma.aMCContract.count({
+          where: {
+            businessId,
+            status: 'ACTIVE',
+            endDate: { gte: today, lt: new Date(today.getTime() + 31 * 86400000) },
+          },
+        }),
+        this.prisma.inventoryItem.count({
+          where: {
+            businessId,
+            quantityInStock: { lte: this.prisma.inventoryItem.fields.reorderThreshold },
+          },
+        }),
+        serviceJobGroups,
+        this.prisma.customer.count({
+          where: { businessId, isArchived: false },
+        }),
+        this.prisma.rOUnit.count({
+          where: { businessId, isArchived: false },
+        }),
+        invoiceGroups,
+        this.prisma.payment.aggregate({ where: { businessId }, _sum: { amountPaise: true } }),
+        this.prisma.inventoryItem.aggregate({
+          where: { businessId },
+          _count: true,
+          _sum: { quantityInStock: true },
+        }),
+        this.prisma.aMCContract.aggregate({
+          where: {
+            businessId,
+            status: 'ACTIVE',
+            startDate: { lt: new Date(today.getTime() + 86400000) },
+            endDate: { gte: today },
+          },
+          _count: true,
+          _sum: { totalVisitsAllowed: true, visitsUsed: true },
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
     // Format job metrics
     const jobsByStatus: Record<string, number> = {
       [JobStatus.SCHEDULED]: 0,
@@ -86,42 +118,19 @@ export class ReportsService {
     };
 
     for (const inv of invoices) {
-      totalInvoicedPaise += inv.totalPaise;
-      totalPaidPaise += inv.paidAmountPaise;
-      invoiceStatusCounts[inv.status] = (invoiceStatusCounts[inv.status] ?? 0) + 1;
+      totalInvoicedPaise += inv._sum.totalPaise ?? BigInt(0);
+      totalPaidPaise += inv._sum.paidAmountPaise ?? BigInt(0);
+      invoiceStatusCounts[inv.status] = inv._count;
     }
 
-    let actualCollectionsPaise = BigInt(0);
-    for (const p of payments) {
-      actualCollectionsPaise += p.amountPaise;
-    }
-
-    const totalOutstandingPaise = totalInvoicedPaise - totalPaidPaise;
-
-    // Format inventory metrics
-    let totalStockUnits = 0;
-    let lowStockCount = 0;
-    for (const item of inventoryItems) {
-      totalStockUnits += item.quantityInStock;
-      if (item.quantityInStock <= item.reorderThreshold) {
-        lowStockCount++;
-      }
-    }
-
-    // Format AMC metrics
-    let activeAmcCount = 0;
-    let totalAllowedVisits = 0;
-    let totalUsedVisits = 0;
-    for (const amc of amcContracts) {
-      if (amc.status === AMCContractStatus.ACTIVE) {
-        activeAmcCount++;
-        totalAllowedVisits += amc.totalVisitsAllowed;
-        totalUsedVisits += amc.visitsUsed;
-      }
-    }
-
+    const totalAllowedVisits = amcContracts._sum.totalVisitsAllowed ?? 0;
+    const totalUsedVisits = amcContracts._sum.visitsUsed ?? 0;
     return {
       overview: {
+        todayVisits,
+        overdueVisits,
+        followUps,
+        expiring,
         totalCustomers,
         totalRoUnits,
         totalJobs,
@@ -132,18 +141,18 @@ export class ReportsService {
       },
       financial: {
         totalInvoicedPaise,
-        totalCollectedPaise: actualCollectionsPaise,
-        totalOutstandingPaise,
-        invoicesCount: invoices.length,
+        totalCollectedPaise: payments._sum.amountPaise ?? BigInt(0),
+        totalOutstandingPaise: totalInvoicedPaise - totalPaidPaise,
+        invoicesCount: invoices.reduce((sum, row) => sum + row._count, 0),
         invoicesByStatus: invoiceStatusCounts,
       },
       inventory: {
-        totalItemTypes: inventoryItems.length,
-        totalStockUnits,
+        totalItemTypes: inventoryItems._count,
+        totalStockUnits: inventoryItems._sum.quantityInStock ?? 0,
         lowStockCount,
       },
       amc: {
-        activeContractsCount: activeAmcCount,
+        activeContractsCount: amcContracts._count,
         totalVisitsAllowed: totalAllowedVisits,
         totalVisitsUsed: totalUsedVisits,
         remainingVisits: totalAllowedVisits - totalUsedVisits,

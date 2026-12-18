@@ -1,5 +1,6 @@
 import {
   IsDateString,
+  Max,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -10,6 +11,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateAMCContractDto {
+  @IsOptional() @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) amountPaise?: number;
   @ApiProperty({ description: 'ID of the customer for this AMC' })
   @IsUUID('4', { message: 'customerId must be a valid UUID' })
   @IsNotEmpty()

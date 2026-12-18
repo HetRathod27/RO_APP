@@ -1,3 +1,4 @@
+import { claim } from '../common/mutation';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
@@ -49,6 +50,7 @@ export class BillingService {
 
     // 4. Sequential receipt number generation and invoice creation in transaction (D-019)
     return this.prisma.$transaction(async (tx) => {
+      await claim(tx, businessId, 'create-invoice', dto.requestId);
       const updatedBusiness = await tx.business.update({
         where: { id: businessId },
         data: { invoiceSequence: { increment: 1 } },
@@ -91,58 +93,79 @@ export class BillingService {
     actingUserId: string,
     dto: RecordPaymentDto,
   ) {
-    const invoice = await this.prisma.invoice.findFirst({
-      where: { id: invoiceId, businessId },
-    });
-
-    if (!invoice) {
-      throw new NotFoundException('Invoice not found in this business');
-    }
-
-    const amountPaise = BigInt(dto.amountPaise);
-
-    if (amountPaise > BigInt(0)) {
-      // Payment: cannot exceed remaining balance
-      const remainingBalance = invoice.totalPaise - invoice.paidAmountPaise;
-      if (amountPaise > remainingBalance) {
-        throw new BadRequestException(
-          `Payment amount (${amountPaise} paise) exceeds remaining invoice balance (${remainingBalance} paise).`,
-        );
-      }
-    } else {
-      // Refund / Correction (D-021): amount < 0
-      if (!dto.referencePaymentId) {
-        throw new BadRequestException(
-          'referencePaymentId is mandatory when recording a negative refund or correction payment (D-021).',
-        );
-      }
-
-      const originalPayment = await this.prisma.payment.findFirst({
-        where: {
-          id: dto.referencePaymentId,
-          invoiceId,
-          businessId,
-        },
+    return this.prisma.$transaction(async (tx) => {
+      await claim(tx, businessId, 'record-payment', dto.requestId);
+      await tx.$queryRaw`SELECT id FROM invoices WHERE id=${invoiceId} AND business_id=${businessId} FOR UPDATE`;
+      if (
+        !Number.isSafeInteger(dto.amountPaise) ||
+        !dto.amountPaise ||
+        (dto.amountPaise > 0 && dto.referencePaymentId)
+      )
+        throw new BadRequestException('Invalid payment amount or reference');
+      const invoice = await tx.invoice.findFirst({
+        where: { id: invoiceId, businessId },
       });
 
-      if (!originalPayment) {
-        throw new NotFoundException('Referenced original payment not found on this invoice');
+      if (!invoice) {
+        throw new NotFoundException('Invoice not found in this business');
       }
 
-      if (originalPayment.amountPaise <= BigInt(0)) {
-        throw new BadRequestException(
-          'Referenced payment must be a positive original payment entry',
-        );
+      const amountPaise = BigInt(dto.amountPaise);
+
+      if (amountPaise > BigInt(0)) {
+        // Payment: cannot exceed remaining balance
+        const remainingBalance = invoice.totalPaise - invoice.paidAmountPaise;
+        if (amountPaise > remainingBalance) {
+          throw new BadRequestException(
+            `Payment amount (${amountPaise} paise) exceeds remaining invoice balance (${remainingBalance} paise).`,
+          );
+        }
+      } else {
+        // Refund / Correction (D-021): amount < 0
+        if (!dto.referencePaymentId) {
+          throw new BadRequestException(
+            'referencePaymentId is mandatory when recording a negative refund or correction payment (D-021).',
+          );
+        }
+
+        const originalPayment = await tx.payment.findFirst({
+          where: {
+            id: dto.referencePaymentId,
+            invoiceId,
+            businessId,
+          },
+        });
+
+        if (!originalPayment) {
+          throw new NotFoundException('Referenced original payment not found on this invoice');
+        }
+
+        if (originalPayment.amountPaise <= BigInt(0)) {
+          throw new BadRequestException(
+            'Referenced payment must be a positive original payment entry',
+          );
+        }
+
+        const refunds = await tx.payment.aggregate({
+          where: {
+            invoiceId,
+            businessId,
+            referencePaymentId: dto.referencePaymentId,
+            amountPaise: { lt: 0 },
+          },
+          _sum: { amountPaise: true },
+        });
+        if (
+          originalPayment.amountPaise + (refunds._sum.amountPaise ?? BigInt(0)) + amountPaise <
+          BigInt(0)
+        )
+          throw new BadRequestException('Refund exceeds original payment');
+        // Check that refund does not exceed total paid amount
+        if (invoice.paidAmountPaise + amountPaise < BigInt(0)) {
+          throw new BadRequestException('Refund amount exceeds total paid amount on this invoice');
+        }
       }
 
-      // Check that refund does not exceed total paid amount
-      if (invoice.paidAmountPaise + amountPaise < BigInt(0)) {
-        throw new BadRequestException('Refund amount exceeds total paid amount on this invoice');
-      }
-    }
-
-    // Atomic transaction: create immutable payment and re-compute invoice status
-    return this.prisma.$transaction(async (tx) => {
       const payment = await tx.payment.create({
         data: {
           businessId,
@@ -204,7 +227,7 @@ export class BillingService {
         where,
         skip: query.skip,
         take: query.limit ?? 20,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         include: {
           customer: { select: { id: true, name: true, phone: true } },
           _count: { select: { lineItems: true, payments: true } },

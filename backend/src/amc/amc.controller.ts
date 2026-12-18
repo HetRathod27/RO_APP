@@ -1,3 +1,5 @@
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AMCService } from './amc.service';
@@ -12,6 +14,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 @ApiTags('amc')
 @Controller('amc')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+@Roles(Role.OWNER)
 @ApiBearerAuth()
 export class AMCController {
   constructor(private readonly amcService: AMCService) {}

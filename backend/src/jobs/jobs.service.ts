@@ -12,6 +12,18 @@ import { AssignTechnicianDto } from './dto/assign-technician.dto';
 import { JobQueryDto } from './dto/job-query.dto';
 import { JobStatus, Prisma, Role } from '@prisma/client';
 
+function covers(
+  contract: { startDate: Date; endDate: Date; roUnitId: string | null },
+  unit: string | null | undefined,
+  at: Date,
+) {
+  const day = new Date(at.getTime() + 330 * 60000).toISOString().slice(0, 10);
+  return (
+    (!contract.roUnitId || contract.roUnitId === unit) &&
+    contract.startDate.toISOString().slice(0, 10) <= day &&
+    day <= contract.endDate.toISOString().slice(0, 10)
+  );
+}
 @Injectable()
 export class JobsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -38,7 +50,12 @@ export class JobsService {
     // 3. If assignedTechnicianId provided, verify it belongs to this business
     if (dto.assignedTechnicianId) {
       const techMembership = await this.prisma.businessMembership.findFirst({
-        where: { id: dto.assignedTechnicianId, businessId, status: 'ACTIVE' },
+        where: {
+          id: dto.assignedTechnicianId,
+          businessId,
+          role: Role.TECHNICIAN,
+          status: 'ACTIVE',
+        },
       });
       if (!techMembership) {
         throw new NotFoundException('Assigned technician not found in this business');
@@ -59,7 +76,10 @@ export class JobsService {
         throw new NotFoundException('AMC contract not found for this customer');
       }
 
-      if (contract.status !== 'ACTIVE' || contract.endDate < new Date()) {
+      if (
+        contract.status !== 'ACTIVE' ||
+        !covers(contract, dto.roUnitId, new Date(dto.scheduledAt ?? Date.now()))
+      ) {
         throw new BadRequestException(
           'Cannot mark job as AMC covered: contract is expired or inactive',
         );
@@ -75,14 +95,6 @@ export class JobsService {
     const initialStatus = dto.assignedTechnicianId ? JobStatus.ASSIGNED : JobStatus.SCHEDULED;
 
     return this.prisma.$transaction(async (tx) => {
-      // If AMC covered, deduct a visit transactionally (D-018)
-      if (dto.amcCovered && dto.amcContractId) {
-        await tx.aMCContract.update({
-          where: { id: dto.amcContractId },
-          data: { visitsUsed: { increment: 1 } },
-        });
-      }
-
       const job = await tx.serviceJob.create({
         data: {
           businessId,
@@ -126,8 +138,11 @@ export class JobsService {
     });
   }
 
-  async findAll(businessId: string, query: JobQueryDto) {
-    const where: Prisma.ServiceJobWhereInput = { businessId };
+  async findAll(businessId: string, query: JobQueryDto, technician?: string) {
+    const where: Prisma.ServiceJobWhereInput = {
+      businessId,
+      ...(technician ? { assignedTechnician: { userId: technician } } : {}),
+    };
 
     if (query.status) {
       where.status = query.status;
@@ -154,7 +169,7 @@ export class JobsService {
         where,
         skip: query.skip,
         take: query.limit ?? 20,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         include: {
           customer: {
             select: { id: true, name: true, phone: true, address: true },
@@ -185,9 +200,13 @@ export class JobsService {
     };
   }
 
-  async findOne(businessId: string, jobId: string) {
+  async findOne(businessId: string, jobId: string, technician?: string) {
     const job = await this.prisma.serviceJob.findFirst({
-      where: { id: jobId, businessId },
+      where: {
+        id: jobId,
+        businessId,
+        ...(technician ? { assignedTechnician: { userId: technician } } : {}),
+      },
       include: {
         customer: true,
         roUnit: true,
@@ -196,7 +215,7 @@ export class JobsService {
             user: { select: { id: true, name: true, email: true, phone: true } },
           },
         },
-        amcContract: true,
+        amcContract: !technician,
         statusHistory: {
           orderBy: { changedAt: 'desc' },
           include: {
@@ -211,10 +230,10 @@ export class JobsService {
         },
         partUsages: {
           include: {
-            inventoryItem: true,
+            inventoryItem: { select: { id: true, name: true, unit: true, sku: true } },
           },
         },
-        invoices: true,
+        invoices: !technician,
       },
     });
 
@@ -232,7 +251,11 @@ export class JobsService {
     actingRole: Role,
     dto: UpdateJobStatusDto,
   ) {
-    const job = await this.findOne(businessId, jobId);
+    const job = await this.findOne(
+      businessId,
+      jobId,
+      actingRole === Role.TECHNICIAN ? actingUserId : undefined,
+    );
 
     // 1. Terminal states are immutable in V1 (D-015)
     if (job.status === JobStatus.COMPLETED || job.status === JobStatus.CANCELLED) {
@@ -244,6 +267,8 @@ export class JobsService {
     // 2. Validate valid forward transitions (D-015)
     this.assertValidTransition(job.status, dto.status);
 
+    if (dto.status === JobStatus.ASSIGNED || dto.status === JobStatus.SCHEDULED)
+      throw new BadRequestException('Use assign or reschedule');
     // 3. Authority checks (D-016)
     if (dto.status === JobStatus.CANCELLED) {
       if (actingRole !== Role.OWNER) {
@@ -268,14 +293,46 @@ export class JobsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.serviceJob.update({
-        where: { id: jobId },
+      const claimed = await tx.serviceJob.updateMany({
+        where: { id: jobId, businessId, status: job.status, updatedAt: job.updatedAt },
         data: {
           status: dto.status,
-          completionNotes: dto.completionNotes ? dto.completionNotes.trim() : job.completionNotes,
+          completionNotes: dto.completionNotes?.trim() ?? job.completionNotes,
         },
       });
-
+      if (!claimed.count) throw new BadRequestException('Job changed. Refresh and try again.');
+      const updated = await tx.serviceJob.findUniqueOrThrow({ where: { id: jobId } });
+      if (job.amcCovered && dto.status === JobStatus.COMPLETED) {
+        if (!job.amcContractId) throw new BadRequestException('Missing contract');
+        const contract = await tx.aMCContract.findFirst({
+          where: {
+            id: job.amcContractId,
+            businessId,
+            customerId: job.customerId,
+            status: 'ACTIVE',
+          },
+        });
+        if (
+          !contract ||
+          !covers(contract, job.roUnitId, new Date()) ||
+          !covers(contract, job.roUnitId, job.scheduledAt ?? new Date())
+        )
+          throw new BadRequestException('Visit outside coverage');
+        const result = await tx.aMCContract.updateMany({
+          where: {
+            id: contract.id,
+            businessId,
+            status: 'ACTIVE',
+            updatedAt: contract.updatedAt,
+            visitsUsed: { lt: contract.totalVisitsAllowed },
+          },
+          data: { visitsUsed: { increment: 1 } },
+        });
+        if (!result.count)
+          throw new BadRequestException(
+            'No visits available or contract changed. Refresh and check coverage.',
+          );
+      }
       // Record immutable status audit history (D-015)
       await tx.jobStatusHistory.create({
         data: {
@@ -312,15 +369,23 @@ export class JobsService {
     }
 
     const newDate = new Date(dto.newScheduledAt);
+    if (
+      job.amcCovered &&
+      (!job.amcContract ||
+        job.amcContract.status !== 'ACTIVE' ||
+        !covers(job.amcContract, job.roUnitId, newDate))
+    )
+      throw new BadRequestException('Visit outside coverage');
 
     return this.prisma.$transaction(async (tx) => {
       // Move from RESCHEDULE_REQUIRED back to SCHEDULED (D-015, D-016)
       const targetStatus = JobStatus.SCHEDULED;
 
       const updated = await tx.serviceJob.update({
-        where: { id: jobId },
+        where: { id: jobId, businessId, status: job.status, updatedAt: job.updatedAt },
         data: {
           scheduledAt: newDate,
+          assignedTechnicianId: null,
           status: targetStatus,
         },
       });
@@ -372,7 +437,12 @@ export class JobsService {
 
     // Verify technician membership belongs to same business
     const techMembership = await this.prisma.businessMembership.findFirst({
-      where: { id: dto.technicianMembershipId, businessId, status: 'ACTIVE' },
+      where: {
+        id: dto.technicianMembershipId,
+        businessId,
+        role: Role.TECHNICIAN,
+        status: 'ACTIVE',
+      },
     });
 
     if (!techMembership) {
@@ -383,7 +453,7 @@ export class JobsService {
       const nextStatus = job.status === JobStatus.SCHEDULED ? JobStatus.ASSIGNED : job.status;
 
       const updated = await tx.serviceJob.update({
-        where: { id: jobId },
+        where: { id: jobId, businessId, status: job.status, updatedAt: job.updatedAt },
         data: {
           assignedTechnicianId: dto.technicianMembershipId,
           status: nextStatus,

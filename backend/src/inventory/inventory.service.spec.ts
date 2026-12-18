@@ -16,6 +16,7 @@ describe('InventoryService', () => {
     inventoryAdjustment: { create: jest.Mock };
     jobPartUsage: { create: jest.Mock };
     serviceJob: { findFirst: jest.Mock };
+    $queryRaw: jest.Mock;
     $transaction: jest.Mock;
   };
 
@@ -33,6 +34,7 @@ describe('InventoryService', () => {
       inventoryAdjustment: { create: jest.fn() },
       jobPartUsage: { create: jest.fn() },
       serviceJob: { findFirst: jest.fn() },
+      $queryRaw: jest.fn(),
       $transaction: jest.fn((callback) => callback(prisma)),
     };
 

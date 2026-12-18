@@ -1,3 +1,5 @@
+import { Roles } from '../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 import {
   Body,
   Controller,
@@ -23,6 +25,7 @@ import { BigIntInterceptor } from '../common/interceptors/bigint.interceptor';
 @Controller('invoices')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @UseInterceptors(BigIntInterceptor)
+@Roles(Role.OWNER)
 @ApiBearerAuth()
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}

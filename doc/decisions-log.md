@@ -98,7 +98,7 @@ Use this file to record architecture and product decisions. New decisions should
 
 ## D-018 — AMC visit allowance model
 - **Status:** Approved — 2026-10-24
-- **Decision:** An `AMCContract` records contract start date, end date, and a `total_visits_allowed` integer. A service job must be explicitly marked `amc_covered = true` by the owner before a visit is deducted. Marking a job AMC-covered decrements `visits_used` on the contract transactionally. The system prevents marking a job AMC-covered if the contract is expired or `visits_used >= total_visits_allowed`. More complex entitlement rules (breakdown visit vs. routine visit distinction, renewal, grace periods) are deferred and require a separate approval.
+- **Decision (updated 2026-12-18)** An owner selects an eligible AMC when booking. A covered job consumes one visit only when successfully completed. Booking does not reserve a visit. Recheck machine, customer, contract status, appointment and actual service date and remaining allowance inside completion. Cancellation consumes no visit. Use inclusive Indian business dates.
 - **Rationale:** Captures the minimum required to track AMC status without inventing unapproved entitlement logic.
 - **Supersedes:** Open decision "AMC rules" (partially; complex renewal and notification rules remain future TBD).
 

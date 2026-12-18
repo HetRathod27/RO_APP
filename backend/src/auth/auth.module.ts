@@ -6,11 +6,17 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 
+function signingSecret() {
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret || secret.trim().length < 32 || secret.includes('minimum-fallback'))
+    throw new Error('Configure JWT_ACCESS_SECRET with at least 32 random characters');
+  return secret;
+}
 @Global()
 @Module({
   imports: [
     JwtModule.register({
-      secret: process.env.JWT_ACCESS_SECRET || 'ro-service-access-secret-32-chars-minimum-fallback',
+      secret: signingSecret(),
       signOptions: { expiresIn: '15m' },
     }),
   ],

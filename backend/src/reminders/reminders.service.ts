@@ -20,23 +20,38 @@ export class RemindersService {
 
     if (dto.serviceJobId) {
       const job = await this.prisma.serviceJob.findFirst({
-        where: { id: dto.serviceJobId, businessId },
+        where: { id: dto.serviceJobId, businessId, customerId: dto.customerId ?? undefined },
       });
       if (!job) {
         throw new NotFoundException('Service job not found in this business');
       }
     }
 
-    return this.prisma.reminder.create({
-      data: {
-        businessId,
-        customerId: dto.customerId ?? null,
-        serviceJobId: dto.serviceJobId ?? null,
-        title: dto.title.trim(),
-        description: dto.description?.trim() ?? null,
-        dueDate: new Date(dto.dueDate),
-        status: ReminderStatus.PENDING,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM businesses WHERE id=${businessId} FOR UPDATE`;
+      const existing = await tx.reminder.findFirst({
+        where: {
+          businessId,
+          customerId: dto.customerId ?? null,
+          serviceJobId: dto.serviceJobId ?? null,
+          title: dto.title.trim(),
+          description: dto.description?.trim() ?? null,
+          dueDate: new Date(dto.dueDate),
+          status: 'PENDING',
+        },
+      });
+      if (existing) return existing;
+      return tx.reminder.create({
+        data: {
+          businessId,
+          customerId: dto.customerId ?? null,
+          serviceJobId: dto.serviceJobId ?? null,
+          title: dto.title.trim(),
+          description: dto.description?.trim() ?? null,
+          dueDate: new Date(dto.dueDate),
+          status: ReminderStatus.PENDING,
+        },
+      });
     });
   }
 
@@ -68,6 +83,8 @@ export class RemindersService {
     await this.findOne(businessId, reminderId);
 
     const data: Prisma.ReminderUpdateInput = {};
+    if (dto.dueDate) data.dueDate = new Date(dto.dueDate);
+    if (dto.title) data.title = dto.title.trim();
     if (dto.status !== undefined) data.status = dto.status;
     if (dto.description !== undefined) data.description = dto.description?.trim() ?? null;
 

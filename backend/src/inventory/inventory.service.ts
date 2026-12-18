@@ -1,3 +1,4 @@
+import { claim } from '../common/mutation';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateInventoryItemDto } from './dto/create-item.dto';
@@ -19,6 +20,7 @@ export class InventoryService {
         data: {
           businessId,
           name: dto.name.trim(),
+          unitPricePaise: dto.unitPricePaise,
           sku: dto.sku?.trim() ?? null,
           category: dto.category?.trim() ?? null,
           unit: dto.unit?.trim() ?? 'piece',
@@ -72,7 +74,7 @@ export class InventoryService {
         where,
         skip: query.skip,
         take: query.limit ?? 20,
-        orderBy: { name: 'asc' },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
     ]);
 
@@ -136,18 +138,22 @@ export class InventoryService {
   }
 
   async adjustStock(businessId: string, itemId: string, actingUserId: string, dto: AdjustStockDto) {
-    const item = await this.findOne(businessId, itemId);
-
-    const newStock = item.quantityInStock + dto.delta;
-
-    // D-017: Negative stock is strictly rejected
-    if (newStock < 0) {
-      throw new BadRequestException(
-        `INSUFFICIENT_STOCK: Stock cannot be reduced below zero (D-017). Current stock: ${item.quantityInStock}, requested deduction: ${Math.abs(dto.delta)}.`,
-      );
-    }
-
     return this.prisma.$transaction(async (tx) => {
+      await claim(tx, businessId, 'adjust-stock', dto.requestId);
+      await tx.$queryRaw`SELECT id FROM inventory_items WHERE id=${itemId} AND business_id=${businessId} FOR UPDATE`;
+
+      const item = await tx.inventoryItem.findFirst({ where: { businessId, id: itemId } });
+      if (!item) throw new NotFoundException('Inventory item not found');
+
+      const newStock = item.quantityInStock + dto.delta;
+
+      // D-017: Negative stock is strictly rejected
+      if (newStock < 0) {
+        throw new BadRequestException(
+          `INSUFFICIENT_STOCK: Stock cannot be reduced below zero (D-017). Current stock: ${item.quantityInStock}, requested deduction: ${Math.abs(dto.delta)}.`,
+        );
+      }
+
       const updatedItem = await tx.inventoryItem.update({
         where: { id: itemId },
         data: { quantityInStock: newStock },
@@ -171,38 +177,53 @@ export class InventoryService {
     });
   }
 
-  async usePartOnJob(businessId: string, jobId: string, actingUserId: string, dto: UseJobPartDto) {
-    // 1. Verify job belongs to this business
-    const job = await this.prisma.serviceJob.findFirst({
-      where: { id: jobId, businessId },
-    });
-
-    if (!job) {
-      throw new NotFoundException('Service job not found');
-    }
-
-    if (job.status === JobStatus.COMPLETED || job.status === JobStatus.CANCELLED) {
-      throw new BadRequestException(`Cannot add parts to a ${job.status} job.`);
-    }
-
-    // 2. Verify inventory item belongs to this business
-    const item = await this.prisma.inventoryItem.findFirst({
-      where: { id: dto.inventoryItemId, businessId },
-    });
-
-    if (!item) {
-      throw new NotFoundException('Inventory item not found');
-    }
-
-    // 3. D-017: Stock must be sufficient
-    if (item.quantityInStock < dto.quantityUsed) {
-      throw new BadRequestException(
-        `INSUFFICIENT_STOCK: Cannot consume ${dto.quantityUsed} "${item.name}". Only ${item.quantityInStock} available in stock (D-017).`,
-      );
-    }
-
-    // 4. Atomic transaction: update stock, create part usage, create adjustment record
+  async usePartOnJob(
+    businessId: string,
+    jobId: string,
+    actingUserId: string,
+    dto: UseJobPartDto,
+    role?: string,
+  ) {
     return this.prisma.$transaction(async (tx) => {
+      await claim(tx, businessId, 'use-part', dto.requestId);
+      await tx.$queryRaw`SELECT id FROM service_jobs WHERE id=${jobId} AND business_id=${businessId} FOR UPDATE`;
+
+      // 1. Verify job belongs to this business
+      const job = await tx.serviceJob.findFirst({
+        where: {
+          id: jobId,
+          businessId,
+          ...(role === 'TECHNICIAN' ? { assignedTechnician: { userId: actingUserId } } : {}),
+        },
+      });
+
+      if (!job) {
+        throw new NotFoundException('Service job not found');
+      }
+
+      if (job.status === JobStatus.COMPLETED || job.status === JobStatus.CANCELLED) {
+        throw new BadRequestException(`Cannot add parts to a ${job.status} job.`);
+      }
+
+      await tx.$queryRaw`SELECT id FROM inventory_items WHERE id=${dto.inventoryItemId} AND business_id=${businessId} FOR UPDATE`;
+      // 2. Verify inventory item belongs to this business
+      const item = await tx.inventoryItem.findFirst({
+        where: { id: dto.inventoryItemId, businessId },
+      });
+
+      if (!item) {
+        throw new NotFoundException('Inventory item not found');
+      }
+
+      // 3. D-017: Stock must be sufficient
+      if (item.quantityInStock < dto.quantityUsed) {
+        throw new BadRequestException(
+          `INSUFFICIENT_STOCK: Cannot consume ${dto.quantityUsed} "${item.name}". Only ${item.quantityInStock} available in stock (D-017).`,
+        );
+      }
+
+      // 4. Atomic transaction: update stock, create part usage, create adjustment record
+
       await tx.inventoryItem.update({
         where: { id: dto.inventoryItemId },
         data: { quantityInStock: { decrement: dto.quantityUsed } },

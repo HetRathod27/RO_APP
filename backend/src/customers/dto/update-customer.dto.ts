@@ -2,6 +2,10 @@ import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateCustomerDto {
+  @IsOptional() @IsString() city?: string;
+  @IsOptional() @IsString() email?: string;
+  @IsOptional() @IsString() pincode?: string;
+
   @ApiPropertyOptional({ example: 'Ramesh Patel' })
   @IsOptional()
   @IsString()

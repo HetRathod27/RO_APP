@@ -1,8 +1,17 @@
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, NotEquals } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsUUID,
+  IsOptional,
+  IsString,
+  NotEquals,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { InventoryReasonCode } from '@prisma/client';
 
 export class AdjustStockDto {
+  @IsOptional() @IsUUID('4') requestId?: string;
   @ApiProperty({
     example: 10,
     description: 'Quantity delta to apply: positive to add stock, negative to deduct stock',

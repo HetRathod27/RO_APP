@@ -1,5 +1,7 @@
 # RO Service Management — Documentation
 
+See the [business readiness review](business-audit.md) for the December 2026 implementation, migration steps, verification record and remaining release work.
+
 This folder is the documentation source of truth for the RO Service Management SaaS project.
 
 ## Project status

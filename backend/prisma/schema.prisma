@@ -1,0 +1,462 @@
+// Prisma schema — RO Service Management backend (Modular Monolith V1)
+// Conforms to doc/data-model.md and doc/decisions-log.md (D-013 through D-022)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum Role {
+  OWNER
+  TECHNICIAN
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum JobStatus {
+  SCHEDULED
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  RESCHEDULE_REQUIRED
+}
+
+enum InventoryReasonCode {
+  PURCHASE_RECEIPT
+  PHYSICAL_AUDIT_CORRECTION
+  DAMAGED_SCRAP
+  CUSTOMER_RETURN
+  JOB_USAGE
+}
+
+enum AMCContractStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+}
+
+enum ReminderStatus {
+  PENDING
+  COMPLETED
+  DISMISSED
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Core Tenancy & Identity (D-013, D-014)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id                   String                 @id @default(uuid())
+  email                String                 @unique
+  passwordHash         String                 @map("password_hash")
+  name                 String
+  phone                String?
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  memberships          BusinessMembership[]
+  refreshTokens        RefreshToken[]
+  statusChanges        JobStatusHistory[]
+  scheduleChanges      JobScheduleHistory[]
+  inventoryAdjustments InventoryAdjustment[]
+  partUsages           JobPartUsage[]
+  paymentsRecorded     Payment[]
+
+  @@map("users")
+}
+
+model Business {
+  id                   String                 @id @default(uuid())
+  name                 String
+  invoiceSequence      Int                    @default(0) @map("invoice_sequence")
+  createdAt            DateTime               @default(now()) @map("created_at")
+  updatedAt            DateTime               @updatedAt @map("updated_at")
+
+  memberships          BusinessMembership[]
+  customers            Customer[]
+  roUnits              ROUnit[]
+  serviceJobs          ServiceJob[]
+  inventoryItems       InventoryItem[]
+  inventoryAdjustments InventoryAdjustment[]
+  jobPartUsages        JobPartUsage[]
+  amcContracts         AMCContract[]
+  invoices             Invoice[]
+  payments             Payment[]
+  reminders            Reminder[]
+
+  @@map("businesses")
+}
+
+model BusinessMembership {
+  id         String           @id @default(uuid())
+  businessId String           @map("business_id")
+  userId     String           @map("user_id")
+  role       Role             @default(OWNER)
+  status     MembershipStatus @default(ACTIVE)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  business   Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assignedJobs ServiceJob[]   @relation("AssignedTechnician")
+
+  @@unique([businessId, userId])
+  @@index([businessId, role])
+  @@map("business_memberships")
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  tokenHash  String   @unique @map("token_hash")
+  revoked    Boolean  @default(false)
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Customers & RO Units (D-022)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Customer {
+  id          String        @id @default(uuid())
+  businessId  String        @map("business_id")
+  name        String
+  phone       String
+  address     String?
+  notes       String?
+  isArchived  Boolean       @default(false) @map("is_archived")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  roUnits     ROUnit[]
+  serviceJobs ServiceJob[]
+  amcContracts AMCContract[]
+  invoices    Invoice[]
+
+  @@index([businessId, phone])
+  @@index([businessId, isArchived])
+  @@map("customers")
+}
+
+model ROUnit {
+  id               String        @id @default(uuid())
+  businessId       String        @map("business_id")
+  customerId       String        @map("customer_id")
+  brand            String?
+  model            String?
+  serialNumber     String?       @map("serial_number")
+  installationDate DateTime?     @map("installation_date")
+  notes            String?
+  isArchived       Boolean       @default(false) @map("is_archived")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  business         Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer         Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  serviceJobs      ServiceJob[]
+  amcContracts     AMCContract[]
+
+  @@unique([businessId, serialNumber])
+  @@index([businessId, customerId])
+  @@map("ro_units")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Service Jobs & Histories (D-015, D-016)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ServiceJob {
+  id                   String                @id @default(uuid())
+  businessId           String                @map("business_id")
+  customerId           String                @map("customer_id")
+  roUnitId             String?               @map("ro_unit_id")
+  serviceType          String                @default("SERVICE") @map("service_type")
+  issueDescription     String                @map("issue_description")
+  scheduledAt          DateTime?             @map("scheduled_at")
+  status               JobStatus             @default(SCHEDULED)
+  assignedTechnicianId String?               @map("assigned_technician_id")
+  amcCovered           Boolean               @default(false) @map("amc_covered")
+  amcContractId        String?               @map("amc_contract_id")
+  completionNotes      String?               @map("completion_notes")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+
+  business             Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer             Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  roUnit               ROUnit?               @relation(fields: [roUnitId], references: [id], onDelete: SetNull)
+  assignedTechnician   BusinessMembership?   @relation("AssignedTechnician", fields: [assignedTechnicianId], references: [id], onDelete: SetNull)
+  amcContract          AMCContract?          @relation(fields: [amcContractId], references: [id], onDelete: SetNull)
+
+  statusHistory        JobStatusHistory[]
+  scheduleHistory      JobScheduleHistory[]
+  partUsages           JobPartUsage[]
+  invoices             Invoice[]
+
+  @@index([businessId, status])
+  @@index([businessId, scheduledAt])
+  @@index([businessId, customerId])
+  @@index([businessId, assignedTechnicianId])
+  @@map("service_jobs")
+}
+
+model JobStatusHistory {
+  id              String      @id @default(uuid())
+  serviceJobId    String      @map("service_job_id")
+  previousStatus  JobStatus   @map("previous_status")
+  newStatus       JobStatus   @map("new_status")
+  reason          String?
+  changedByUserId String      @map("changed_by_user_id")
+  changedAt       DateTime    @default(now()) @map("changed_at")
+
+  serviceJob      ServiceJob  @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
+  changedByUser   User        @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([serviceJobId, changedAt])
+  @@map("job_status_history")
+}
+
+model JobScheduleHistory {
+  id                   String      @id @default(uuid())
+  serviceJobId         String      @map("service_job_id")
+  previousScheduledAt  DateTime?   @map("previous_scheduled_at")
+  newScheduledAt       DateTime?   @map("new_scheduled_at")
+  reason               String
+  changedByUserId      String      @map("changed_by_user_id")
+  changedAt            DateTime    @default(now()) @map("changed_at")
+
+  serviceJob           ServiceJob  @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
+  changedByUser        User        @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([serviceJobId, changedAt])
+  @@map("job_schedule_history")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Inventory & Part Usage (D-017)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model InventoryItem {
+  id               String                @id @default(uuid())
+  businessId       String                @map("business_id")
+  name             String
+  sku              String?
+  category         String?
+  quantityInStock  Int                   @default(0) @map("quantity_in_stock")
+  unit             String                @default("piece")
+  reorderThreshold Int                   @default(0) @map("reorder_threshold")
+  createdAt        DateTime              @default(now()) @map("created_at")
+  updatedAt        DateTime              @updatedAt @map("updated_at")
+
+  business         Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  adjustments      InventoryAdjustment[]
+  partUsages       JobPartUsage[]
+
+  @@index([businessId, name])
+  @@map("inventory_items")
+}
+
+model InventoryAdjustment {
+  id                String               @id @default(uuid())
+  businessId        String               @map("business_id")
+  inventoryItemId   String               @map("inventory_item_id")
+  delta             Int
+  reasonCode        InventoryReasonCode  @map("reason_code")
+  referenceJobId    String?              @map("reference_job_id")
+  notes             String?
+  adjustedByUserId  String               @map("adjusted_by_user_id")
+  adjustedAt        DateTime             @default(now()) @map("adjusted_at")
+
+  business          Business             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  inventoryItem     InventoryItem        @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  adjustedByUser    User                 @relation(fields: [adjustedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, inventoryItemId])
+  @@index([businessId, adjustedAt])
+  @@map("inventory_adjustments")
+}
+
+model JobPartUsage {
+  id               String         @id @default(uuid())
+  businessId       String         @map("business_id")
+  serviceJobId     String         @map("service_job_id")
+  inventoryItemId  String         @map("inventory_item_id")
+  quantityUsed     Int            @map("quantity_used")
+  recordedByUserId String         @map("recorded_by_user_id")
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  business         Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  serviceJob       ServiceJob     @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
+  inventoryItem    InventoryItem  @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  recordedByUser   User           @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, serviceJobId])
+  @@map("job_part_usages")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Annual Maintenance Contracts (AMC) (D-018)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AMCContract {
+  id                 String             @id @default(uuid())
+  businessId         String             @map("business_id")
+  customerId         String             @map("customer_id")
+  roUnitId           String?            @map("ro_unit_id")
+  startDate          DateTime           @map("start_date")
+  endDate            DateTime           @map("end_date")
+  totalVisitsAllowed Int                @map("total_visits_allowed")
+  visitsUsed         Int                @default(0) @map("visits_used")
+  status             AMCContractStatus  @default(ACTIVE)
+  notes              String?
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  business           Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer           Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  roUnit             ROUnit?            @relation(fields: [roUnitId], references: [id], onDelete: SetNull)
+  serviceJobs        ServiceJob[]
+
+  @@index([businessId, customerId])
+  @@index([businessId, status])
+  @@map("amc_contracts")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Billing: Invoices & Payments (D-019, D-020, D-021)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Invoice {
+  id             String            @id @default(uuid())
+  businessId     String            @map("business_id")
+  customerId     String            @map("customer_id")
+  serviceJobId   String?           @map("service_job_id")
+  receiptNumber  String            @map("receipt_number")
+  issueDate      DateTime          @default(now()) @map("issue_date")
+  subtotalPaise  BigInt            @map("subtotal_paise")
+  taxAmountPaise BigInt            @default(0) @map("tax_amount_paise")
+  totalPaise     BigInt            @map("total_paise")
+  paidAmountPaise BigInt           @default(0) @map("paid_amount_paise")
+  status         InvoiceStatus     @default(UNPAID)
+  gstin          String?           // Reserved for future GST implementation
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  business       Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer       Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  serviceJob     ServiceJob?       @relation(fields: [serviceJobId], references: [id], onDelete: SetNull)
+
+  lineItems      InvoiceLineItem[]
+  payments       Payment[]
+
+  @@unique([businessId, receiptNumber])
+  @@index([businessId, customerId])
+  @@index([businessId, status])
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id             String   @id @default(uuid())
+  invoiceId      String   @map("invoice_id")
+  description    String
+  quantity       Int
+  unitRatePaise  BigInt   @map("unit_rate_paise")
+  lineTotalPaise BigInt   @map("line_total_paise")
+  hsnSacCode     String?  @map("hsn_sac_code") // Reserved for future GST
+
+  invoice        Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_line_items")
+}
+
+model Payment {
+  id                 String         @id @default(uuid())
+  businessId         String         @map("business_id")
+  invoiceId          String         @map("invoice_id")
+  amountPaise        BigInt         @map("amount_paise")
+  method             PaymentMethod
+  referenceNumber    String?        @map("reference_number")
+  referencePaymentId String?        @map("reference_payment_id")
+  notes              String?
+  paidAt             DateTime       @default(now()) @map("paid_at")
+  recordedByUserId   String         @map("recorded_by_user_id")
+  createdAt          DateTime       @default(now()) @map("created_at")
+
+  business           Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invoice            Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  recordedByUser     User           @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+
+  originalPayment    Payment?       @relation("PaymentCorrections", fields: [referencePaymentId], references: [id], onDelete: Restrict)
+  correctionPayments Payment[]      @relation("PaymentCorrections")
+
+  @@index([businessId, invoiceId])
+  @@index([businessId, paidAt])
+  @@map("payments")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reminders (Operational follow-ups)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Reminder {
+  id           String         @id @default(uuid())
+  businessId   String         @map("business_id")
+  customerId   String?        @map("customer_id")
+  serviceJobId String?        @map("service_job_id")
+  title        String
+  description  String?
+  dueDate      DateTime       @map("due_date")
+  status       ReminderStatus @default(PENDING)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  business     Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status, dueDate])
+  @@map("reminders")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SystemCheck (Foundation)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model SystemCheck {
+  id        String   @id @default(uuid())
+  checkedAt DateTime @default(now()) @map("checked_at")
+
+  @@map("system_checks")
+}

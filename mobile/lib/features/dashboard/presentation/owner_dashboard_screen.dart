@@ -16,6 +16,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
     final summaryAsync = ref.watch(dashboardSummaryProvider);
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
     final user = authState.user;
 
     return Scaffold(
@@ -33,7 +34,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
               ),
             ),
             Text(
-              'Owner Portal • ${user?.name ?? ""}',
+              user?.name ?? '',
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
@@ -52,29 +53,40 @@ class OwnerDashboardScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () async => ref.refresh(dashboardSummaryProvider),
         child: summaryAsync.when(
-          loading: () => const LoadingIndicator(message: 'Loading operations overview...'),
+          loading: () =>
+              const LoadingIndicator(message: 'Loading operations overview...'),
           error: (err, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.cloud_off_rounded, size: 48, color: AppColors.error),
+                  const Icon(
+                    Icons.cloud_off_rounded,
+                    size: 48,
+                    color: AppColors.error,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'Failed to load dashboard metrics',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    err.toString(),
+                    gu ? 'ઇન્ટરનેટ તપાસો' : 'Check your connection',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => ref.refresh(dashboardSummaryProvider),
-                    child: const Text('Try Again'),
+                    child: Text(context.tr('ui_try_again')),
                   ),
                 ],
               ),
@@ -120,225 +132,98 @@ class OwnerDashboardScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 20),
 
-                  // Operations Overview Metrics Header
-                  Text(
-                    context.tr('metrics_title'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 2x2 Primary Counters
                   Row(
                     children: [
                       Expanded(
                         child: _MetricCard(
-                          title: context.tr('total_customers'),
-                          value: '${summary.totalCustomers}',
-                          icon: Icons.groups_rounded,
+                          title: gu ? 'આજની મુલાકાત' : 'Today’s visits',
+                          value: '${summary.todayVisits}',
+                          icon: Icons.today,
                           color: AppColors.primary,
-                          onTap: () => context.go('/customers'),
+                          onTap: () =>
+                              context.push('/jobs/calendar?filter=today'),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _MetricCard(
-                          title: context.tr('total_units'),
-                          value: '${summary.totalRoUnits}',
-                          icon: Icons.water_drop_outlined,
-                          color: AppColors.secondary,
-                          onTap: () => context.go('/customers'),
+                          title: gu ? 'બાકી મુલાકાત' : 'Overdue visits',
+                          value: '${summary.overdueVisits}',
+                          icon: Icons.schedule,
+                          color: AppColors.error,
+                          onTap: () =>
+                              context.push('/jobs/calendar?filter=overdue'),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _MetricCard(
-                          title: context.tr('active_jobs'),
-                          value: '${(summary.jobsByStatus['SCHEDULED'] ?? 0) + (summary.jobsByStatus['IN_PROGRESS'] ?? 0) + (summary.jobsByStatus['ASSIGNED'] ?? 0)}',
-                          icon: Icons.engineering_outlined,
-                          color: const Color(0xFFD97706),
-                          onTap: () => context.go('/jobs'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _MetricCard(
-                          title: context.tr('active_amc'),
-                          value: '${summary.activeAmcCount}',
-                          icon: Icons.verified_outlined,
-                          color: const Color(0xFF059669),
-                          onTap: () => context.push('/amc'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Financial Summary Banner
                   AppCard(
-                    padding: const EdgeInsets.all(16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.currency_rupee_rounded, size: 20, color: AppColors.primary),
-                            const SizedBox(width: 6),
-                            const Text(
-                              'Financial Health (Paise Strict)',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(gu ? 'બાકી રકમ' : 'Outstanding'),
+                          subtitle: Text(
+                            CurrencyFormatter.formatPaise(
+                              summary.totalOutstandingPaise,
                             ),
-                          ],
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                            ),
+                          ),
+                          trailing: TextButton(
+                            onPressed: () => context.push('/invoices'),
+                            child: Text(gu ? 'ચુકવણી નોંધો' : 'Record payment'),
+                          ),
                         ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    context.tr('monthly_revenue'),
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    CurrencyFormatter.formatPaise(summary.totalCollectedPaise),
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.success,
-                                    ),
-                                  ),
-                                ],
+                        for (final row in [
+                          (
+                            Icons.notifications_outlined,
+                            gu ? 'આજ સુધીનાં રિમાઇન્ડર' : 'Reminders due',
+                            summary.followUps,
+                            '/reminders',
+                          ),
+                          (
+                            Icons.build_outlined,
+                            gu ? 'ચાલુ કામ' : 'Open jobs',
+                            summary.totalJobs -
+                                (summary.jobsByStatus['COMPLETED'] ?? 0) -
+                                (summary.jobsByStatus['CANCELLED'] ?? 0),
+                            '/jobs',
+                          ),
+                          (
+                            Icons.inventory_2_outlined,
+                            gu ? 'ઓછો સ્ટોક' : 'Low stock',
+                            summary.lowStockCount,
+                            '/inventory',
+                          ),
+                          (
+                            Icons.verified_outlined,
+                            gu
+                                ? '૩૦ દિવસમાં પૂરા થતા કરાર'
+                                : 'AMC ending in 30 days',
+                            summary.expiring,
+                            '/amc',
+                          ),
+                        ])
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(row.$1, color: AppColors.primary),
+                            title: Text(row.$2),
+                            trailing: Text(
+                              '${row.$3}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
                               ),
                             ),
-                            Container(width: 1, height: 40, color: AppColors.divider),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    context.tr('pending_amount'),
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    CurrencyFormatter.formatPaise(summary.totalOutstandingPaise),
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.warning,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                            onTap: () => context.push(row.$4),
+                          ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
-
-                  // Job Lifecycle Status Breakdown
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Job Status Breakdown',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 12),
-                        _StatusRow(
-                          label: 'Scheduled',
-                          count: summary.jobsByStatus['SCHEDULED'] ?? 0,
-                          color: AppColors.info,
-                        ),
-                        _StatusRow(
-                          label: 'Assigned',
-                          count: summary.jobsByStatus['ASSIGNED'] ?? 0,
-                          color: const Color(0xFF2563EB),
-                        ),
-                        _StatusRow(
-                          label: 'In Progress',
-                          count: summary.jobsByStatus['IN_PROGRESS'] ?? 0,
-                          color: AppColors.warning,
-                        ),
-                        _StatusRow(
-                          label: 'Completed',
-                          count: summary.jobsByStatus['COMPLETED'] ?? 0,
-                          color: AppColors.success,
-                        ),
-                        _StatusRow(
-                          label: 'Reschedule Required',
-                          count: summary.jobsByStatus['RESCHEDULE_REQUIRED'] ?? 0,
-                          color: const Color(0xFFE11D48),
-                        ),
-                        _StatusRow(
-                          label: 'Cancelled',
-                          count: summary.jobsByStatus['CANCELLED'] ?? 0,
-                          color: AppColors.error,
-                          isLast: true,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Low Stock Alert if any
-                  if (summary.lowStockCount > 0) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: AppColors.warningBg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.warningBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.warning_amber_rounded, color: AppColors.warning, size: 24),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${summary.lowStockCount} Parts Below Reorder Level',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                    color: Color(0xFF92400E),
-                                  ),
-                                ),
-                                const Text(
-                                  'Tap to view inventory and adjust stock with audit reasons.',
-                                  style: TextStyle(fontSize: 12, color: Color(0xFFB45309)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: Color(0xFF92400E)),
-                            onPressed: () => context.go('/inventory'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 24),
                 ],
               ),
@@ -379,7 +264,7 @@ class _MetricCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
@@ -440,10 +325,10 @@ class _QuickActionButton extends StatelessWidget {
             Text(
               label,
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: color,
               ),
@@ -454,50 +339,3 @@ class _QuickActionButton extends StatelessWidget {
     );
   }
 }
-
-class _StatusRow extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color color;
-  final bool isLast;
-
-  const _StatusRow({
-    required this.label,
-    required this.count,
-    required this.color,
-    this.isLast = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-              ),
-              Text(
-                '$count',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-        ),
-        if (!isLast) const Divider(height: 8),
-      ],
-    );
-  }
-}
-

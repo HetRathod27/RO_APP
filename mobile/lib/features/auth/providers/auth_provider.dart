@@ -54,10 +54,11 @@ class AuthNotifier extends Notifier<AuthState> {
       handleSessionExpired();
     };
     _repository = ref.watch(authRepositoryProvider);
-    Future.microtask(() => restoreSession());
+    restored = Future.microtask(restoreSession);
     return const AuthState();
   }
 
+  Future<void> restored = Future.value();
   Future<void> restoreSession() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
@@ -96,10 +97,7 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> login({required String email, required String password}) async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final tokenResponse = await _repository.login(
@@ -113,10 +111,7 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       return true;
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: e.toString(),
-      );
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
       return false;
     }
   }
@@ -142,17 +137,18 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       return true;
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: e.toString(),
-      );
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
       return false;
     }
   }
 
   Future<void> logout() async {
     state = state.copyWith(isLoading: true);
-    await _repository.logout();
+    try {
+      await _repository.logout();
+    } catch (_) {
+      /* Local credentials were cleared in finally. */
+    }
     state = const AuthState(isAuthenticated: false);
   }
 
@@ -168,6 +164,8 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 }
 
-final authProvider = NotifierProvider<AuthNotifier, AuthState>(() => AuthNotifier());
+final authProvider = NotifierProvider<AuthNotifier, AuthState>(
+  () => AuthNotifier(),
+);
 
 final authNotifierProvider = authProvider;

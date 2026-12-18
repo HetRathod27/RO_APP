@@ -46,7 +46,7 @@ class ROUnitsRepository {
   Future<ROUnitModel> updateROUnit(String id, ROUnitModel unit) async {
     final response = await apiClient.patch(
       '${ApiEndpoints.roUnits}/$id',
-      data: unit.toJson(),
+      data: unit.toJson()..remove('customerId'),
     );
     return ROUnitModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
@@ -55,4 +55,3 @@ class ROUnitsRepository {
     await apiClient.delete('${ApiEndpoints.roUnits}/$id');
   }
 }
-

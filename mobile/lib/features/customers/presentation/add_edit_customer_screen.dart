@@ -1,3 +1,5 @@
+import '../../../app/localization/app_localization.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +18,8 @@ class AddEditCustomerScreen extends ConsumerStatefulWidget {
   bool get isEdit => customerId != null;
 
   @override
-  ConsumerState<AddEditCustomerScreen> createState() => _AddEditCustomerScreenState();
+  ConsumerState<AddEditCustomerScreen> createState() =>
+      _AddEditCustomerScreenState();
 }
 
 class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
@@ -30,7 +33,6 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
   final _notesController = TextEditingController();
 
   bool _isLoading = false;
-  String? _duplicateWarning;
 
   @override
   void initState() {
@@ -41,14 +43,28 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
   }
 
   Future<void> _loadCustomer() async {
-    final customer = await ref.read(customersRepositoryProvider).getCustomerById(widget.customerId!);
-    _nameController.text = customer.name;
-    _phoneController.text = customer.phone;
-    _emailController.text = customer.email ?? '';
-    _addressController.text = customer.address ?? '';
-    _cityController.text = customer.city ?? '';
-    _pincodeController.text = customer.pincode ?? '';
-    _notesController.text = customer.notes ?? '';
+    _isLoading = true;
+    try {
+      final customer = await ref
+          .read(customersRepositoryProvider)
+          .getCustomerById(widget.customerId!);
+      if (!mounted) return;
+      _nameController.text = customer.name;
+      _phoneController.text = customer.phone;
+      _emailController.text = customer.email ?? '';
+      _addressController.text = customer.address ?? '';
+      _cityController.text = customer.city ?? '';
+      _pincodeController.text = customer.pincode ?? '';
+      _notesController.text = customer.notes ?? '';
+      setState(() => _isLoading = false);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load customer')),
+        );
+        context.pop();
+      }
+    }
   }
 
   @override
@@ -68,7 +84,6 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
 
     setState(() {
       _isLoading = true;
-      _duplicateWarning = null;
     });
 
     try {
@@ -76,11 +91,21 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
         id: widget.customerId ?? '',
         name: _nameController.text.trim(),
         phone: PhoneValidator.clean(_phoneController.text),
-        email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-        address: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
-        city: _cityController.text.trim().isEmpty ? null : _cityController.text.trim(),
-        pincode: _pincodeController.text.trim().isEmpty ? null : _pincodeController.text.trim(),
-        notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+        email: _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        address: _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
+        city: _cityController.text.trim().isEmpty
+            ? null
+            : _cityController.text.trim(),
+        pincode: _pincodeController.text.trim().isEmpty
+            ? null
+            : _pincodeController.text.trim(),
+        notes: _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
       );
 
       final repo = ref.read(customersRepositoryProvider);
@@ -88,24 +113,36 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
         await repo.updateCustomer(widget.customerId!, customer);
       } else {
         final created = await repo.createCustomer(customer);
+        if (!mounted) return;
         if (created.duplicatePhoneWarning) {
-          setState(() {
-            _duplicateWarning = 'Note: Another customer with this phone number already exists in your business.';
-          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                Localizations.localeOf(context).languageCode == 'gu'
+                    ? 'ગ્રાહક સાચવ્યો. આ નંબર બીજા ગ્રાહકનો પણ છે.'
+                    : 'Saved. Another customer also uses this number.',
+              ),
+            ),
+          );
         }
       }
-
+      if (!mounted) return;
       ref.invalidate(customersListProvider);
+      ref.invalidate(dashboardSummaryProvider);
       if (widget.isEdit) {
         ref.invalidate(customerDetailProvider(widget.customerId!));
+        ref.invalidate(dashboardSummaryProvider);
       }
 
-      if (_duplicateWarning == null && mounted) {
+      if (mounted) {
         context.pop();
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error saving customer: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text('Error saving customer: $e'),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -117,127 +154,130 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(widget.isEdit ? 'Edit Customer' : 'Add New Customer'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_duplicateWarning != null) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.warningBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.warningBorder),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.info_outline, color: AppColors.warning, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _duplicateWarning!,
-                          style: const TextStyle(color: Color(0xFF92400E), fontSize: 13),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-
-              AppTextField(
-                controller: _nameController,
-                label: 'Customer Full Name *',
-                hint: 'e.g. Ramesh Shah',
-                prefix: const Icon(Icons.person_outline, size: 20, color: AppColors.textSecondary),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Customer name is required';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _phoneController,
-                label: '10-Digit Mobile Number *',
-                hint: '9876543210',
-                keyboardType: TextInputType.phone,
-                prefix: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                  child: const Text(
-                    '+91 ',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-                  ),
-                ),
-                validator: PhoneValidator.validate,
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _emailController,
-                label: 'Email Address (Optional)',
-                hint: 'customer@example.com',
-                keyboardType: TextInputType.emailAddress,
-                prefix: const Icon(Icons.email_outlined, size: 20, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _addressController,
-                label: 'Service Address',
-                hint: 'House/Flat No., Society, Road',
-                maxLines: 2,
-                prefix: const Icon(Icons.home_outlined, size: 20, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: AppTextField(
-                      controller: _cityController,
-                      label: 'City',
-                      hint: 'Ahmedabad',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 1,
-                    child: AppTextField(
-                      controller: _pincodeController,
-                      label: 'Pincode',
-                      hint: '380001',
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _notesController,
-                label: 'Service / Location Notes',
-                hint: 'e.g. Call before arrival, 2nd floor',
-                maxLines: 2,
-              ),
-              const SizedBox(height: 28),
-
-              AppButton(
-                text: widget.isEdit ? 'Update Customer' : 'Save Customer',
-                isLoading: _isLoading,
-                onPressed: _save,
-              ),
-            ],
-          ),
+        title: Text(
+          widget.isEdit
+              ? context.tr('ui_edit_customer')
+              : context.tr('ui_add_new_customer'),
         ),
       ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppTextField(
+                      controller: _nameController,
+                      label: context.tr('ui_customer_full_name'),
+                      hint: 'e.g. Ramesh Shah',
+                      prefix: const Icon(
+                        Icons.person_outline,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Customer name is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _phoneController,
+                      label: context.tr('ui_10_digit_mobile_number'),
+                      hint: '9876543210',
+                      keyboardType: TextInputType.phone,
+                      prefix: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 14,
+                        ),
+                        child: const Text(
+                          '+91 ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      validator: PhoneValidator.validate,
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _emailController,
+                      label: context.tr('ui_email_address_optional'),
+                      hint: 'customer@example.com',
+                      keyboardType: TextInputType.emailAddress,
+                      prefix: const Icon(
+                        Icons.email_outlined,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _addressController,
+                      label: context.tr('ui_service_address'),
+                      hint: 'House/Flat No., Society, Road',
+                      maxLines: 2,
+                      prefix: const Icon(
+                        Icons.home_outlined,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: AppTextField(
+                            controller: _cityController,
+                            label: context.tr('ui_city'),
+                            hint: 'Ahmedabad',
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 1,
+                          child: AppTextField(
+                            controller: _pincodeController,
+                            label: context.tr('ui_pincode'),
+                            hint: '380001',
+                            keyboardType: TextInputType.number,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _notesController,
+                      label: context.tr('ui_service_location_notes'),
+                      hint: 'e.g. Call before arrival, 2nd floor',
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 28),
+
+                    AppButton(
+                      text: widget.isEdit
+                          ? context.tr('ui_update_customer')
+                          : context.tr('ui_save_customer'),
+                      isLoading: _isLoading,
+                      onPressed: _save,
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }
-

@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,9 +22,7 @@ class RemindersListScreen extends ConsumerWidget {
     final remindersAsync = ref.watch(reminderListProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.translate('reminders_title')),
-      ),
+      appBar: AppBar(title: Text(loc.translate('reminders_title'))),
       floatingActionButton: FloatingActionButton(
         onPressed: () => context.push('/reminders/new'),
         child: const Icon(Icons.add),
@@ -36,13 +35,37 @@ class RemindersListScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               children: [
-                _buildFilterChip(context, ref, null, loc.translate('all'), selectedStatus == null),
+                _buildFilterChip(
+                  context,
+                  ref,
+                  null,
+                  loc.translate('all'),
+                  selectedStatus == null,
+                ),
                 const SizedBox(width: 8),
-                _buildFilterChip(context, ref, 'PENDING', loc.translate('pending'), selectedStatus == 'PENDING'),
+                _buildFilterChip(
+                  context,
+                  ref,
+                  'PENDING',
+                  loc.translate('pending'),
+                  selectedStatus == 'PENDING',
+                ),
                 const SizedBox(width: 8),
-                _buildFilterChip(context, ref, 'COMPLETED', loc.translate('completed'), selectedStatus == 'COMPLETED'),
+                _buildFilterChip(
+                  context,
+                  ref,
+                  'COMPLETED',
+                  loc.translate('completed'),
+                  selectedStatus == 'COMPLETED',
+                ),
                 const SizedBox(width: 8),
-                _buildFilterChip(context, ref, 'DISMISSED', loc.translate('dismissed'), selectedStatus == 'DISMISSED'),
+                _buildFilterChip(
+                  context,
+                  ref,
+                  'DISMISSED',
+                  loc.translate('dismissed'),
+                  selectedStatus == 'DISMISSED',
+                ),
               ],
             ),
           ),
@@ -55,7 +78,8 @@ class RemindersListScreen extends ConsumerWidget {
                   return EmptyStateView(
                     icon: Icons.notifications_off_outlined,
                     title: 'No reminders',
-                    subtitle: 'Create follow-ups, membrane checks, or service alerts.',
+                    subtitle:
+                        'Create follow-ups, membrane checks, or service alerts.',
                   );
                 }
 
@@ -77,7 +101,10 @@ class RemindersListScreen extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Error: $err', style: const TextStyle(color: AppColors.error)),
+                    Text(
+                      'Error: $err',
+                      style: const TextStyle(color: AppColors.error),
+                    ),
                     const SizedBox(height: 8),
                     ElevatedButton(
                       onPressed: () => ref.refresh(reminderListProvider),
@@ -122,6 +149,29 @@ class _ReminderCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    Future<void> save({String? status, DateTime? due}) async {
+      try {
+        await ref
+            .read(remindersRepositoryProvider)
+            .updateReminder(reminder.id, status: status, dueDate: due);
+        if (!context.mounted) return;
+        ref.invalidate(reminderListProvider);
+        ref.invalidate(dashboardSummaryProvider);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                Localizations.localeOf(context).languageCode == 'gu'
+                    ? 'ફરી પ્રયાસ કરો'
+                    : 'Update failed. Try again.',
+              ),
+            ),
+          );
+        }
+      }
+    }
+
     final loc = AppLocalization.of(context);
     final isOverdue = reminder.isOverdue;
 
@@ -145,22 +195,30 @@ class _ReminderCard extends ConsumerWidget {
                 ),
               ),
               StatusBadge.simple(
-                label: isOverdue ? 'OVERDUE' : reminder.status,
+                label: isOverdue
+                    ? (Localizations.localeOf(context).languageCode == 'gu'
+                          ? 'મુદત વીતી'
+                          : 'Overdue')
+                    : loc.translate(reminder.status.toLowerCase()),
                 color: isOverdue
                     ? AppColors.error
                     : (reminder.isCompleted
-                        ? AppColors.success
-                        : (reminder.isDismissed
-                            ? AppColors.textTertiary
-                            : AppColors.warning)),
+                          ? AppColors.success
+                          : (reminder.isDismissed
+                                ? AppColors.textTertiary
+                                : AppColors.warning)),
               ),
             ],
           ),
-          if (reminder.description != null && reminder.description!.isNotEmpty) ...[
+          if (reminder.description != null &&
+              reminder.description!.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               reminder.description!,
-              style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+              ),
             ),
           ],
           const SizedBox(height: 10),
@@ -173,7 +231,7 @@ class _ReminderCard extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'Due: ${DateFormatter.formatDate(reminder.dueDate)}',
+                DateFormatter.formatDateTime(reminder.dueDate),
                 style: TextStyle(
                   fontSize: 13,
                   color: isOverdue ? AppColors.error : AppColors.textSecondary,
@@ -184,16 +242,44 @@ class _ReminderCard extends ConsumerWidget {
           ),
           if (reminder.isPending) ...[
             const Divider(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                TextButton(
+                IconButton(
+                  tooltip: Localizations.localeOf(context).languageCode == 'gu'
+                      ? 'તારીખ બદલો'
+                      : 'Reschedule',
+                  icon: const Icon(Icons.edit_calendar_outlined),
                   onPressed: () async {
-                    await ref
-                        .read(remindersRepositoryProvider)
-                        .updateReminder(reminder.id, status: 'DISMISSED');
-                    ref.invalidate(reminderListProvider);
+                    final now = DateTime.now();
+                    final day = await showDatePicker(
+                      context: context,
+                      initialDate: reminder.dueDate.isBefore(now)
+                          ? now
+                          : reminder.dueDate,
+                      firstDate: DateUtils.dateOnly(now),
+                      lastDate: DateTime(2100),
+                    );
+                    if (day == null || !context.mounted) return;
+                    final time = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay.fromDateTime(reminder.dueDate),
+                    );
+                    if (time == null || !context.mounted) return;
+                    await save(
+                      due: DateTime(
+                        day.year,
+                        day.month,
+                        day.day,
+                        time.hour,
+                        time.minute,
+                      ),
+                    );
                   },
+                ),
+                TextButton(
+                  onPressed: () => save(status: 'DISMISSED'),
                   child: Text(
                     loc.translate('dismiss'),
                     style: const TextStyle(color: AppColors.textTertiary),
@@ -201,19 +287,17 @@ class _ReminderCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton.icon(
-                  onPressed: () async {
-                    await ref
-                        .read(remindersRepositoryProvider)
-                        .updateReminder(reminder.id, status: 'COMPLETED');
-                    ref.invalidate(reminderListProvider);
-                  },
+                  onPressed: () => save(status: 'COMPLETED'),
                   icon: const Icon(Icons.check, size: 16),
                   label: Text(loc.translate('mark_completed')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.success,
                     foregroundColor: Colors.white,
                     minimumSize: Size.zero,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
@@ -225,4 +309,3 @@ class _ReminderCard extends ConsumerWidget {
     );
   }
 }
-

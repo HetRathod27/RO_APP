@@ -32,11 +32,25 @@ class InventoryItemModel {
     return InventoryItemModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
-      partNumber: json['partNumber']?.toString(),
+      partNumber: (json['sku'] ?? json['partNumber'])?.toString(),
       unitPricePaise: json['unitPricePaise']?.toString() ?? '0',
-      stockQuantity: int.tryParse(json['quantityInStock']?.toString() ?? json['stockQuantity']?.toString() ?? '0') ?? 0,
-      lowStockThreshold: int.tryParse(json['reorderThreshold']?.toString() ?? json['lowStockThreshold']?.toString() ?? '5') ?? 5,
-      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
+      stockQuantity:
+          int.tryParse(
+            json['quantityInStock']?.toString() ??
+                json['stockQuantity']?.toString() ??
+                '0',
+          ) ??
+          0,
+      lowStockThreshold:
+          int.tryParse(
+            json['reorderThreshold']?.toString() ??
+                json['lowStockThreshold']?.toString() ??
+                '5',
+          ) ??
+          5,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
       adjustments: adjs,
     );
   }
@@ -47,6 +61,7 @@ class InventoryItemModel {
       if (partNumber != null && partNumber!.isNotEmpty) 'sku': partNumber,
       'reorderThreshold': lowStockThreshold,
       'initialStock': stockQuantity,
+      'unitPricePaise': int.parse(unitPricePaise),
     };
   }
 }
@@ -69,11 +84,18 @@ class StockAdjustmentModel {
   factory StockAdjustmentModel.fromJson(Map<String, dynamic> json) {
     return StockAdjustmentModel(
       id: json['id']?.toString() ?? '',
-      quantityDelta: int.tryParse(json['quantityDelta']?.toString() ?? '0') ?? 0,
+      quantityDelta:
+          int.tryParse(
+            (json['delta'] ?? json['quantityDelta'])?.toString() ?? '0',
+          ) ??
+          0,
       reasonCode: json['reasonCode']?.toString() ?? 'PURCHASE_RECEIPT',
       notes: json['notes']?.toString(),
-      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(
+            (json['adjustedAt'] ?? json['createdAt'])?.toString() ?? '',
+          ) ??
+          DateTime.now(),
     );
   }
 }
-

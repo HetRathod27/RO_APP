@@ -3,12 +3,14 @@ class JobModel {
   final String customerId;
   final String? roUnitId;
   final String? technicianId;
-  final String status; // SCHEDULED, ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED, RESCHEDULE_REQUIRED
+  final String
+  status; // SCHEDULED, ASSIGNED, IN_PROGRESS, COMPLETED, CANCELLED, RESCHEDULE_REQUIRED
   final String priority; // LOW, MEDIUM, HIGH, URGENT
   final String description;
   final DateTime scheduledAt;
   final DateTime? completedAt;
   final bool amcCovered;
+  final String? amcContractId;
   final DateTime? createdAt;
 
   // Joined metadata
@@ -34,6 +36,7 @@ class JobModel {
     required this.scheduledAt,
     this.completedAt,
     this.amcCovered = false,
+    this.amcContractId,
     this.createdAt,
     this.customerName,
     this.customerPhone,
@@ -72,13 +75,15 @@ class JobModel {
     }
 
     String? tName;
-    if (json['technician'] is Map && json['technician']['user'] is Map) {
-      tName = json['technician']['user']['name']?.toString();
+    if ((json['assignedTechnician'] ?? json['technician']) is Map &&
+        (json['assignedTechnician'] ?? json['technician'])['user'] is Map) {
+      tName = (json['assignedTechnician'] ?? json['technician'])['user']['name']
+          ?.toString();
     }
 
     List<JobPartUsageModel> parts = [];
-    if (json['partsUsed'] is List) {
-      parts = (json['partsUsed'] as List)
+    if ((json['partUsages'] ?? json['partsUsed']) is List) {
+      parts = ((json['partUsages'] ?? json['partsUsed']) as List)
           .map((e) => JobPartUsageModel.fromJson(e))
           .toList();
     }
@@ -101,14 +106,27 @@ class JobModel {
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
       roUnitId: json['roUnitId']?.toString(),
-      technicianId: json['technicianId']?.toString(),
+      technicianId: (json['assignedTechnicianId'] ?? json['technicianId'])
+          ?.toString(),
       status: json['status']?.toString() ?? 'SCHEDULED',
       priority: json['priority']?.toString() ?? 'MEDIUM',
-      description: json['description']?.toString() ?? '',
-      scheduledAt: DateTime.tryParse(json['scheduledAt']?.toString() ?? json['scheduledDate']?.toString() ?? '') ?? DateTime.now(),
-      completedAt: json['completedAt'] != null ? DateTime.tryParse(json['completedAt'].toString()) : null,
+      description:
+          (json['issueDescription'] ?? json['description'])?.toString() ?? '',
+      scheduledAt:
+          DateTime.tryParse(
+            json['scheduledAt']?.toString() ??
+                json['scheduledDate']?.toString() ??
+                '',
+          )?.toLocal() ??
+          DateTime.now(),
+      completedAt: json['completedAt'] != null
+          ? DateTime.tryParse(json['completedAt'].toString())
+          : null,
+      amcContractId: json['amcContractId']?.toString(),
       amcCovered: json['amcCovered'] == true,
-      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
       customerName: cName,
       customerPhone: cPhone,
       customerAddress: cAddress,
@@ -126,8 +144,9 @@ class JobModel {
       'customerId': customerId,
       if (roUnitId != null && roUnitId!.isNotEmpty) 'roUnitId': roUnitId,
       'issueDescription': description,
-      'scheduledAt': scheduledAt.toIso8601String(),
+      'scheduledAt': scheduledAt.toUtc().toIso8601String(),
       if (amcCovered) 'amcCovered': true,
+      if (amcCovered) 'amcContractId': amcContractId,
     };
   }
 }
@@ -180,7 +199,9 @@ class JobStatusHistoryModel {
       previousStatus: json['previousStatus']?.toString() ?? '',
       newStatus: json['newStatus']?.toString() ?? '',
       reason: json['reason']?.toString(),
-      changedAt: DateTime.tryParse(json['changedAt']?.toString() ?? '') ?? DateTime.now(),
+      changedAt:
+          DateTime.tryParse(json['changedAt']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 }
@@ -203,11 +224,20 @@ class JobScheduleHistoryModel {
   factory JobScheduleHistoryModel.fromJson(Map<String, dynamic> json) {
     return JobScheduleHistoryModel(
       id: json['id']?.toString() ?? '',
-      previousScheduledAt: DateTime.tryParse(json['previousScheduledAt']?.toString() ?? '') ?? DateTime.now(),
-      newScheduledAt: DateTime.tryParse(json['newScheduledAt']?.toString() ?? '') ?? DateTime.now(),
+      previousScheduledAt:
+          DateTime.tryParse(
+            json['previousScheduledAt']?.toString() ?? '',
+          )?.toLocal() ??
+          DateTime.now(),
+      newScheduledAt:
+          DateTime.tryParse(
+            json['newScheduledAt']?.toString() ?? '',
+          )?.toLocal() ??
+          DateTime.now(),
       reason: json['reason']?.toString() ?? '',
-      changedAt: DateTime.tryParse(json['changedAt']?.toString() ?? '') ?? DateTime.now(),
+      changedAt:
+          DateTime.tryParse(json['changedAt']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 }
-

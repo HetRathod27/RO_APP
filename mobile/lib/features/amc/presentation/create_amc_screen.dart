@@ -1,3 +1,6 @@
+import '../../../app/localization/app_localization.dart';
+import '../../ro_units/providers/ro_units_provider.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +29,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
   final _notesController = TextEditingController();
 
   String? _selectedCustomerId;
+  String? _unit;
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime.now().add(const Duration(days: 365));
   bool _isLoading = false;
@@ -75,7 +79,9 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCustomerId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a customer for this AMC contract')),
+        const SnackBar(
+          content: Text('Please select a customer for this AMC contract'),
+        ),
       );
       return;
     }
@@ -85,27 +91,36 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
     try {
       final visits = int.tryParse(_visitsController.text.trim()) ?? 3;
       final amountPaise = _amountController.text.trim().isNotEmpty
-          ? CurrencyFormatter.rupeesToPaise(_amountController.text.trim()).toString()
+          ? CurrencyFormatter.rupeesToPaise(
+              _amountController.text.trim(),
+            ).toString()
           : null;
 
       final contract = AMCModel(
         id: '',
         customerId: _selectedCustomerId!,
+        roUnitId: _unit,
         startDate: _startDate,
         endDate: _endDate,
         totalVisitsAllowed: visits,
         amountPaise: amountPaise,
         status: 'ACTIVE',
-        notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+        notes: _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
       );
 
       await ref.read(amcRepositoryProvider).createContract(contract);
       ref.invalidate(amcListProvider);
+      ref.invalidate(dashboardSummaryProvider);
 
       if (mounted) context.pop();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error creating AMC: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text('Error creating AMC: $e'),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -114,13 +129,11 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customersAsync = ref.watch(customersListProvider);
+    final customersAsync = ref.watch(customerPickerProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Create AMC Contract'),
-      ),
+      appBar: AppBar(title: Text(context.tr('ui_create_amc_contract'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -128,29 +141,85 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Customer *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                context.tr('ui_customer_required'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               customersAsync.when(
                 loading: () => const LinearProgressIndicator(),
                 error: (e, _) => Text('Error: $e'),
                 data: (customers) {
                   return DropdownButtonFormField<String>(
+                    isExpanded: true,
                     value: _selectedCustomerId,
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
-                    hint: const Text('Select Customer'),
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    hint: Text(context.tr('ui_select_customer')),
                     items: customers.map((c) {
                       return DropdownMenuItem(
                         value: c.id,
-                        child: Text('${c.name} (+91 ${c.phone})', style: const TextStyle(fontSize: 14)),
+                        child: Text(
+                          '${c.name} (+91 ${c.phone})',
+                          style: const TextStyle(fontSize: 14),
+                        ),
                       );
                     }).toList(),
-                    onChanged: (val) => setState(() => _selectedCustomerId = val),
-                    validator: (val) => val == null ? 'Customer is required' : null,
+                    onChanged: (val) => setState(() {
+                      _selectedCustomerId = val;
+                      _unit = null;
+                    }),
+                    validator: (val) =>
+                        val == null ? 'Customer is required' : null,
                   );
                 },
               ),
               const SizedBox(height: 16),
 
+              if (_selectedCustomerId != null) ...[
+                ref
+                    .watch(roUnitsByCustomerProvider(_selectedCustomerId!))
+                    .when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (_, __) => TextButton(
+                        onPressed: () => ref.invalidate(
+                          roUnitsByCustomerProvider(_selectedCustomerId!),
+                        ),
+                        child: Text(context.tr('ui_retry')),
+                      ),
+                      data: (units) => DropdownButtonFormField<String>(
+                        key: ValueKey(_selectedCustomerId),
+                        isExpanded: true,
+                        initialValue: _unit ?? '',
+                        items: [
+                          DropdownMenuItem(
+                            value: '',
+                            child: Text(
+                              Localizations.localeOf(context).languageCode ==
+                                      'gu'
+                                  ? 'ગ્રાહકનાં બધાં આરઓ'
+                                  : 'All customer machines',
+                            ),
+                          ),
+                          for (final u in units)
+                            DropdownMenuItem(
+                              value: u.id,
+                              child: Text(
+                                '${u.brand} ${u.model ?? ""} · ${u.serialNumber ?? u.id.split('-').first}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (id) =>
+                            setState(() => _unit = id == '' ? null : id),
+                      ),
+                    ),
+                const SizedBox(height: 16),
+              ],
               // Date Range Picker Row
               Row(
                 children: [
@@ -158,13 +227,22 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Start Date *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        Text(
+                          context.tr('ui_start_date'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: _pickStartDate,
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 14,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.surface,
                               borderRadius: BorderRadius.circular(12),
@@ -173,8 +251,18 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(DateFormatter.formatDate(_startDate), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                                const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
+                                Text(
+                                  DateFormatter.formatDate(_startDate),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
                               ],
                             ),
                           ),
@@ -187,13 +275,22 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('End Date *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        Text(
+                          context.tr('ui_end_date'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: _pickEndDate,
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 14,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.surface,
                               borderRadius: BorderRadius.circular(12),
@@ -202,8 +299,18 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(DateFormatter.formatDate(_endDate), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                                const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
+                                Text(
+                                  DateFormatter.formatDate(_endDate),
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
                               ],
                             ),
                           ),
@@ -217,11 +324,13 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
 
               AppTextField(
                 controller: _visitsController,
-                label: 'Total Free/Covered Visits *',
+                label: context.tr('ui_total_free_covered_visits'),
                 hint: 'e.g. 3',
                 keyboardType: TextInputType.number,
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Visits count required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Visits count required';
+                  }
                   final num = int.tryParse(val.trim());
                   if (num == null || num <= 0) return 'Must be 1 or more';
                   return null;
@@ -231,26 +340,35 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
 
               AppTextField(
                 controller: _amountController,
-                label: 'Contract Fee (₹ INR Optional)',
+                label: context.tr('ui_contract_fee_inr_optional'),
                 hint: 'e.g. 2500',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 prefix: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  child: const Text('₹ ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  child: const Text(
+                    '₹ ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
 
               AppTextField(
                 controller: _notesController,
-                label: 'Contract Terms / Notes',
-                hint: 'e.g. Includes 3 filter cleanings and 1 membrane replacement',
+                label: context.tr('ui_contract_terms_notes'),
+                hint:
+                    'e.g. Includes 3 filter cleanings and 1 membrane replacement',
                 maxLines: 3,
               ),
               const SizedBox(height: 28),
 
               AppButton(
-                text: 'Issue AMC Contract',
+                text: context.tr('ui_issue_amc_contract'),
                 isLoading: _isLoading,
                 onPressed: _submit,
               ),
@@ -261,4 +379,3 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
     );
   }
 }
-

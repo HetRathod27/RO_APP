@@ -36,9 +36,11 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   void initState() {
     super.initState();
     // Default amount to outstanding balance
-    final balanceRupees = widget.invoice.balancePaise / 100.0;
+    final balanceRupees = widget.invoice.balancePaise;
+    _isRefund = balanceRupees == 0;
     if (balanceRupees > 0) {
-      _amountController.text = balanceRupees.toStringAsFixed(2);
+      _amountController.text =
+          '${balanceRupees ~/ 100}.${(balanceRupees % 100).toString().padLeft(2, '0')}';
     }
   }
 
@@ -53,7 +55,10 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(_isRefund ? 'Record Refund / Correction' : 'Record Payment', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+      title: Text(
+        _isRefund ? 'Record Refund / Correction' : 'Record Payment',
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -63,12 +68,20 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
             children: [
               Text(
                 'Receipt #: ${widget.invoice.invoiceNumber}',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 'Balance Due: ${CurrencyFormatter.formatPaise(widget.invoice.balancePaise)}',
-                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -81,7 +94,9 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                       selected: !_isRefund,
                       selectedColor: AppColors.primary,
                       labelStyle: TextStyle(
-                        color: !_isRefund ? Colors.white : AppColors.textPrimary,
+                        color: !_isRefund
+                            ? Colors.white
+                            : AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                       onSelected: (val) => setState(() => _isRefund = false),
@@ -106,16 +121,29 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
 
               // If Refund, must select reference payment
               if (_isRefund) ...[
-                const Text('Reference Payment Entry *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const Text(
+                  'Reference Payment Entry *',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 6),
                 if (widget.invoice.payments.isEmpty)
-                  const Text('No existing payments found to refund.', style: TextStyle(color: AppColors.error, fontSize: 12))
+                  const Text(
+                    'No existing payments found to refund.',
+                    style: TextStyle(color: AppColors.error, fontSize: 12),
+                  )
                 else
                   DropdownButtonFormField<String>(
                     value: _referencePaymentId,
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                    ),
                     hint: const Text('Select original payment'),
-                    items: widget.invoice.payments.where((p) => !p.isRefund).map((p) {
+                    items: widget.invoice.payments.where((p) => !p.isRefund).map((
+                      p,
+                    ) {
                       return DropdownMenuItem(
                         value: p.id,
                         child: Text(
@@ -124,8 +152,11 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                         ),
                       );
                     }).toList(),
-                    onChanged: (val) => setState(() => _referencePaymentId = val),
-                    validator: (val) => _isRefund && val == null ? 'Reference payment required' : null,
+                    onChanged: (val) =>
+                        setState(() => _referencePaymentId = val),
+                    validator: (val) => _isRefund && val == null
+                        ? 'Reference payment required'
+                        : null,
                   ),
                 const SizedBox(height: 16),
               ],
@@ -134,13 +165,23 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                 controller: _amountController,
                 label: 'Amount (₹ INR) *',
                 hint: '0.00',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 prefix: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  child: const Text('₹ ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  child: const Text(
+                    '₹ ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                  ),
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Amount is required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Amount is required';
+                  }
                   final paise = CurrencyFormatter.rupeesToPaise(val);
                   if (paise <= 0) return 'Must be greater than 0';
                   return null;
@@ -148,15 +189,26 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               ),
               const SizedBox(height: 14),
 
-              const Text('Payment Method', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              const Text(
+                'Payment Method',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: _paymentMethod,
-                decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+                decoration: const InputDecoration(
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                ),
                 items: const [
                   DropdownMenuItem(value: 'UPI', child: Text('UPI / QR Code')),
                   DropdownMenuItem(value: 'CASH', child: Text('Cash')),
-                  DropdownMenuItem(value: 'BANK_TRANSFER', child: Text('Bank Transfer / NEFT')),
+                  DropdownMenuItem(
+                    value: 'BANK_TRANSFER',
+                    child: Text('Bank Transfer / NEFT'),
+                  ),
                   DropdownMenuItem(value: 'CHEQUE', child: Text('Cheque')),
                 ],
                 onChanged: (val) {
@@ -177,18 +229,25 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: _isRefund ? AppColors.error : AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
           onPressed: () {
             if (_formKey.currentState!.validate()) {
-              final rawPaise = CurrencyFormatter.rupeesToPaise(_amountController.text.trim());
+              final rawPaise = CurrencyFormatter.rupeesToPaise(
+                _amountController.text.trim(),
+              );
               final finalPaise = _isRefund ? -rawPaise : rawPaise;
               Navigator.of(context).pop({
                 'amountPaise': finalPaise,
@@ -204,4 +263,3 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
     );
   }
 }
-

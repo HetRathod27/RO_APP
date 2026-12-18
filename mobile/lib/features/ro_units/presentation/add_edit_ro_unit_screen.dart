@@ -1,3 +1,5 @@
+import '../../../app/localization/app_localization.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,16 +14,13 @@ class AddEditROUnitScreen extends ConsumerStatefulWidget {
   final String customerId;
   final String? unitId;
 
-  const AddEditROUnitScreen({
-    super.key,
-    required this.customerId,
-    this.unitId,
-  });
+  const AddEditROUnitScreen({super.key, required this.customerId, this.unitId});
 
   bool get isEdit => unitId != null;
 
   @override
-  ConsumerState<AddEditROUnitScreen> createState() => _AddEditROUnitScreenState();
+  ConsumerState<AddEditROUnitScreen> createState() =>
+      _AddEditROUnitScreenState();
 }
 
 class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
@@ -32,8 +31,38 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
   final _addressController = TextEditingController();
   final _notesController = TextEditingController();
 
-  DateTime? _installationDate = DateTime.now();
+  DateTime? _installationDate;
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isEdit) _loadUnit();
+  }
+
+  Future<void> _loadUnit() async {
+    setState(() => _isLoading = true);
+    try {
+      final u = await ref
+          .read(roUnitsRepositoryProvider)
+          .getROUnitById(widget.unitId!);
+      if (!mounted) return;
+      _brandController.text = u.brand;
+      _modelController.text = u.model ?? '';
+      _serialNumberController.text = u.serialNumber ?? '';
+      _notesController.text = u.notes ?? '';
+      _addressController.text = u.address ?? '';
+      _installationDate = u.installationDate;
+      setState(() => _isLoading = false);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to load purifier')),
+        );
+        context.pop();
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -67,20 +96,32 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
         id: widget.unitId ?? '',
         customerId: widget.customerId,
         brand: _brandController.text.trim(),
-        model: _modelController.text.trim().isEmpty ? null : _modelController.text.trim(),
-        serialNumber: _serialNumberController.text.trim().isEmpty ? null : _serialNumberController.text.trim(),
+        model: _modelController.text.trim().isEmpty
+            ? null
+            : _modelController.text.trim(),
+        serialNumber: _serialNumberController.text.trim().isEmpty
+            ? null
+            : _serialNumberController.text.trim(),
         installationDate: _installationDate,
-        address: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
-        notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
+        address: _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
+        notes: _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
       );
 
       final repo = ref.read(roUnitsRepositoryProvider);
       if (widget.isEdit) {
         await repo.updateROUnit(widget.unitId!, unit);
+        if (!mounted) return;
+        ref.invalidate(roUnitDetailProvider(widget.unitId!));
       } else {
         await repo.createROUnit(unit);
       }
 
+      if (!mounted) return;
+      ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(roUnitsByCustomerProvider(widget.customerId));
       if (mounted) context.pop();
     } catch (e) {
@@ -97,95 +138,133 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(widget.isEdit ? 'Edit RO Purifier' : 'Register RO Purifier'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppTextField(
-                controller: _brandController,
-                label: 'Purifier Brand *',
-                hint: 'e.g. Kent, Aquaguard, Pureit, Assembled',
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Brand name is required';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _modelController,
-                label: 'Model Name / Specifications',
-                hint: 'e.g. Grand Plus 8L, Under Sink RO+UV',
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _serialNumberController,
-                label: 'Serial Number (Optional)',
-                hint: 'Unique purifier serial number',
-              ),
-              const SizedBox(height: 16),
-
-              // Installation Date Picker
-              const Text(
-                'Installation Date',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 6),
-              InkWell(
-                onTap: _selectDate,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        DateFormatter.formatDate(_installationDate),
-                        style: const TextStyle(fontSize: 15, color: AppColors.textPrimary, fontWeight: FontWeight.w500),
-                      ),
-                      const Icon(Icons.calendar_today_outlined, size: 18, color: AppColors.primary),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _addressController,
-                label: 'Location within Premises',
-                hint: 'e.g. Kitchen Cabinet, 1st floor pantry',
-              ),
-              const SizedBox(height: 16),
-
-              AppTextField(
-                controller: _notesController,
-                label: 'Technical Remarks',
-                hint: 'e.g. Membrane type 80 GPD, Raw TDS 650',
-                maxLines: 2,
-              ),
-              const SizedBox(height: 28),
-
-              AppButton(
-                text: widget.isEdit ? 'Update RO Unit' : 'Save RO Unit',
-                isLoading: _isLoading,
-                onPressed: _save,
-              ),
-            ],
-          ),
+        title: Text(
+          widget.isEdit
+              ? context.tr('ui_edit_ro_purifier')
+              : context.tr('ui_register_ro_purifier'),
         ),
       ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppTextField(
+                      controller: _brandController,
+                      label: context.tr('ui_purifier_brand'),
+                      hint: 'e.g. Kent, Aquaguard, Pureit, Assembled',
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Brand name is required';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _modelController,
+                      label: context.tr('ui_model_name_specifications'),
+                      hint: 'e.g. Grand Plus 8L, Under Sink RO+UV',
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _serialNumberController,
+                      label: context.tr('ui_serial_number_optional'),
+                      hint: 'Unique purifier serial number',
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Installation Date Picker
+                    Text(
+                      context.tr('ui_installation_date'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: _selectDate,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _installationDate == null
+                                  ? (Localizations.localeOf(
+                                              context,
+                                            ).languageCode ==
+                                            'gu'
+                                        ? 'તારીખ પસંદ કરો'
+                                        : 'Select date')
+                                  : DateFormatter.formatDate(_installationDate),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (_installationDate != null)
+                              IconButton(
+                                onPressed: () =>
+                                    setState(() => _installationDate = null),
+                                icon: const Icon(Icons.clear),
+                              )
+                            else
+                              const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _addressController,
+                      label: context.tr('ui_location_within_premises'),
+                      hint: 'e.g. Kitchen Cabinet, 1st floor pantry',
+                    ),
+                    const SizedBox(height: 16),
+
+                    AppTextField(
+                      controller: _notesController,
+                      label: context.tr('ui_technical_remarks'),
+                      hint: 'e.g. Membrane type 80 GPD, Raw TDS 650',
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 28),
+
+                    AppButton(
+                      text: widget.isEdit
+                          ? context.tr('ui_update_ro_unit')
+                          : context.tr('ui_save_ro_unit'),
+                      isLoading: _isLoading,
+                      onPressed: _save,
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
 }
-

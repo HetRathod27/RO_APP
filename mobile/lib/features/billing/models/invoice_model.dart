@@ -33,6 +33,7 @@ class InvoiceModel {
     this.payments = const [],
   });
 
+  int get subtotalPaise => int.parse(totalPaise) - int.parse(taxPaise);
   int get balancePaise {
     final tot = int.tryParse(totalPaise) ?? 0;
     final pd = int.tryParse(paidAmountPaise) ?? 0;
@@ -52,9 +53,7 @@ class InvoiceModel {
     List<InvoiceItemModel> items = [];
     final rawItems = json['lineItems'] ?? json['items'];
     if (rawItems is List) {
-      items = rawItems
-          .map((e) => InvoiceItemModel.fromJson(e))
-          .toList();
+      items = rawItems.map((e) => InvoiceItemModel.fromJson(e)).toList();
     }
 
     List<PaymentModel> payments = [];
@@ -68,13 +67,28 @@ class InvoiceModel {
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
       serviceJobId: json['serviceJobId']?.toString(),
-      invoiceNumber: json['receiptNumber']?.toString() ?? json['invoiceNumber']?.toString() ?? '',
-      totalPaise: json['totalPaise']?.toString() ?? json['totalAmountPaise']?.toString() ?? '0',
-      taxPaise: json['taxAmountPaise']?.toString() ?? json['taxPaise']?.toString() ?? '0',
+      invoiceNumber:
+          json['receiptNumber']?.toString() ??
+          json['invoiceNumber']?.toString() ??
+          '',
+      totalPaise:
+          json['totalPaise']?.toString() ??
+          json['totalAmountPaise']?.toString() ??
+          '0',
+      taxPaise:
+          json['taxAmountPaise']?.toString() ??
+          json['taxPaise']?.toString() ??
+          '0',
       paidAmountPaise: json['paidAmountPaise']?.toString() ?? '0',
       status: json['status']?.toString() ?? 'UNPAID',
       notes: json['notes']?.toString(),
-      createdAt: DateTime.tryParse(json['issueDate']?.toString() ?? json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(
+            json['issueDate']?.toString() ??
+                json['createdAt']?.toString() ??
+                '',
+          ) ??
+          DateTime.now(),
       customerName: cName,
       customerPhone: cPhone,
       customerAddress: cAddress,
@@ -102,7 +116,8 @@ class InvoiceItemModel {
       description: json['description']?.toString() ?? '',
       quantity: int.tryParse(json['quantity']?.toString() ?? '1') ?? 1,
       unitRatePaise: json['unitRatePaise']?.toString() ?? '0',
-      totalPaise: json['totalPaise']?.toString() ?? '0',
+      totalPaise:
+          (json['lineTotalPaise'] ?? json['totalPaise'])?.toString() ?? '0',
     );
   }
 
@@ -138,11 +153,13 @@ class PaymentModel {
     return PaymentModel(
       id: json['id']?.toString() ?? '',
       amountPaise: json['amountPaise']?.toString() ?? '0',
-      paymentMethod: json['paymentMethod']?.toString() ?? 'CASH',
+      paymentMethod:
+          (json['method'] ?? json['paymentMethod'])?.toString() ?? 'CASH',
       referencePaymentId: json['referencePaymentId']?.toString(),
       notes: json['notes']?.toString(),
-      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 }
-

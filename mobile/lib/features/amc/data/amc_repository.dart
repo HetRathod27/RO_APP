@@ -11,7 +11,7 @@ class AMCRepository {
     String? customerId,
     String? status,
   }) async {
-    final response = await apiClient.get(
+    final rawList = await apiClient.pages(
       ApiEndpoints.amc,
       queryParameters: {
         if (customerId != null) 'customerId': customerId,
@@ -19,15 +19,9 @@ class AMCRepository {
       },
     );
 
-    final rawList = response is List
-        ? response
-        : (response is Map ? (response['items'] ?? response['data']) : null);
-    if (rawList is List) {
-      return rawList
-          .map((e) => AMCModel.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-    }
-    return [];
+    return rawList
+        .map((e) => AMCModel.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
   Future<AMCModel> getContractById(String id) async {
@@ -43,7 +37,11 @@ class AMCRepository {
     return AMCModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
-  Future<AMCModel> updateContract(String id, {String? status, String? notes}) async {
+  Future<AMCModel> updateContract(
+    String id, {
+    String? status,
+    String? notes,
+  }) async {
     final response = await apiClient.patch(
       '${ApiEndpoints.amc}/$id',
       data: {
@@ -54,4 +52,3 @@ class AMCRepository {
     return AMCModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 }
-

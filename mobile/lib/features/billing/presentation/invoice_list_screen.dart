@@ -1,3 +1,4 @@
+import '../../../app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +21,7 @@ class InvoiceListScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Receipts & Invoicing'),
+        title: Text(context.tr('ui_receipts_invoicing')),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
@@ -32,13 +33,14 @@ class InvoiceListScreen extends ConsumerWidget {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.receipt_long_rounded),
-        label: const Text('New Receipt'),
+        label: Text(context.tr('ui_new_receipt')),
         onPressed: () => context.push('/invoices/create'),
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.refresh(invoiceListProvider),
         child: invoicesAsync.when(
-          loading: () => const LoadingIndicator(message: 'Loading receipts ledger...'),
+          loading: () =>
+              const LoadingIndicator(message: 'Loading receipts ledger...'),
           error: (err, _) => Center(child: Text('Error: $err')),
           data: (invoices) {
             if (invoices.isEmpty) {
@@ -67,7 +69,11 @@ class InvoiceListScreen extends ConsumerWidget {
                         children: [
                           Text(
                             inv.invoiceNumber,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: AppColors.primary,
+                            ),
                           ),
                           StatusBadge.fromInvoiceStatus(inv.status),
                         ],
@@ -75,16 +81,26 @@ class InvoiceListScreen extends ConsumerWidget {
                       const SizedBox(height: 6),
                       Text(
                         inv.customerName ?? 'Customer',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          const Icon(Icons.calendar_today_outlined, size: 12, color: AppColors.textSecondary),
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 12,
+                            color: AppColors.textSecondary,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             DateFormatter.formatDate(inv.createdAt),
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -95,23 +111,40 @@ class InvoiceListScreen extends ConsumerWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Total Amount', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                              Text(
+                                context.tr('ui_total_amount'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                               Text(
                                 CurrencyFormatter.formatPaise(inv.totalPaise),
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ],
                           ),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              const Text('Balance Due', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                              Text(
+                                context.tr('ui_balance_due'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                               Text(
                                 CurrencyFormatter.formatPaise(inv.balancePaise),
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  color: inv.balancePaise > 0 ? AppColors.warning : AppColors.success,
+                                  color: inv.balancePaise > 0
+                                      ? AppColors.warning
+                                      : AppColors.success,
                                 ),
                               ),
                             ],
@@ -129,4 +162,3 @@ class InvoiceListScreen extends ConsumerWidget {
     );
   }
 }
-

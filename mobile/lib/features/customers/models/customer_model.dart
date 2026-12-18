@@ -1,4 +1,7 @@
+import '../../jobs/models/job_model.dart';
+
 class CustomerModel {
+  final List<JobModel> history;
   final String id;
   final String name;
   final String phone;
@@ -14,6 +17,7 @@ class CustomerModel {
   final bool duplicatePhoneWarning;
 
   CustomerModel({
+    this.history = const [],
     required this.id,
     required this.name,
     required this.phone,
@@ -45,6 +49,10 @@ class CustomerModel {
     }
 
     return CustomerModel(
+      history: [
+        for (final row in json['serviceJobs'] as List? ?? const [])
+          JobModel.fromJson(row),
+      ],
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
@@ -54,10 +62,14 @@ class CustomerModel {
       pincode: json['pincode']?.toString(),
       notes: json['notes']?.toString(),
       isArchived: json['isArchived'] == true,
-      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
       roUnitsCount: roUnits,
       serviceJobsCount: jobs,
-      duplicatePhoneWarning: json['duplicatePhoneWarning'] == true,
+      duplicatePhoneWarning:
+          json['duplicatePhoneWarning'] == true ||
+          json['duplicateWarning'] is String,
     );
   }
 
@@ -65,9 +77,11 @@ class CustomerModel {
     return {
       'name': name,
       'phone': phone,
-      if (address != null && address!.isNotEmpty) 'address': address,
-      if (notes != null && notes!.isNotEmpty) 'notes': notes,
+      'city': city,
+      'pincode': pincode,
+      'email': email,
+      'address': address,
+      'notes': notes,
     };
   }
 }
-

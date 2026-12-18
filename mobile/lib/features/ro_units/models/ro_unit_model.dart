@@ -1,4 +1,7 @@
+import '../../jobs/models/job_model.dart';
+
 class ROUnitModel {
+  final List<JobModel> history;
   final String id;
   final String customerId;
   final String brand;
@@ -12,6 +15,7 @@ class ROUnitModel {
   final String? customerPhone;
 
   ROUnitModel({
+    this.history = const [],
     required this.id,
     required this.customerId,
     required this.brand,
@@ -34,6 +38,10 @@ class ROUnitModel {
     }
 
     return ROUnitModel(
+      history: [
+        for (final row in json['serviceJobs'] as List? ?? const [])
+          JobModel.fromJson(row),
+      ],
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
       brand: json['brand']?.toString() ?? '',
@@ -54,11 +62,11 @@ class ROUnitModel {
     return {
       'customerId': customerId,
       'brand': brand,
-      if (model != null && model!.isNotEmpty) 'model': model,
-      if (serialNumber != null && serialNumber!.isNotEmpty) 'serialNumber': serialNumber,
-      if (installationDate != null) 'installationDate': installationDate!.toIso8601String(),
-      if (notes != null && notes!.isNotEmpty) 'notes': notes,
+      'model': model,
+      'serialNumber': serialNumber,
+      'address': address,
+      'notes': notes,
+      'installationDate': installationDate?.toIso8601String().split('T').first,
     };
   }
 }
-

@@ -1,12 +1,16 @@
-import 'dart:async';
 import 'package:dio/dio.dart';
 import '../storage/secure_storage_service.dart';
 import '../constants/api_endpoints.dart';
 
 class AuthInterceptor extends Interceptor {
   final Dio dio;
+  int _session = 0;
+  void reset() {
+    _session++;
+    _pending = null;
+  }
+
   final void Function()? onSessionExpired;
-  Completer<String?>? _refreshCompleter;
 
   AuthInterceptor({required this.dio, this.onSessionExpired});
 
@@ -15,6 +19,12 @@ class AuthInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    options.extra.putIfAbsent('session', () => _session);
+    if (options.extra['session'] != _session) {
+      return handler.reject(
+        DioException(requestOptions: options, type: DioExceptionType.cancel),
+      );
+    }
     // Skip token header for register and login requests
     if (options.path.contains(ApiEndpoints.register) ||
         options.path.contains(ApiEndpoints.login)) {
@@ -38,75 +48,65 @@ class AuthInterceptor extends Interceptor {
   ) async {
     final response = err.response;
     final isAuthError = response?.statusCode == 401;
-    final isRefreshRoute = err.requestOptions.path.contains(ApiEndpoints.refresh);
+    final isRefreshRoute = err.requestOptions.path.contains(
+      ApiEndpoints.refresh,
+    );
     final isLoginRoute = err.requestOptions.path.contains(ApiEndpoints.login);
 
-    if (isAuthError && !isRefreshRoute && !isLoginRoute) {
-      if (_refreshCompleter != null && !_refreshCompleter!.isCompleted) {
-        // Another concurrent request is already refreshing tokens. Wait for it.
-        try {
-          final newToken = await _refreshCompleter!.future;
-          if (newToken != null && newToken.isNotEmpty) {
-            final retryOptions = err.requestOptions;
-            retryOptions.headers['Authorization'] = 'Bearer $newToken';
-            final retryResponse = await dio.fetch(retryOptions);
-            return handler.resolve(retryResponse);
-          }
-        } catch (_) {
-          return handler.next(err);
-        }
-      } else {
-        _refreshCompleter = Completer<String?>();
-        try {
-          final refreshToken = await StorageService.getRefreshToken();
-          if (refreshToken == null || refreshToken.isEmpty) {
-            _refreshCompleter?.complete(null);
-            _refreshCompleter = null;
-            await StorageService.clearSession();
-            onSessionExpired?.call();
-            return handler.reject(err);
-          }
+    final opts = err.requestOptions;
+    if (!isAuthError ||
+        isRefreshRoute ||
+        isLoginRoute ||
+        opts.extra['retried'] == true ||
+        opts.headers['Authorization'] == null) {
+      return handler.next(err);
+    }
+    try {
+      final current = await StorageService.getAccessToken();
+      if (current == null || opts.extra['session'] != _session) {
+        return handler.next(err);
+      }
+      final token = opts.headers['Authorization'] != 'Bearer $current'
+          ? current
+          : await (_pending ??= _rotate().whenComplete(() => _pending = null));
+      if (token == null || opts.extra['session'] != _session) {
+        return handler.next(err);
+      }
+      opts.extra['retried'] = true;
+      opts.headers['Authorization'] = 'Bearer $token';
+      return handler.resolve(await dio.fetch(opts));
+    } on DioException catch (e) {
+      return handler.next(e);
+    } catch (_) {
+      return handler.next(err);
+    }
+  }
 
-          // Request new token pair
-          final refreshDio = Dio(BaseOptions(baseUrl: dio.options.baseUrl));
-          final res = await refreshDio.post(
-            ApiEndpoints.refresh,
-            data: {'refreshToken': refreshToken},
-          );
-
-          if (res.statusCode == 200 && res.data != null) {
-            final newAccessToken = res.data['accessToken']?.toString();
-            final newRefreshToken = res.data['refreshToken']?.toString();
-
-            if (newAccessToken != null && newRefreshToken != null) {
-              await StorageService.saveTokens(
-                accessToken: newAccessToken,
-                refreshToken: newRefreshToken,
-              );
-
-              _refreshCompleter?.complete(newAccessToken);
-              _refreshCompleter = null;
-
-              // Retry original request with newly acquired access token
-              final retryOptions = err.requestOptions;
-              retryOptions.headers['Authorization'] = 'Bearer $newAccessToken';
-              final retryResponse = await dio.fetch(retryOptions);
-              return handler.resolve(retryResponse);
-            }
-          }
-
-          _refreshCompleter?.complete(null);
-          _refreshCompleter = null;
-        } catch (_) {
-          _refreshCompleter?.complete(null);
-          _refreshCompleter = null;
-          await StorageService.clearSession();
-          onSessionExpired?.call();
-          return handler.reject(err);
+  Future<String?>? _pending;
+  Future<String?> _rotate() async {
+    final old = await StorageService.getRefreshToken();
+    if (old != null && old.isNotEmpty) {
+      try {
+        final res = await dio.post(
+          ApiEndpoints.refresh,
+          data: {'refreshToken': old},
+        );
+        if (await StorageService.getRefreshToken() != old) return null;
+        final access = res.data['accessToken'] as String;
+        await StorageService.saveTokens(
+          accessToken: access,
+          refreshToken: res.data['refreshToken'] as String,
+        );
+        return access;
+      } on DioException catch (e) {
+        if (e.response?.statusCode != 401 ||
+            await StorageService.getRefreshToken() != old) {
+          rethrow;
         }
       }
     }
-
-    return handler.next(err);
+    await StorageService.clearSession();
+    onSessionExpired?.call();
+    return null;
   }
 }

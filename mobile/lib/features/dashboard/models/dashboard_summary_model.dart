@@ -1,4 +1,8 @@
 class DashboardSummaryModel {
+  final int todayVisits;
+  final int overdueVisits;
+  final int followUps;
+  final int expiring;
   final int totalCustomers;
   final int totalRoUnits;
   final int totalJobs;
@@ -11,6 +15,10 @@ class DashboardSummaryModel {
   final int remainingVisits;
 
   DashboardSummaryModel({
+    this.todayVisits = 0,
+    this.overdueVisits = 0,
+    this.followUps = 0,
+    this.expiring = 0,
     required this.totalCustomers,
     required this.totalRoUnits,
     required this.totalJobs,
@@ -36,17 +44,26 @@ class DashboardSummaryModel {
     );
 
     return DashboardSummaryModel(
-      totalCustomers: int.tryParse(overview['totalCustomers']?.toString() ?? '0') ?? 0,
-      totalRoUnits: int.tryParse(overview['totalRoUnits']?.toString() ?? '0') ?? 0,
+      expiring: overview['expiring'] ?? 0,
+      followUps: overview['followUps'] ?? 0,
+      overdueVisits: overview['overdueVisits'] ?? 0,
+      todayVisits: overview['todayVisits'] ?? 0,
+      totalCustomers:
+          int.tryParse(overview['totalCustomers']?.toString() ?? '0') ?? 0,
+      totalRoUnits:
+          int.tryParse(overview['totalRoUnits']?.toString() ?? '0') ?? 0,
       totalJobs: int.tryParse(jobs['total']?.toString() ?? '0') ?? 0,
       jobsByStatus: jobsByStatus,
       totalInvoicedPaise: financial['totalInvoicedPaise']?.toString() ?? '0',
       totalCollectedPaise: financial['totalCollectedPaise']?.toString() ?? '0',
-      totalOutstandingPaise: financial['totalOutstandingPaise']?.toString() ?? '0',
-      lowStockCount: int.tryParse(inventory['lowStockCount']?.toString() ?? '0') ?? 0,
-      activeAmcCount: int.tryParse(amc['activeContractsCount']?.toString() ?? '0') ?? 0,
-      remainingVisits: int.tryParse(amc['remainingVisits']?.toString() ?? '0') ?? 0,
+      totalOutstandingPaise:
+          financial['totalOutstandingPaise']?.toString() ?? '0',
+      lowStockCount:
+          int.tryParse(inventory['lowStockCount']?.toString() ?? '0') ?? 0,
+      activeAmcCount:
+          int.tryParse(amc['activeContractsCount']?.toString() ?? '0') ?? 0,
+      remainingVisits:
+          int.tryParse(amc['remainingVisits']?.toString() ?? '0') ?? 0,
     );
   }
 }
-

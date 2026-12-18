@@ -10,28 +10,22 @@ class CustomersRepository {
   Future<List<CustomerModel>> getCustomers({
     String? search,
     bool isArchived = false,
-    int page = 1,
-    int limit = 50,
+    int? page,
+    int limit = 100,
   }) async {
-    final response = await apiClient.get(
+    final rawList = await apiClient.pages(
       ApiEndpoints.customers,
       queryParameters: {
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
         'isArchived': isArchived,
-        'page': page,
+        if (page != null) 'page': page,
         'limit': limit,
       },
     );
 
-    final rawList = response is List
-        ? response
-        : (response is Map ? (response['items'] ?? response['data']) : null);
-    if (rawList is List) {
-      return rawList
-          .map((e) => CustomerModel.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-    }
-    return [];
+    return rawList
+        .map((e) => CustomerModel.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
   Future<CustomerModel> getCustomerById(String id) async {
@@ -47,7 +41,10 @@ class CustomersRepository {
     return CustomerModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
-  Future<CustomerModel> updateCustomer(String id, CustomerModel customer) async {
+  Future<CustomerModel> updateCustomer(
+    String id,
+    CustomerModel customer,
+  ) async {
     final response = await apiClient.patch(
       '${ApiEndpoints.customers}/$id',
       data: customer.toJson(),
@@ -59,4 +56,3 @@ class CustomersRepository {
     await apiClient.delete('${ApiEndpoints.customers}/$id');
   }
 }
-

@@ -1,3 +1,6 @@
+import '../../../app/localization/app_localization.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
+import '../../amc/providers/amc_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,9 +15,14 @@ import '../providers/jobs_provider.dart';
 
 class CreateJobScreen extends ConsumerStatefulWidget {
   final String? customerId;
-  final String? roUnitId;
+  final String? roUnitId, contractId;
 
-  const CreateJobScreen({super.key, this.customerId, this.roUnitId});
+  const CreateJobScreen({
+    super.key,
+    this.customerId,
+    this.roUnitId,
+    this.contractId,
+  });
 
   @override
   ConsumerState<CreateJobScreen> createState() => _CreateJobScreenState();
@@ -27,9 +35,9 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   String? _selectedCustomerId;
   String? _selectedUnitId;
   DateTime _scheduledDate = DateTime.now().add(const Duration(hours: 2));
-  TimeOfDay _scheduledTime = const TimeOfDay(hour: 11, minute: 0);
-  String _priority = 'MEDIUM';
-  bool _amcCovered = false;
+  late TimeOfDay _scheduledTime = TimeOfDay.fromDateTime(_scheduledDate);
+  String? _contractId;
+
   bool _isLoading = false;
 
   @override
@@ -37,6 +45,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     super.initState();
     _selectedCustomerId = widget.customerId;
     _selectedUnitId = widget.roUnitId;
+    _contractId = widget.contractId;
   }
 
   @override
@@ -68,10 +77,16 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading ||
+        (_contractId != null && !ref.read(amcListProvider).hasValue)) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCustomerId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a customer for this service job')),
+        const SnackBar(
+          content: Text('Please select a customer for this service job'),
+        ),
       );
       return;
     }
@@ -92,19 +107,30 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
         customerId: _selectedCustomerId!,
         roUnitId: _selectedUnitId,
         status: 'SCHEDULED',
-        priority: _priority,
+        priority: 'MEDIUM',
         description: _descriptionController.text.trim(),
         scheduledAt: scheduledDateTime,
-        amcCovered: _amcCovered,
+        amcCovered: _contractId != null,
+        amcContractId: _contractId,
       );
 
       await ref.read(jobsRepositoryProvider).createJob(job);
+      if (!mounted) return;
+      ref.invalidate(customerDetailProvider(_selectedCustomerId!));
+      if (_selectedUnitId != null) {
+        ref.invalidate(roUnitDetailProvider(_selectedUnitId!));
+      }
       ref.invalidate(jobsListProvider);
+      ref.invalidate(assignedVisitsProvider);
+      ref.invalidate(dashboardSummaryProvider);
 
       if (mounted) context.pop();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error scheduling job: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text('Error scheduling job: $e'),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -113,16 +139,14 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customersAsync = ref.watch(customersListProvider);
+    final customersAsync = ref.watch(customerPickerProvider);
     final unitsAsync = _selectedCustomerId != null
         ? ref.watch(roUnitsByCustomerProvider(_selectedCustomerId!))
         : null;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Schedule Service Job'),
-      ),
+      appBar: AppBar(title: Text(context.tr('ui_schedule_service_job'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -131,7 +155,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Customer selection
-              const Text('Customer *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                context.tr('ui_customer_required'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               customersAsync.when(
                 loading: () => const LinearProgressIndicator(),
@@ -139,21 +166,31 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                 data: (customers) {
                   return DropdownButtonFormField<String>(
                     value: _selectedCustomerId,
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
-                    hint: const Text('Select Customer'),
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    hint: Text(context.tr('ui_select_customer')),
                     items: customers.map((c) {
                       return DropdownMenuItem(
                         value: c.id,
-                        child: Text('${c.name} (+91 ${c.phone})', style: const TextStyle(fontSize: 14)),
+                        child: Text(
+                          '${c.name} (+91 ${c.phone})',
+                          style: const TextStyle(fontSize: 14),
+                        ),
                       );
                     }).toList(),
                     onChanged: (val) {
                       setState(() {
                         _selectedCustomerId = val;
                         _selectedUnitId = null;
+                        _contractId = null;
                       });
                     },
-                    validator: (val) => val == null ? 'Customer is required' : null,
+                    validator: (val) =>
+                        val == null ? 'Customer is required' : null,
                   );
                 },
               ),
@@ -161,7 +198,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
 
               // RO Unit selection (if customer selected)
               if (_selectedCustomerId != null && unitsAsync != null) ...[
-                const Text('RO Purifier Unit (Optional)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                  context.tr('ui_ro_purifier_unit_optional'),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 6),
                 unitsAsync.when(
                   loading: () => const LinearProgressIndicator(),
@@ -169,18 +209,34 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                   data: (units) {
                     return DropdownButtonFormField<String>(
                       value: _selectedUnitId,
-                      decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
-                      hint: const Text('Select Purifier Unit (Optional)'),
+                      decoration: const InputDecoration(
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                      ),
+                      hint: Text(
+                        context.tr('ui_select_purifier_unit_optional'),
+                      ),
                       items: [
-                        const DropdownMenuItem(value: null, child: Text('None / General Service')),
+                        const DropdownMenuItem(
+                          value: null,
+                          child: Text('None / General Service'),
+                        ),
                         ...units.map((u) {
                           return DropdownMenuItem(
                             value: u.id,
-                            child: Text('${u.brand} ${u.model ?? ""}'.trim(), style: const TextStyle(fontSize: 14)),
+                            child: Text(
+                              '${u.brand} ${u.model ?? ""}'.trim(),
+                              style: const TextStyle(fontSize: 14),
+                            ),
                           );
                         }),
                       ],
-                      onChanged: (val) => setState(() => _selectedUnitId = val),
+                      onChanged: (val) => setState(() {
+                        _selectedUnitId = val;
+                        _contractId = null;
+                      }),
                     );
                   },
                 ),
@@ -190,18 +246,24 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
               // Problem / Service description
               AppTextField(
                 controller: _descriptionController,
-                label: 'Service Description / Reported Issue *',
-                hint: 'e.g. Low water flow, membrane change, periodic servicing',
+                label: context.tr('ui_service_description_reported_issue'),
+                hint:
+                    'e.g. Low water flow, membrane change, periodic servicing',
                 maxLines: 3,
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Description is required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Description is required';
+                  }
                   return null;
                 },
               ),
               const SizedBox(height: 16),
 
               // Scheduled Date & Time
-              const Text('Appointment Date & Time *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                context.tr('ui_appointment_date_time'),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 6),
               Row(
                 children: [
@@ -210,7 +272,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                       onTap: _pickDate,
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(12),
@@ -219,8 +284,18 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(DateFormatter.formatDate(_scheduledDate), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                            const Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.primary),
+                            Text(
+                              DateFormatter.formatDate(_scheduledDate),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
                           ],
                         ),
                       ),
@@ -232,7 +307,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                       onTap: _pickTime,
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(12),
@@ -241,8 +319,18 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(_scheduledTime.format(context), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                            const Icon(Icons.access_time_rounded, size: 16, color: AppColors.primary),
+                            Text(
+                              _scheduledTime.format(context),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Icon(
+                              Icons.access_time_rounded,
+                              size: 16,
+                              color: AppColors.primary,
+                            ),
                           ],
                         ),
                       ),
@@ -252,43 +340,76 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Priority Selector
-              const Text('Priority Level', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                value: _priority,
-                decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
-                items: const [
-                  DropdownMenuItem(value: 'LOW', child: Text('Low')),
-                  DropdownMenuItem(value: 'MEDIUM', child: Text('Medium (Normal)')),
-                  DropdownMenuItem(value: 'HIGH', child: Text('High')),
-                  DropdownMenuItem(value: 'URGENT', child: Text('Urgent (Breakdown / Leaking)')),
-                ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _priority = val);
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // AMC Covered Checkbox
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: CheckboxListTile(
-                  title: const Text('Covered under AMC Contract', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: const Text('Consumes 1 visit from customer active AMC balance', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  value: _amcCovered,
-                  activeColor: AppColors.primary,
-                  onChanged: (val) => setState(() => _amcCovered = val ?? false),
-                ),
-              ),
+              if (_selectedCustomerId != null)
+                ref
+                    .watch(amcListProvider)
+                    .when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (_, __) => TextButton(
+                        onPressed: () => ref.invalidate(amcListProvider),
+                        child: const Text('Retry loading AMC'),
+                      ),
+                      data: (all) {
+                        final gu =
+                            Localizations.localeOf(context).languageCode ==
+                            'gu';
+                        final date = DateUtils.dateOnly(_scheduledDate);
+                        final eligible = all
+                            .where(
+                              (a) =>
+                                  a.customerId == _selectedCustomerId &&
+                                  a.isActive &&
+                                  a.remainingVisits > 0 &&
+                                  (a.roUnitId == null ||
+                                      a.roUnitId == _selectedUnitId) &&
+                                  !date.isBefore(
+                                    DateUtils.dateOnly(a.startDate),
+                                  ) &&
+                                  !date.isAfter(DateUtils.dateOnly(a.endDate)),
+                            )
+                            .toList();
+                        if (eligible.isEmpty && _contractId == null) {
+                          return const SizedBox.shrink();
+                        }
+                        return DropdownButtonFormField<String>(
+                          key: ValueKey(
+                            '$_selectedCustomerId:$_selectedUnitId:$date',
+                          ),
+                          initialValue: eligible.any((a) => a.id == _contractId)
+                              ? _contractId
+                              : '',
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: gu ? 'સેવા કરાર' : 'Service coverage',
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text(gu ? 'કરાર વગર' : 'Without AMC'),
+                            ),
+                            for (final a in eligible)
+                              DropdownMenuItem(
+                                value: a.id,
+                                child: Text(
+                                  'AMC ${a.id.substring(0, 6)} · ${DateFormatter.formatDate(a.endDate)} · ${a.remainingVisits}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          validator: (_) =>
+                              _contractId != null &&
+                                  !eligible.any((a) => a.id == _contractId)
+                              ? 'Select coverage again'
+                              : null,
+                          onChanged: (v) =>
+                              setState(() => _contractId = v == '' ? null : v),
+                        );
+                      },
+                    ),
               const SizedBox(height: 28),
 
               AppButton(
-                text: 'Schedule Service Job',
+                text: context.tr('ui_schedule_service_job'),
                 isLoading: _isLoading,
                 onPressed: _submit,
               ),
@@ -299,4 +420,3 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     );
   }
 }
-

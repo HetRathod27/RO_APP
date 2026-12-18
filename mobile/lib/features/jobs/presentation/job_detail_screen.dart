@@ -1,3 +1,10 @@
+import '../../../app/localization/app_localization.dart';
+import '../../customers/providers/customers_provider.dart';
+import '../../inventory/providers/inventory_provider.dart';
+import '../../ro_units/providers/ro_units_provider.dart';
+import '../../amc/providers/amc_provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,17 +48,32 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   Future<void> _updateStatus(String newStatus, {String? reason}) async {
     setState(() => _isActionLoading = true);
     try {
-      await ref.read(jobsRepositoryProvider).updateStatus(
-            widget.jobId,
-            status: newStatus,
-            reason: reason,
-          );
+      await ref
+          .read(jobsRepositoryProvider)
+          .updateStatus(widget.jobId, status: newStatus, reason: reason);
+      if (!mounted) return;
+      final previous = ref.read(jobDetailProvider(widget.jobId)).value;
+      if (previous != null) {
+        ref.invalidate(customerDetailProvider(previous.customerId));
+        if (previous.roUnitId != null) {
+          ref.invalidate(roUnitDetailProvider(previous.roUnitId!));
+        }
+        if (previous.amcContractId != null) {
+          ref.invalidate(amcDetailProvider(previous.amcContractId!));
+          ref.invalidate(amcListProvider);
+        }
+      }
       ref.invalidate(jobDetailProvider(widget.jobId));
       ref.invalidate(jobsListProvider);
+      ref.invalidate(assignedVisitsProvider);
+      ref.invalidate(dashboardSummaryProvider);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Action failed: $e'), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text('Action failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -98,17 +120,24 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     if (result != null) {
       setState(() => _isActionLoading = true);
       try {
-        await ref.read(jobsRepositoryProvider).reschedule(
+        await ref
+            .read(jobsRepositoryProvider)
+            .reschedule(
               widget.jobId,
               newScheduledAt: result['newScheduledAt'] as DateTime,
               reason: result['reason'] as String,
             );
         ref.invalidate(jobDetailProvider(widget.jobId));
         ref.invalidate(jobsListProvider);
+        ref.invalidate(assignedVisitsProvider);
+        ref.invalidate(dashboardSummaryProvider);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Reschedule failed: $e'), backgroundColor: AppColors.error),
+            SnackBar(
+              content: Text('Reschedule failed: $e'),
+              backgroundColor: AppColors.error,
+            ),
           );
         }
       } finally {
@@ -122,16 +151,20 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     if (techId != null) {
       setState(() => _isActionLoading = true);
       try {
-        await ref.read(jobsRepositoryProvider).assignTechnician(
-              widget.jobId,
-              technicianId: techId,
-            );
+        await ref
+            .read(jobsRepositoryProvider)
+            .assignTechnician(widget.jobId, technicianId: techId);
         ref.invalidate(jobDetailProvider(widget.jobId));
         ref.invalidate(jobsListProvider);
+        ref.invalidate(assignedVisitsProvider);
+        ref.invalidate(dashboardSummaryProvider);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Assignment failed: $e'), backgroundColor: AppColors.error),
+            SnackBar(
+              content: Text('Assignment failed: $e'),
+              backgroundColor: AppColors.error,
+            ),
           );
         }
       } finally {
@@ -145,16 +178,24 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     if (result != null) {
       setState(() => _isActionLoading = true);
       try {
-        await ref.read(jobsRepositoryProvider).usePartOnJob(
+        await ref
+            .read(jobsRepositoryProvider)
+            .usePartOnJob(
               widget.jobId,
               inventoryItemId: result['inventoryItemId'] as String,
               quantityUsed: result['quantityUsed'] as int,
             );
+        if (!mounted) return;
+        ref.invalidate(inventoryListProvider);
         ref.invalidate(jobDetailProvider(widget.jobId));
+        ref.invalidate(dashboardSummaryProvider);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Part usage failed: $e'), backgroundColor: AppColors.error),
+            SnackBar(
+              content: Text('Part usage failed: $e'),
+              backgroundColor: AppColors.error,
+            ),
           );
         }
       } finally {
@@ -171,11 +212,10 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Job Details & Workflow'),
-      ),
+      appBar: AppBar(title: Text(context.tr('ui_job_details_workflow'))),
       body: jobAsync.when(
-        loading: () => const LoadingIndicator(message: 'Loading job execution sheet...'),
+        loading: () =>
+            const LoadingIndicator(message: 'Loading job execution sheet...'),
         error: (err, _) => Center(child: Text('Error loading job: $err')),
         data: (job) {
           return SingleChildScrollView(
@@ -190,41 +230,51 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Status: ${job.status.replaceAll('_', ' ')}',
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                          ),
-                          StatusBadge.fromJobStatus(job.status),
-                        ],
+                        children: [StatusBadge.fromJobStatus(job.status)],
                       ),
                       const SizedBox(height: 12),
                       Text(
                         job.description,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                       const Divider(height: 24),
-                      _DetailItem(label: 'Customer', value: job.customerName ?? 'Customer'),
+                      _DetailItem(
+                        label: context.tr('ui_customer'),
+                        value: job.customerName ?? 'Customer',
+                      ),
                       if (job.customerPhone != null) ...[
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
                               '+91 ${job.customerPhone}',
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.primary),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
                             ),
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 minimumSize: Size.zero,
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                                 elevation: 0,
                               ),
                               icon: const Icon(Icons.call, size: 15),
-                              label: const Text('Call'),
+                              label: Text(context.tr('ui_call')),
                               onPressed: () => _makeCall(job.customerPhone!),
                             ),
                           ],
@@ -232,22 +282,60 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         const SizedBox(height: 10),
                       ],
                       if (job.customerAddress != null)
-                        _DetailItem(label: 'Address', value: job.customerAddress!),
+                        _DetailItem(
+                          label: context.tr('ui_address'),
+                          value: job.customerAddress!,
+                        ),
                       if (job.unitBrand != null)
-                        _DetailItem(label: 'RO Purifier', value: '${job.unitBrand} ${job.unitModel ?? ""}'),
-                      _DetailItem(label: 'Scheduled Time', value: DateFormatter.formatDateTime(job.scheduledAt)),
-                      _DetailItem(label: 'Technician Assigned', value: job.technicianName ?? 'Unassigned'),
-                      _DetailItem(label: 'AMC Covered', value: job.amcCovered ? 'Yes (Contract Visit)' : 'No'),
+                        _DetailItem(
+                          label: context.tr('ui_ro_purifier'),
+                          value: '${job.unitBrand} ${job.unitModel ?? ""}',
+                        ),
+                      _DetailItem(
+                        label: context.tr('ui_scheduled_time'),
+                        value: DateFormatter.formatDateTime(job.scheduledAt),
+                      ),
+                      _DetailItem(
+                        label: context.tr('ui_technician_assigned'),
+                        value: job.technicianName ?? 'Unassigned',
+                      ),
+                      _DetailItem(
+                        label: context.tr('ui_amc_covered'),
+                        value: job.amcCovered ? 'Yes (Contract Visit)' : 'No',
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                // FSM Workflow Action Buttons
+                if (isOwner && job.isCompleted) ...[
+                  AppButton(
+                    text: Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'રસીદ બનાવો'
+                        : 'Create receipt',
+                    onPressed: () => context.push(
+                      '/invoices/create?customerId=${job.customerId}&serviceJobId=${job.id}',
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push(
+                      '/reminders/new?customerId=${job.customerId}&serviceJobId=${job.id}',
+                    ),
+                    child: Text(
+                      Localizations.localeOf(context).languageCode == 'gu'
+                          ? 'આગલી સેવા યાદ કરાવો'
+                          : 'Set next service reminder',
+                    ),
+                  ),
+                ],
                 if (!job.isTerminal) ...[
-                  const Text(
-                    'Available Actions',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                  Text(
+                    context.tr('ui_available_actions'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 10),
 
@@ -255,7 +343,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   if (job.status == 'SCHEDULED') ...[
                     if (isOwner) ...[
                       AppButton(
-                        text: 'Assign Technician',
+                        text: context.tr('ui_assign_technician'),
                         icon: Icons.person_pin_rounded,
                         isLoading: _isActionLoading,
                         onPressed: _handleAssignTechnician,
@@ -267,7 +355,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       children: [
                         Expanded(
                           child: AppButton(
-                            text: 'Request Reschedule',
+                            text: context.tr('ui_request_reschedule'),
                             variant: AppButtonVariant.secondary,
                             isLoading: _isActionLoading,
                             onPressed: _handleRequestReschedule,
@@ -277,7 +365,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: AppButton(
-                              text: 'Cancel Job',
+                              text: context.tr('ui_cancel_job'),
                               variant: AppButtonVariant.destructive,
                               isLoading: _isActionLoading,
                               onPressed: _handleCancelJob,
@@ -291,7 +379,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   // If ASSIGNED
                   if (job.status == 'ASSIGNED') ...[
                     AppButton(
-                      text: 'Start Service (In Progress)',
+                      text: context.tr('ui_start_service_in_progress'),
                       icon: Icons.play_arrow_rounded,
                       isLoading: _isActionLoading,
                       onPressed: _handleStartJob,
@@ -301,7 +389,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       children: [
                         Expanded(
                           child: AppButton(
-                            text: 'Request Reschedule',
+                            text: context.tr('ui_request_reschedule'),
                             variant: AppButtonVariant.secondary,
                             isLoading: _isActionLoading,
                             onPressed: _handleRequestReschedule,
@@ -311,7 +399,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: AppButton(
-                              text: 'Cancel Job',
+                              text: context.tr('ui_cancel_job'),
                               variant: AppButtonVariant.destructive,
                               isLoading: _isActionLoading,
                               onPressed: _handleCancelJob,
@@ -325,14 +413,14 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   // If IN_PROGRESS
                   if (job.status == 'IN_PROGRESS') ...[
                     AppButton(
-                      text: 'Complete Service',
+                      text: context.tr('ui_complete_service'),
                       icon: Icons.check_circle_rounded,
                       isLoading: _isActionLoading,
                       onPressed: _handleCompleteJob,
                     ),
                     const SizedBox(height: 10),
                     AppButton(
-                      text: '+ Record Parts Consumed',
+                      text: context.tr('ui_record_parts_consumed'),
                       variant: AppButtonVariant.secondary,
                       icon: Icons.add_circle_outline,
                       isLoading: _isActionLoading,
@@ -343,7 +431,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       children: [
                         Expanded(
                           child: AppButton(
-                            text: 'Request Reschedule',
+                            text: context.tr('ui_request_reschedule'),
                             variant: AppButtonVariant.secondary,
                             isLoading: _isActionLoading,
                             onPressed: _handleRequestReschedule,
@@ -353,7 +441,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: AppButton(
-                              text: 'Cancel Job',
+                              text: context.tr('ui_cancel_job'),
                               variant: AppButtonVariant.destructive,
                               isLoading: _isActionLoading,
                               onPressed: _handleCancelJob,
@@ -371,11 +459,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         text: 'Set New Schedule (Owner)',
                         icon: Icons.calendar_month_rounded,
                         isLoading: _isActionLoading,
-                        onPressed: () => _handleOwnerReschedule(job.scheduledAt),
+                        onPressed: () =>
+                            _handleOwnerReschedule(job.scheduledAt),
                       ),
                       const SizedBox(height: 10),
                       AppButton(
-                        text: 'Cancel Job',
+                        text: context.tr('ui_cancel_job'),
                         variant: AppButtonVariant.destructive,
                         isLoading: _isActionLoading,
                         onPressed: _handleCancelJob,
@@ -390,7 +479,10 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         ),
                         child: const Text(
                           'Reschedule request has been submitted. Waiting for business owner to confirm the new appointment slot.',
-                          style: TextStyle(color: Color(0xFF92400E), fontSize: 13),
+                          style: TextStyle(
+                            color: Color(0xFF92400E),
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ],
@@ -400,26 +492,36 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: job.status == 'COMPLETED' ? AppColors.successBg : AppColors.errorBg,
+                      color: job.status == 'COMPLETED'
+                          ? AppColors.successBg
+                          : AppColors.errorBg,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: job.status == 'COMPLETED' ? AppColors.successBorder : AppColors.errorBorder,
+                        color: job.status == 'COMPLETED'
+                            ? AppColors.successBorder
+                            : AppColors.errorBorder,
                       ),
                     ),
                     child: Row(
                       children: [
                         Icon(
-                          job.status == 'COMPLETED' ? Icons.check_circle_outline : Icons.cancel_outlined,
-                          color: job.status == 'COMPLETED' ? AppColors.success : AppColors.error,
+                          job.status == 'COMPLETED'
+                              ? Icons.check_circle_outline
+                              : Icons.cancel_outlined,
+                          color: job.status == 'COMPLETED'
+                              ? AppColors.success
+                              : AppColors.error,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             job.status == 'COMPLETED'
-                                ? 'This job was completed successfully and is terminal.'
-                                : 'This job was cancelled and is terminal.',
+                                ? 'Service completed.'
+                                : 'Service cancelled.',
                             style: TextStyle(
-                              color: job.status == 'COMPLETED' ? AppColors.success : AppColors.error,
+                              color: job.status == 'COMPLETED'
+                                  ? AppColors.success
+                                  : AppColors.error,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -435,14 +537,17 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Parts Consumed on Job',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    Text(
+                      context.tr('ui_parts_consumed_on_job'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     if (job.status == 'IN_PROGRESS')
                       TextButton(
                         onPressed: _handleAddPart,
-                        child: const Text('+ Add Part'),
+                        child: Text(context.tr('ui_add_part')),
                       ),
                   ],
                 ),
@@ -452,7 +557,13 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   AppCard(
                     padding: const EdgeInsets.all(16),
                     child: const Center(
-                      child: Text('No parts recorded for this job.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                      child: Text(
+                        'No parts recorded for this job.',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
                   )
                 else
@@ -464,7 +575,10 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                     itemBuilder: (context, index) {
                       final part = job.partsUsed[index];
                       return AppCard(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -473,11 +587,20 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                                 part.itemName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Text('Qty: ${part.quantityUsed}', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primary)),
+                            Text(
+                              'Qty: ${part.quantityUsed}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
                           ],
                         ),
                       );
@@ -500,24 +623,40 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.circle, size: 10, color: AppColors.primary),
+                              const Icon(
+                                Icons.circle,
+                                size: 10,
+                                color: AppColors.primary,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${sh.previousStatus} → ${sh.newStatus}',
-                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                      '${StatusBadge.fromJobStatus(sh.previousStatus).display(context)} → ${StatusBadge.fromJobStatus(sh.newStatus).display(context)}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
                                     ),
-                                    if (sh.reason != null && sh.reason!.isNotEmpty)
+                                    if (sh.reason != null &&
+                                        sh.reason!.isNotEmpty)
                                       Text(
                                         'Reason: ${sh.reason}',
-                                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
                                     Text(
-                                      DateFormatter.formatDateTime(sh.changedAt),
-                                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                      DateFormatter.formatDateTime(
+                                        sh.changedAt,
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textMuted,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -548,10 +687,25 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                             children: [
                               Text(
                                 '${DateFormatter.formatDateTime(sch.previousScheduledAt)} → ${DateFormatter.formatDateTime(sch.newScheduledAt)}',
-                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
                               ),
-                              Text('Reason: ${sch.reason}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                              Text(DateFormatter.formatDateTime(sch.changedAt), style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                              Text(
+                                'Reason: ${sch.reason}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                DateFormatter.formatDateTime(sch.changedAt),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
                             ],
                           ),
                         );
@@ -584,14 +738,22 @@ class _DetailItem extends StatelessWidget {
         children: [
           SizedBox(
             width: 140,
-            child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
     );
   }
 }
-

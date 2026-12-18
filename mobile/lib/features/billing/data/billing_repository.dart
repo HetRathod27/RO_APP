@@ -11,7 +11,7 @@ class BillingRepository {
     String? status,
     String? customerId,
   }) async {
-    final response = await apiClient.get(
+    final rawList = await apiClient.pages(
       ApiEndpoints.invoices,
       queryParameters: {
         if (status != null && status.isNotEmpty) 'status': status,
@@ -19,15 +19,9 @@ class BillingRepository {
       },
     );
 
-    final rawList = response is List
-        ? response
-        : (response is Map ? (response['items'] ?? response['data']) : null);
-    if (rawList is List) {
-      return rawList
-          .map((e) => InvoiceModel.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-    }
-    return [];
+    return rawList
+        .map((e) => InvoiceModel.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
   Future<InvoiceModel> getInvoiceById(String id) async {
@@ -66,18 +60,20 @@ class BillingRepository {
       data: {
         'amountPaise': amountPaise,
         'method': paymentMethod,
-        if (referencePaymentId != null) 'referenceNumber': referencePaymentId,
+        if (referencePaymentId != null)
+          'referencePaymentId': referencePaymentId,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       },
     );
   }
 
   Future<List<PaymentModel>> getPayments(String invoiceId) async {
-    final response = await apiClient.get(ApiEndpoints.invoicePayments(invoiceId));
+    final response = await apiClient.get(
+      ApiEndpoints.invoicePayments(invoiceId),
+    );
     if (response is List) {
       return response.map((e) => PaymentModel.fromJson(e)).toList();
     }
     return [];
   }
 }
-

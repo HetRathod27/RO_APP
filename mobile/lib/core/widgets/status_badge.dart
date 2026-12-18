@@ -140,6 +140,24 @@ class StatusBadge extends StatelessWidget {
     }
   }
 
+  String display(BuildContext context) {
+    if (Localizations.localeOf(context).languageCode != 'gu') return label;
+    return const {
+          'Scheduled': 'નક્કી થયેલ',
+          'Assigned': 'સોંપેલ',
+          'In Progress': 'ચાલુ',
+          'Completed': 'પૂર્ણ',
+          'Cancelled': 'રદ',
+          'Reschedule Req': 'તારીખ બદલવાની વિનંતી',
+          'Paid': 'ચૂકવેલ',
+          'Partially Paid': 'આંશિક ચુકવણી',
+          'Unpaid': 'બાકી',
+          'Active AMC': 'ચાલુ કરાર',
+          'Expired': 'મુદત પૂરી',
+        }[label] ??
+        label;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -147,10 +165,12 @@ class StatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(9999),
-        border: borderColor != null ? Border.all(color: borderColor!, width: 1) : null,
+        border: borderColor != null
+            ? Border.all(color: borderColor!, width: 1)
+            : null,
       ),
       child: Text(
-        label.toUpperCase(),
+        display(context),
         style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
@@ -161,4 +181,3 @@ class StatusBadge extends StatelessWidget {
     );
   }
 }
-

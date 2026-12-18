@@ -34,12 +34,18 @@ class ReminderModel {
       businessId: json['businessId']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       description: json['description']?.toString(),
-      dueDate: DateTime.tryParse(json['dueDate']?.toString() ?? '') ?? DateTime.now(),
+      dueDate:
+          DateTime.tryParse(json['dueDate']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
       status: json['status']?.toString() ?? 'PENDING',
       customerId: json['customerId']?.toString(),
       serviceJobId: json['serviceJobId']?.toString(),
-      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? DateTime.now(),
-      updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? '') ?? DateTime.now(),
+      createdAt:
+          DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
+      updatedAt:
+          DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 
@@ -49,11 +55,10 @@ class ReminderModel {
       'businessId': businessId,
       'title': title,
       if (description != null) 'description': description,
-      'dueDate': dueDate.toIso8601String(),
+      'dueDate': dueDate.toUtc().toIso8601String(),
       'status': status,
       if (customerId != null) 'customerId': customerId,
       if (serviceJobId != null) 'serviceJobId': serviceJobId,
     };
   }
 }
-

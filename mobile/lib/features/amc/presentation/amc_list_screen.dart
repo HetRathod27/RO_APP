@@ -1,3 +1,4 @@
+import '../../../app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +21,7 @@ class AMCListScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('AMC Maintenance Contracts'),
+        title: Text(context.tr('ui_amc_maintenance_contracts')),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
@@ -32,13 +33,14 @@ class AMCListScreen extends ConsumerWidget {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.verified_outlined),
-        label: const Text('New Contract'),
+        label: Text(context.tr('ui_new_contract')),
         onPressed: () => context.push('/amc/create'),
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.refresh(amcListProvider),
         child: contractsAsync.when(
-          loading: () => const LoadingIndicator(message: 'Loading contracts...'),
+          loading: () =>
+              const LoadingIndicator(message: 'Loading contracts...'),
           error: (err, _) => Center(child: Text('Error: $err')),
           data: (contracts) {
             if (contracts.isEmpty) {
@@ -68,7 +70,10 @@ class AMCListScreen extends ConsumerWidget {
                           Expanded(
                             child: Text(
                               amc.customerName ?? 'Customer',
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
                             ),
                           ),
                           StatusBadge.fromAMCStatus(amc.status),
@@ -78,11 +83,18 @@ class AMCListScreen extends ConsumerWidget {
 
                       Row(
                         children: [
-                          const Icon(Icons.calendar_today_outlined, size: 14, color: AppColors.textSecondary),
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 14,
+                            color: AppColors.textSecondary,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             '${DateFormatter.formatDate(amc.startDate)} → ${DateFormatter.formatDate(amc.endDate)}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -92,20 +104,31 @@ class AMCListScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.primary.withOpacity(0.08),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               'Visits: ${amc.visitsUsed} / ${amc.totalVisitsAllowed} Used (${amc.remainingVisits} Left)',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ),
                           if (amc.amountPaise != null)
                             Text(
                               CurrencyFormatter.formatPaise(amc.amountPaise),
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.success),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.success,
+                              ),
                             ),
                         ],
                       ),
@@ -120,4 +143,3 @@ class AMCListScreen extends ConsumerWidget {
     );
   }
 }
-

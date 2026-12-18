@@ -1,3 +1,5 @@
+import '../../../app/localization/app_localization.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,15 +22,19 @@ class AMCDetailScreen extends ConsumerWidget {
     final confirmed = await ConfirmationDialog.show(
       context: context,
       title: 'Cancel AMC Contract',
-      message: 'Are you sure you want to cancel this AMC contract? No further service visits will be covered.',
+      message:
+          'Are you sure you want to cancel this AMC contract? No further service visits will be covered.',
       confirmText: 'Cancel Contract',
       isDestructive: true,
     );
 
     if (confirmed) {
-      await ref.read(amcRepositoryProvider).updateContract(contractId, status: 'CANCELLED');
+      await ref
+          .read(amcRepositoryProvider)
+          .updateContract(contractId, status: 'CANCELLED');
       ref.invalidate(amcDetailProvider(contractId));
       ref.invalidate(amcListProvider);
+      ref.invalidate(dashboardSummaryProvider);
     }
   }
 
@@ -38,11 +44,10 @@ class AMCDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('AMC Contract Details'),
-      ),
+      appBar: AppBar(title: Text(context.tr('ui_amc_contract_details'))),
       body: contractAsync.when(
-        loading: () => const LoadingIndicator(message: 'Loading contract specs...'),
+        loading: () =>
+            const LoadingIndicator(message: 'Loading contract specs...'),
         error: (err, _) => Center(child: Text('Error: $err')),
         data: (amc) {
           return SingleChildScrollView(
@@ -62,7 +67,10 @@ class AMCDetailScreen extends ConsumerWidget {
                               amc.customerName ?? 'Customer Contract',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -71,16 +79,42 @@ class AMCDetailScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       if (amc.customerPhone != null)
-                        Text('+91 ${amc.customerPhone}', style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                        Text(
+                          '+91 ${amc.customerPhone}',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
                       const Divider(height: 24),
-                      _RowItem(label: 'Contract Period', value: '${DateFormatter.formatDate(amc.startDate)} to ${DateFormatter.formatDate(amc.endDate)}'),
-                      _RowItem(label: 'Total Visits Allowed', value: '${amc.totalVisitsAllowed} visits'),
-                      _RowItem(label: 'Visits Consumed', value: '${amc.visitsUsed} visits used'),
-                      _RowItem(label: 'Visits Remaining', value: '${amc.remainingVisits} visits available'),
+                      _RowItem(
+                        label: context.tr('ui_contract_period'),
+                        value:
+                            '${DateFormatter.formatDate(amc.startDate)} to ${DateFormatter.formatDate(amc.endDate)}',
+                      ),
+                      _RowItem(
+                        label: context.tr('ui_total_visits_allowed'),
+                        value: '${amc.totalVisitsAllowed} visits',
+                      ),
+                      _RowItem(
+                        label: context.tr('ui_visits_consumed'),
+                        value: '${amc.visitsUsed} visits used',
+                      ),
+                      _RowItem(
+                        label: context.tr('ui_visits_remaining'),
+                        value: '${amc.remainingVisits} visits available',
+                      ),
                       if (amc.amountPaise != null)
-                        _RowItem(label: 'Contract Value', value: CurrencyFormatter.formatPaise(amc.amountPaise)),
+                        _RowItem(
+                          label: context.tr('ui_contract_value'),
+                          value: CurrencyFormatter.formatPaise(amc.amountPaise),
+                        ),
                       if (amc.notes != null)
-                        _RowItem(label: 'Contract Terms', value: amc.notes!, isLast: true),
+                        _RowItem(
+                          label: context.tr('ui_contract_terms'),
+                          value: amc.notes!,
+                          isLast: true,
+                        ),
                     ],
                   ),
                 ),
@@ -88,13 +122,22 @@ class AMCDetailScreen extends ConsumerWidget {
 
                 if (amc.isActive) ...[
                   AppButton(
-                    text: 'Schedule AMC Visit for Customer',
+                    text: context.tr('ui_schedule_amc_visit_for_customer'),
                     icon: Icons.calendar_today_rounded,
-                    onPressed: () => context.push('/jobs/create?customerId=${amc.customerId}'),
+                    onPressed: () => context.push(
+                      Uri(
+                        path: '/jobs/create',
+                        queryParameters: {
+                          'customerId': amc.customerId,
+                          'amcContractId': amc.id,
+                          if (amc.roUnitId != null) 'roUnitId': amc.roUnitId!,
+                        },
+                      ).toString(),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   AppButton(
-                    text: 'Cancel AMC Contract',
+                    text: context.tr('ui_cancel_amc_contract'),
                     variant: AppButtonVariant.destructive,
                     onPressed: () => _cancelContract(context, ref),
                   ),
@@ -113,7 +156,11 @@ class _RowItem extends StatelessWidget {
   final String value;
   final bool isLast;
 
-  const _RowItem({required this.label, required this.value, this.isLast = false});
+  const _RowItem({
+    required this.label,
+    required this.value,
+    this.isLast = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -122,11 +169,24 @@ class _RowItem extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 140, child: Text(label, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary))),
-          Expanded(child: Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+          SizedBox(
+            width: 140,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );
   }
 }
-

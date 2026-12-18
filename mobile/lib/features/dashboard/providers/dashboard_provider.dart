@@ -8,8 +8,9 @@ final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
   return DashboardRepository(apiClient: apiClient);
 });
 
-final dashboardSummaryProvider = FutureProvider.autoDispose<DashboardSummaryModel>((ref) async {
-  final repository = ref.watch(dashboardRepositoryProvider);
-  return repository.getSummary();
-});
-
+final dashboardSummaryProvider =
+    FutureProvider.autoDispose<DashboardSummaryModel>((ref) async {
+      ref.watch(authProvider.select((s) => s.user?.businessId));
+      final repository = ref.watch(dashboardRepositoryProvider);
+      return repository.getSummary();
+    });

@@ -1,3 +1,4 @@
+import '../features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,13 @@ class SterlingROApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    ref.listen(authProvider, (before, after) {
+      if (before?.isAuthenticated == true &&
+          !after.isAuthenticated &&
+          after.errorMessage != null) {
+        router.go('/login');
+      }
+    });
     final locale = ref.watch(localeProvider);
 
     return MaterialApp.router(
@@ -21,10 +29,7 @@ class SterlingROApp extends ConsumerWidget {
       theme: AppTheme.lightTheme,
       routerConfig: router,
       locale: locale,
-      supportedLocales: const [
-        Locale('en', 'US'),
-        Locale('gu', 'IN'),
-      ],
+      supportedLocales: const [Locale('en', 'US'), Locale('gu', 'IN')],
       localizationsDelegates: const [
         AppLocalization.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -34,4 +39,3 @@ class SterlingROApp extends ConsumerWidget {
     );
   }
 }
-

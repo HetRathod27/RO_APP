@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +23,8 @@ class CreateReminderScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CreateReminderScreen> createState() => _CreateReminderScreenState();
+  ConsumerState<CreateReminderScreen> createState() =>
+      _CreateReminderScreenState();
 }
 
 class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
@@ -98,6 +100,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
       );
 
       ref.invalidate(reminderListProvider);
+      ref.invalidate(dashboardSummaryProvider);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -128,9 +131,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
     final customersAsync = ref.watch(customerListProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.translate('create_reminder')),
-      ),
+      appBar: AppBar(title: Text(loc.translate('create_reminder'))),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -144,13 +145,15 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                     controller: _titleController,
                     label: '${loc.translate('reminder_title')} *',
                     hint: 'e.g. Check membrane TDS, annual filter replacement',
-                    validator: (val) =>
-                        (val == null || val.trim().isEmpty) ? 'Title is required' : null,
+                    validator: (val) => (val == null || val.trim().isEmpty)
+                        ? 'Title is required'
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
                     controller: _descriptionController,
-                    label: '${loc.translate('notes')} (${loc.translate('optional')})',
+                    label:
+                        '${loc.translate('notes')} (${loc.translate('optional')})',
                     hint: 'Specific customer instructions, phone notes...',
                     maxLines: 3,
                   ),
@@ -166,7 +169,10 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                 children: [
                   Text(
                     loc.translate('due_date'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -200,7 +206,10 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                 children: [
                   Text(
                     '${loc.translate('customer')} (${loc.translate('optional')})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   customersAsync.when(
@@ -209,7 +218,9 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                         value: _selectedCustomerId,
                         decoration: InputDecoration(
                           hintText: 'None / General Reminder',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           prefixIcon: const Icon(Icons.person_outline),
                         ),
                         items: [
@@ -229,8 +240,12 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                         },
                       );
                     },
-                    loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (err, _) => Text('Error: $err', style: const TextStyle(color: AppColors.error)),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (err, _) => Text(
+                      'Error: $err',
+                      style: const TextStyle(color: AppColors.error),
+                    ),
                   ),
                 ],
               ),
@@ -248,4 +263,3 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
     );
   }
 }
-

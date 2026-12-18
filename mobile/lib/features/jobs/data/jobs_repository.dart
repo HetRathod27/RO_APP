@@ -11,29 +11,24 @@ class JobsRepository {
     String? status,
     String? priority,
     String? technicianId,
-    int page = 1,
-    int limit = 50,
+    int? page,
+    int limit = 100,
   }) async {
-    final response = await apiClient.get(
+    final rawList = await apiClient.pages(
       ApiEndpoints.jobs,
       queryParameters: {
         if (status != null && status.isNotEmpty) 'status': status,
         if (priority != null && priority.isNotEmpty) 'priority': priority,
-        if (technicianId != null && technicianId.isNotEmpty) 'technicianId': technicianId,
-        'page': page,
+        if (technicianId != null && technicianId.isNotEmpty)
+          'technicianId': technicianId,
+        if (page != null) 'page': page,
         'limit': limit,
       },
     );
 
-    final rawList = response is List
-        ? response
-        : (response is Map ? (response['items'] ?? response['data']) : null);
-    if (rawList is List) {
-      return rawList
-          .map((e) => JobModel.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-    }
-    return [];
+    return rawList
+        .map((e) => JobModel.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList();
   }
 
   Future<JobModel> getJobById(String id) async {
@@ -72,7 +67,7 @@ class JobsRepository {
     final response = await apiClient.patch(
       ApiEndpoints.jobReschedule(id),
       data: {
-        'newScheduledAt': newScheduledAt.toIso8601String(),
+        'newScheduledAt': newScheduledAt.toUtc().toIso8601String(),
         'reason': reason.trim(),
       },
     );
@@ -97,11 +92,7 @@ class JobsRepository {
   }) async {
     await apiClient.post(
       ApiEndpoints.jobPartUse(jobId),
-      data: {
-        'inventoryItemId': inventoryItemId,
-        'quantityUsed': quantityUsed,
-      },
+      data: {'inventoryItemId': inventoryItemId, 'quantityUsed': quantityUsed},
     );
   }
 }
-

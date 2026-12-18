@@ -1,3 +1,5 @@
+import '../../../app/localization/app_localization.dart';
+import '../../auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,7 @@ class JobListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final owner = ref.watch(authProvider).isOwner;
     final jobsAsync = ref.watch(jobsListProvider);
     final selectedFilter = ref.watch(jobStatusFilterProvider);
 
@@ -43,7 +46,7 @@ class JobListScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Service Jobs'),
+        title: Text(context.tr('ui_service_jobs')),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
@@ -51,13 +54,15 @@ class JobListScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_task_rounded),
-        label: const Text('New Job'),
-        onPressed: () => context.push('/jobs/create'),
-      ),
+      floatingActionButton: !owner
+          ? null
+          : FloatingActionButton.extended(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_task_rounded),
+              label: Text(context.tr('ui_new_job')),
+              onPressed: () => context.push('/jobs/create'),
+            ),
       body: Column(
         children: [
           // Filter Chips Horizontal Scroll
@@ -71,7 +76,16 @@ class JobListScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(right: 8),
                   child: FilterChip(
                     selected: isSelected,
-                    label: Text(opt['label'] as String),
+                    label: Text(
+                      opt['value'] == null
+                          ? (Localizations.localeOf(context).languageCode ==
+                                    'gu'
+                                ? 'બધાં'
+                                : 'All')
+                          : StatusBadge.fromJobStatus(
+                              opt['value']!,
+                            ).display(context),
+                    ),
                     labelStyle: TextStyle(
                       color: isSelected ? Colors.white : AppColors.textPrimary,
                       fontSize: 12,
@@ -82,11 +96,14 @@ class JobListScreen extends ConsumerWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(9999),
                       side: BorderSide(
-                        color: isSelected ? AppColors.primary : AppColors.border,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.border,
                       ),
                     ),
                     onSelected: (_) {
-                      ref.read(jobStatusFilterProvider.notifier).state = opt['value'];
+                      ref.read(jobStatusFilterProvider.notifier).state =
+                          opt['value'];
                     },
                   ),
                 );
@@ -99,8 +116,10 @@ class JobListScreen extends ConsumerWidget {
             child: RefreshIndicator(
               onRefresh: () async => ref.refresh(jobsListProvider),
               child: jobsAsync.when(
-                loading: () => const LoadingIndicator(message: 'Loading jobs...'),
-                error: (err, _) => Center(child: Text('Error loading jobs: $err')),
+                loading: () =>
+                    const LoadingIndicator(message: 'Loading jobs...'),
+                error: (err, _) =>
+                    Center(child: Text('Error loading jobs: $err')),
                 data: (jobs) {
                   if (jobs.isEmpty) {
                     return EmptyStateView(
@@ -108,14 +127,21 @@ class JobListScreen extends ConsumerWidget {
                       title: 'No Service Jobs Found',
                       subtitle: selectedFilter != null
                           ? 'No jobs match this status filter.'
-                          : 'Schedule your first service job.',
-                      actionText: 'Schedule Job',
-                      onAction: () => context.push('/jobs/create'),
+                          : owner
+                          ? 'Schedule your first service job.'
+                          : 'No visits assigned.',
+                      actionText: owner ? 'Schedule Job' : null,
+                      onAction: !owner
+                          ? null
+                          : () => context.push('/jobs/create'),
                     );
                   }
 
                   return ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     itemCount: jobs.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
@@ -149,14 +175,21 @@ class JobListScreen extends ConsumerWidget {
                               job.description,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                             const SizedBox(height: 10),
 
                             // Scheduled time and tags
                             Row(
                               children: [
-                                const Icon(Icons.access_time_rounded, size: 14, color: AppColors.textSecondary),
+                                const Icon(
+                                  Icons.access_time_rounded,
+                                  size: 14,
+                                  color: AppColors.textSecondary,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   DateFormatter.formatDateTime(job.scheduledAt),
@@ -169,7 +202,10 @@ class JobListScreen extends ConsumerWidget {
                                 if (job.amcCovered) ...[
                                   const SizedBox(width: 8),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: AppColors.successBg,
                                       borderRadius: BorderRadius.circular(4),
@@ -191,7 +227,11 @@ class JobListScreen extends ConsumerWidget {
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  const Icon(Icons.person_pin_rounded, size: 14, color: AppColors.primary),
+                                  const Icon(
+                                    Icons.person_pin_rounded,
+                                    size: 14,
+                                    color: AppColors.primary,
+                                  ),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Tech: ${job.technicianName}',
@@ -216,7 +256,11 @@ class JobListScreen extends ConsumerWidget {
                                     onTap: () => _makeCall(job.customerPhone!),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.phone_outlined, size: 15, color: AppColors.primary),
+                                        const Icon(
+                                          Icons.phone_outlined,
+                                          size: 15,
+                                          color: AppColors.primary,
+                                        ),
                                         const SizedBox(width: 4),
                                         Text(
                                           job.customerPhone!,
@@ -255,4 +299,3 @@ class JobListScreen extends ConsumerWidget {
     );
   }
 }
-

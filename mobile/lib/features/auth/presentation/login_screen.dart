@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +31,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final success = await ref.read(authProvider.notifier).login(
+    final success = await ref
+        .read(authProvider.notifier)
+        .login(
           email: _emailController.text,
           password: _passwordController.text,
         );
@@ -47,7 +50,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Server Configuration', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Server Configuration',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,7 +66,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             TextField(
               controller: controller,
               decoration: const InputDecoration(
-                hintText: 'http://10.72.228.97:3000/api/v1',
+                hintText: 'http://192.168.1.10:3000/api/v1',
                 prefixIcon: Icon(Icons.link, size: 20),
               ),
             ),
@@ -70,16 +76,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               runSpacing: 6,
               children: [
                 ActionChip(
-                  label: const Text('Wi-Fi LAN'),
-                  onPressed: () => controller.text = 'http://10.72.228.97:3000/api/v1',
-                ),
-                ActionChip(
                   label: const Text('USB (adb reverse)'),
-                  onPressed: () => controller.text = 'http://localhost:3000/api/v1',
+                  onPressed: () =>
+                      controller.text = 'http://localhost:3000/api/v1',
                 ),
                 ActionChip(
                   label: const Text('Emulator'),
-                  onPressed: () => controller.text = 'http://10.0.2.2:3000/api/v1',
+                  onPressed: () =>
+                      controller.text = 'http://10.0.2.2:3000/api/v1',
                 ),
               ],
             ),
@@ -91,9 +95,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(80, 36),
-            ),
+            style: ElevatedButton.styleFrom(minimumSize: const Size(80, 36)),
             onPressed: () {
               final newUrl = controller.text.trim();
               if (newUrl.isNotEmpty) {
@@ -124,11 +126,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_ethernet_rounded, color: AppColors.textSecondary),
-            tooltip: 'Server Connection',
-            onPressed: () => _showServerConfigDialog(context),
-          ),
+          if (kDebugMode)
+            IconButton(
+              icon: const Icon(
+                Icons.settings_ethernet_rounded,
+                color: AppColors.textSecondary,
+              ),
+              tooltip: 'Server Connection',
+              onPressed: () => _showServerConfigDialog(context),
+            ),
         ],
       ),
       body: SafeArea(
@@ -196,12 +202,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+                          const Icon(
+                            Icons.error_outline,
+                            color: AppColors.error,
+                            size: 20,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               authState.errorMessage!,
-                              style: const TextStyle(color: AppColors.error, fontSize: 13),
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ],
@@ -216,7 +229,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     label: context.tr('email'),
                     hint: 'owner@example.com',
                     keyboardType: TextInputType.emailAddress,
-                    prefix: const Icon(Icons.email_outlined, size: 20, color: AppColors.textSecondary),
+                    prefix: const Icon(
+                      Icons.email_outlined,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
                         return 'Email address is required';
@@ -235,14 +252,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     label: context.tr('password'),
                     hint: '••••••••',
                     obscureText: _obscurePassword,
-                    prefix: const Icon(Icons.lock_outline, size: 20, color: AppColors.textSecondary),
+                    prefix: const Icon(
+                      Icons.lock_outline,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                     suffix: IconButton(
                       icon: Icon(
-                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
                         size: 20,
                         color: AppColors.textSecondary,
                       ),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                     validator: (val) {
                       if (val == null || val.isEmpty) {
@@ -285,4 +309,3 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 }
-

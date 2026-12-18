@@ -51,13 +51,19 @@ final routerProvider = Provider<GoRouter>((ref) {
               Text(
                 'Page not found: ${state.uri}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 state.error?.toString() ?? '',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 24),
               ElevatedButton(
@@ -74,10 +80,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/splash',
         builder: (context, state) => const SplashScreen(),
       ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(
         path: '/register',
         builder: (context, state) => const RegisterScreen(),
@@ -148,13 +151,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final customerId = state.uri.queryParameters['customerId'];
           final roUnitId = state.uri.queryParameters['roUnitId'];
-          return CreateJobScreen(customerId: customerId, roUnitId: roUnitId);
+          return CreateJobScreen(
+            customerId: customerId,
+            roUnitId: roUnitId,
+            contractId: state.uri.queryParameters["amcContractId"],
+          );
         },
       ),
       GoRoute(
         path: '/jobs/calendar',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ScheduleCalendarScreen(),
+        builder: (context, state) =>
+            ScheduleCalendarScreen(filter: state.uri.queryParameters['filter']),
       ),
       GoRoute(
         path: '/jobs/:id',
@@ -195,7 +203,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AddItemScreen(),
       ),
 
-
       // RO Units
       GoRoute(
         path: '/ro-units/create',
@@ -222,7 +229,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           return AddEditROUnitScreen(customerId: customerId, unitId: unitId);
         },
       ),
-
 
       // Technicians
       GoRoute(
@@ -326,4 +332,3 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-

@@ -11,7 +11,7 @@ class InventoryRepository {
     String? search,
     bool lowStockOnly = false,
   }) async {
-    final response = await apiClient.get(
+    final rawList = await apiClient.pages(
       ApiEndpoints.inventory,
       queryParameters: {
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
@@ -19,20 +19,19 @@ class InventoryRepository {
       },
     );
 
-    final rawList = response is List
-        ? response
-        : (response is Map ? (response['items'] ?? response['data']) : null);
-    if (rawList is List) {
-      return rawList
-          .map((e) => InventoryItemModel.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-    }
-    return [];
+    return rawList
+        .map(
+          (e) =>
+              InventoryItemModel.fromJson(Map<String, dynamic>.from(e as Map)),
+        )
+        .toList();
   }
 
   Future<InventoryItemModel> getItemById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.inventory}/$id');
-    return InventoryItemModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return InventoryItemModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<InventoryItemModel> createItem(InventoryItemModel item) async {
@@ -40,7 +39,9 @@ class InventoryRepository {
       ApiEndpoints.inventory,
       data: item.toJson(),
     );
-    return InventoryItemModel.fromJson(Map<String, dynamic>.from(response as Map));
+    return InventoryItemModel.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
   }
 
   Future<void> adjustStock(
@@ -59,4 +60,3 @@ class InventoryRepository {
     );
   }
 }
-

@@ -24,8 +24,10 @@ class UserModel {
       email: json['email']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       role: json['role']?.toString() ?? 'TECHNICIAN',
-      businessId: json['businessId']?.toString() ?? '',
-      businessName: json['businessName']?.toString() ?? '',
+      businessId:
+          (json['businessId'] ?? json['business']?['id'])?.toString() ?? '',
+      businessName:
+          (json['businessName'] ?? json['business']?['name'])?.toString() ?? '',
     );
   }
 
@@ -40,4 +42,3 @@ class UserModel {
     };
   }
 }
-

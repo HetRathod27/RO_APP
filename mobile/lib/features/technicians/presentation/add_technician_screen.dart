@@ -1,3 +1,5 @@
+import '../../../app/localization/app_localization.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +13,8 @@ class AddTechnicianScreen extends ConsumerStatefulWidget {
   const AddTechnicianScreen({super.key});
 
   @override
-  ConsumerState<AddTechnicianScreen> createState() => _AddTechnicianScreenState();
+  ConsumerState<AddTechnicianScreen> createState() =>
+      _AddTechnicianScreenState();
 }
 
 class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
@@ -37,7 +40,9 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await ref.read(techniciansRepositoryProvider).createTechnician(
+      await ref
+          .read(techniciansRepositoryProvider)
+          .createTechnician(
             name: _nameController.text.trim(),
             email: _emailController.text.trim(),
             password: _passwordController.text,
@@ -45,10 +50,14 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
           );
 
       ref.invalidate(techniciansListProvider);
+      ref.invalidate(dashboardSummaryProvider);
       if (mounted) context.pop();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error adding technician: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text('Error adding technician: $e'),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -59,9 +68,7 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Onboard Technician'),
-      ),
+      appBar: AppBar(title: Text(context.tr('ui_onboard_technician'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -71,11 +78,17 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
             children: [
               AppTextField(
                 controller: _nameController,
-                label: 'Technician Full Name *',
+                label: context.tr('ui_technician_full_name'),
                 hint: 'e.g. Suresh Kumar',
-                prefix: const Icon(Icons.person_outline, size: 20, color: AppColors.textSecondary),
+                prefix: const Icon(
+                  Icons.person_outline,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Name is required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Name is required';
+                  }
                   return null;
                 },
               ),
@@ -83,12 +96,18 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
 
               AppTextField(
                 controller: _phoneController,
-                label: 'Mobile Number *',
+                label: context.tr('ui_mobile_number'),
                 hint: '9876543210',
                 keyboardType: TextInputType.phone,
                 prefix: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                  child: const Text('+91 ', style: TextStyle(fontWeight: FontWeight.w700)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 14,
+                  ),
+                  child: const Text(
+                    '+91 ',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
                 validator: PhoneValidator.validate,
               ),
@@ -96,13 +115,21 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
 
               AppTextField(
                 controller: _emailController,
-                label: 'Login Email Address *',
+                label: context.tr('ui_login_email_address'),
                 hint: 'tech@example.com',
                 keyboardType: TextInputType.emailAddress,
-                prefix: const Icon(Icons.email_outlined, size: 20, color: AppColors.textSecondary),
+                prefix: const Icon(
+                  Icons.email_outlined,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Email is required';
-                  if (!val.contains('@') || !val.contains('.')) return 'Valid email is required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Email is required';
+                  }
+                  if (!val.contains('@') || !val.contains('.')) {
+                    return 'Valid email is required';
+                  }
                   return null;
                 },
               ),
@@ -110,10 +137,14 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
 
               AppTextField(
                 controller: _passwordController,
-                label: 'Temporary Login Password *',
+                label: context.tr('ui_temporary_login_password'),
                 hint: 'Min 8 characters',
                 obscureText: true,
-                prefix: const Icon(Icons.lock_outline, size: 20, color: AppColors.textSecondary),
+                prefix: const Icon(
+                  Icons.lock_outline,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
                 validator: (val) {
                   if (val == null || val.isEmpty) return 'Password is required';
                   if (val.length < 8) return 'Minimum 8 characters';
@@ -123,7 +154,7 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
               const SizedBox(height: 28),
 
               AppButton(
-                text: 'Create Technician Account',
+                text: context.tr('ui_create_technician_account'),
                 isLoading: _isLoading,
                 onPressed: _submit,
               ),
@@ -134,4 +165,3 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
     );
   }
 }
-

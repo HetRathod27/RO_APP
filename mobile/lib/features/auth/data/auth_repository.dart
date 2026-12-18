@@ -16,10 +16,7 @@ class AuthRepository {
   }) async {
     final response = await apiClient.post(
       ApiEndpoints.login,
-      data: {
-        'email': email.trim().toLowerCase(),
-        'password': password,
-      },
+      data: {'email': email.trim().toLowerCase(), 'password': password},
     );
     final tokenResponse = TokenResponse.fromJson(response);
     await _persistSession(tokenResponse);
@@ -56,6 +53,7 @@ class AuthRepository {
         );
       }
     } finally {
+      apiClient.resetSession();
       await StorageService.clearSession();
     }
   }
@@ -86,10 +84,7 @@ class AuthRepository {
     return BusinessModel.fromJson(response);
   }
 
-  Future<BusinessModel> updateBusiness({
-    String? name,
-    String? phone,
-  }) async {
+  Future<BusinessModel> updateBusiness({String? name, String? phone}) async {
     final response = await apiClient.patch(
       ApiEndpoints.currentBusiness,
       data: {
@@ -101,6 +96,7 @@ class AuthRepository {
   }
 
   Future<void> _persistSession(TokenResponse tokenResponse) async {
+    apiClient.resetSession();
     await StorageService.saveTokens(
       accessToken: tokenResponse.accessToken,
       refreshToken: tokenResponse.refreshToken,
@@ -115,4 +111,3 @@ class AuthRepository {
     );
   }
 }
-

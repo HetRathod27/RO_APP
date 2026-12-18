@@ -1,3 +1,5 @@
+import '../../../app/localization/app_localization.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,14 +42,19 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final unitPricePaise = CurrencyFormatter.rupeesToPaise(_priceController.text);
+      final unitPricePaise = CurrencyFormatter.rupeesToPaise(
+        _priceController.text,
+      );
       final stockQty = int.tryParse(_initialStockController.text.trim()) ?? 0;
-      final threshold = int.tryParse(_reorderThresholdController.text.trim()) ?? 5;
+      final threshold =
+          int.tryParse(_reorderThresholdController.text.trim()) ?? 5;
 
       final item = InventoryItemModel(
         id: '',
         name: _nameController.text.trim(),
-        partNumber: _partNumberController.text.trim().isEmpty ? null : _partNumberController.text.trim(),
+        partNumber: _partNumberController.text.trim().isEmpty
+            ? null
+            : _partNumberController.text.trim(),
         unitPricePaise: unitPricePaise.toString(),
         stockQuantity: stockQty,
         lowStockThreshold: threshold,
@@ -55,11 +62,15 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
 
       await ref.read(inventoryRepositoryProvider).createItem(item);
       ref.invalidate(inventoryListProvider);
+      ref.invalidate(dashboardSummaryProvider);
 
       if (mounted) context.pop();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error creating item: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text('Error creating item: $e'),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -70,9 +81,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Add Inventory Part'),
-      ),
+      appBar: AppBar(title: Text(context.tr('ui_add_inventory_part'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Form(
@@ -82,10 +91,12 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
             children: [
               AppTextField(
                 controller: _nameController,
-                label: 'Part / Component Name *',
+                label: context.tr('ui_part_component_name'),
                 hint: 'e.g. Sediment Filter 10", RO Membrane 80 GPD',
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Part name is required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Part name is required';
+                  }
                   return null;
                 },
               ),
@@ -93,22 +104,32 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
 
               AppTextField(
                 controller: _partNumberController,
-                label: 'Part Number / SKU (Optional)',
+                label: context.tr('ui_part_number_sku_optional'),
                 hint: 'e.g. SF-10-PP, MEM-80G',
               ),
               const SizedBox(height: 16),
 
               AppTextField(
                 controller: _priceController,
-                label: 'Unit Selling Rate (₹ INR) *',
+                label: context.tr('ui_unit_selling_rate_inr'),
                 hint: 'e.g. 350.00',
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 prefix: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  child: const Text('₹ ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  child: const Text(
+                    '₹ ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                  ),
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Unit price is required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Unit price is required';
+                  }
                   final paise = CurrencyFormatter.rupeesToPaise(val);
                   if (paise <= 0) return 'Price must be greater than 0';
                   return null;
@@ -121,11 +142,13 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                   Expanded(
                     child: AppTextField(
                       controller: _initialStockController,
-                      label: 'Initial Stock Count',
+                      label: context.tr('ui_initial_stock_count'),
                       hint: '0',
                       keyboardType: TextInputType.number,
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Required';
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Required';
+                        }
                         final num = int.tryParse(val.trim());
                         if (num == null || num < 0) return 'Invalid';
                         return null;
@@ -136,11 +159,13 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
                   Expanded(
                     child: AppTextField(
                       controller: _reorderThresholdController,
-                      label: 'Low Stock Alert At',
+                      label: context.tr('ui_low_stock_alert_at'),
                       hint: '5',
                       keyboardType: TextInputType.number,
                       validator: (val) {
-                        if (val == null || val.trim().isEmpty) return 'Required';
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Required';
+                        }
                         final num = int.tryParse(val.trim());
                         if (num == null || num < 0) return 'Invalid';
                         return null;
@@ -152,7 +177,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
               const SizedBox(height: 28),
 
               AppButton(
-                text: 'Add to Inventory',
+                text: context.tr('ui_add_to_inventory'),
                 isLoading: _isLoading,
                 onPressed: _submit,
               ),
@@ -163,4 +188,3 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     );
   }
 }
-

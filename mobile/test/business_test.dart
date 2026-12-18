@@ -1,0 +1,291 @@
+import 'package:sterling_ro/core/storage/secure_storage_service.dart';
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sterling_ro/app/app.dart';
+import 'package:sterling_ro/app/router/app_router.dart';
+import 'package:sterling_ro/app/localization/locale_provider.dart';
+import 'package:sterling_ro/core/network/api_client.dart';
+import 'package:sterling_ro/features/auth/providers/auth_provider.dart';
+import 'package:sterling_ro/features/auth/models/user_model.dart';
+import 'package:sterling_ro/features/billing/models/invoice_model.dart';
+import 'package:sterling_ro/features/billing/presentation/widgets/pdf_receipt_generator.dart';
+import 'package:sterling_ro/features/inventory/models/inventory_item_model.dart';
+import 'package:sterling_ro/features/jobs/models/job_model.dart';
+
+const customer = {
+  'id': 'customer',
+  'name': 'Ravi Patel',
+  'phone': '9876543210',
+  'address': 'Surat',
+};
+const unit = {
+  'id': 'unit',
+  'customerId': 'customer',
+  'brand': 'Water',
+  'customer': customer,
+};
+const job = {
+  'id': 'job12345',
+  'customerId': 'customer',
+  'customer': customer,
+  'issueDescription': 'Change filter',
+  'scheduledAt': '2026-12-18T05:30:00.000Z',
+  'status': 'ASSIGNED',
+};
+const bill = {
+  'id': 'invoice',
+  'customer': customer,
+  'customerId': 'customer',
+  'receiptNumber': 'REC-00001',
+  'totalPaise': '20500',
+  'taxAmountPaise': '500',
+  'paidAmountPaise': '15000',
+  'lineItems': [
+    {
+      'description': 'Filter',
+      'quantity': 2,
+      'unitRatePaise': '10000',
+      'lineTotalPaise': '20000',
+    },
+  ],
+  'payments': [
+    {'id': 'payment', 'method': 'UPI', 'amountPaise': '15000'},
+  ],
+};
+
+class FixtureClient extends ApiClient {
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    const amc = {
+      'id': 'contract',
+      'customer': customer,
+      'customerId': 'customer',
+      'status': 'ACTIVE',
+      'totalVisitsAllowed': 3,
+      'startDate': '2026-01-01',
+      'endDate': '2028-01-01',
+    };
+    final data = <String, dynamic>{
+      '/reports/summary': {
+        'overview': {'todayVisits': 3, 'overdueVisits': 1, 'followUps': 2},
+        'jobs': {'total': 4},
+        'financial': {'totalOutstandingPaise': '5500'},
+        'inventory': {'lowStockCount': 1},
+      },
+      '/jobs': [job],
+      '/jobs/job12345': job,
+      '/customers': [customer],
+      '/customers/customer': customer,
+      '/ro-units': [unit],
+      '/ro-units/unit': unit,
+      '/inventory': [
+        {'id': 'part', 'name': 'Filter', 'quantityInStock': 2},
+      ],
+      '/technicians': [],
+      '/amc': [amc],
+      '/amc/contract': amc,
+      '/invoices': [bill],
+      '/invoices/invoice': bill,
+      '/reminders': [
+        {
+          'id': 'reminder',
+          'title': 'Call Ravi',
+          'dueDate': '2026-12-18T05:30:00Z',
+          'status': 'PENDING',
+        },
+      ],
+      '/pages': {
+        'items': [queryParameters?['page']],
+        'meta': {'pages': 3},
+      },
+    };
+    if (!data.containsKey(path)) throw StateError(path);
+    return data[path];
+  }
+}
+
+class SignedIn extends AuthNotifier {
+  final String role;
+  SignedIn(this.role);
+  @override
+  AuthState build() => AuthState(
+    isAuthenticated: true,
+    user: UserModel(
+      id: 'user',
+      name: 'Test User',
+      email: 'user@example.org',
+      role: role,
+      businessId: 'test',
+      businessName: 'Sterling RO',
+    ),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  FlutterSecureStorage.setMockInitialValues({});
+  test('wire values, all pages, UTC, receipt', () async {
+    expect(await FixtureClient().pages('/pages', queryParameters: {}), [
+      1,
+      2,
+      3,
+    ]);
+    expect(JobModel.fromJson(job).description, 'Change filter');
+    expect(JobModel.fromJson(job).toJson()['scheduledAt'], job['scheduledAt']);
+    final stock = InventoryItemModel.fromJson({
+      'sku': 'A',
+      'unitPricePaise': '123',
+      'adjustments': [
+        {'delta': -2, 'adjustedAt': '2026-01-01'},
+      ],
+    });
+    expect(stock.partNumber, 'A');
+    expect(stock.adjustments.single.quantityDelta, -2);
+    expect(stock.toJson()['unitPricePaise'], 123);
+    final invoice = InvoiceModel.fromJson(bill);
+    expect(invoice.items.single.totalPaise, '20000');
+    expect(invoice.payments.single.paymentMethod, 'UPI');
+    expect(invoice.subtotalPaise, 20000);
+    expect(invoice.balancePaise, 5500);
+    final bytes = await PdfReceiptGenerator.generate(
+      invoice: invoice,
+      businessName: 'Sterling RO',
+    );
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    if (const bool.fromEnvironment('CAPTURE')) {
+      File('build/sample.pdf').writeAsBytesSync(bytes);
+    }
+  });
+  test(
+    'cached profile and Gujarati survive a new provider container',
+    () async {
+      await StorageService.saveUserProfile(
+        id: 'u',
+        name: 'Ravi',
+        email: 'r@example.org',
+        role: 'TECHNICIAN',
+        businessId: 'one',
+        businessName: 'Water',
+      );
+      await StorageService.saveTokens(
+        accessToken: 'test',
+        refreshToken: 'test',
+      );
+      await StorageService.setLanguage('gu');
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.read(localeProvider);
+      await c.read(authProvider.notifier).restored;
+      expect(c.read(authProvider).isTechnician, isTrue);
+      expect(c.read(localeProvider).languageCode, 'gu');
+      await StorageService.clearSession();
+    },
+  );
+  const capture = bool.fromEnvironment('CAPTURE');
+  if (Platform.isWindows && File('C:/Windows/Fonts/Nirmala.ttc').existsSync()) {
+    setUpAll(() async {
+      for (final font in ['Ahem', 'Roboto']) {
+        final loader = FontLoader(font)
+          ..addFont(
+            Future.value(
+              ByteData.sublistView(
+                File('C:/Windows/Fonts/Nirmala.ttc').readAsBytesSync(),
+              ),
+            ),
+          );
+        await loader.load();
+      }
+      final icons = FontLoader('MaterialIcons')
+        ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+      await icons.load();
+    });
+  }
+  for (final lang in ['en', 'gu']) {
+    for (final role in ['OWNER', 'TECHNICIAN']) {
+      testWidgets('compact routes $lang $role', (tester) async {
+        tester.view.physicalSize = const Size(360, 740);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final container = ProviderContainer(
+          overrides: [
+            apiClientProvider.overrideWithValue(FixtureClient()),
+            authProvider.overrideWith(() => SignedIn(role)),
+          ],
+        );
+        addTearDown(container.dispose);
+        final router = container.read(routerProvider);
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: RepaintBoundary(key: key, child: const SterlingROApp()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await container.read(localeProvider.notifier).setLocale(lang);
+        for (final path in [
+          '/dashboard',
+          '/jobs',
+          '/jobs/job12345',
+          if (role == 'OWNER') ...[
+            '/login',
+            '/register',
+            '/jobs/create?customerId=customer',
+            '/jobs/calendar',
+            '/customers',
+            '/customers/customer',
+            '/customers/create',
+            '/customers/customer/edit',
+            '/ro-units/unit',
+            '/ro-units/create?customerId=customer',
+            '/ro-units/unit/edit?customerId=customer',
+            '/inventory',
+            '/inventory/create',
+            '/technicians',
+            '/technicians/create',
+            '/amc',
+            '/amc/contract',
+            '/amc/create?customerId=customer',
+            '/invoices',
+            '/invoices/create',
+            '/invoices/invoice',
+            '/reminders',
+            '/reminders/create',
+            '/more',
+            '/settings',
+          ],
+        ]) {
+          router.go(path);
+          await tester.pumpAndSettle();
+          expect(find.byType(ErrorWidget), findsNothing, reason: path);
+          if (capture) {
+            await tester.runAsync(() async {
+              final image =
+                  await (key.currentContext!.findRenderObject()!
+                          as RenderRepaintBoundary)
+                      .toImage();
+              final bytes = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              File(
+                'build/$role-$lang${path.split('?').first.replaceAll('/', '-')}.png',
+              ).writeAsBytesSync(bytes!.buffer.asUint8List());
+              image.dispose();
+            });
+          }
+        }
+      });
+    }
+  }
+}

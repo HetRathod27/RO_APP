@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -85,9 +86,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final currentLocale = ref.watch(localeProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.translate('settings_title')),
-      ),
+      appBar: AppBar(title: Text(loc.translate('settings_title'))),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -102,8 +101,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         children: [
                           CircleAvatar(
                             radius: 24,
-                            backgroundColor: AppColors.primaryLight.withOpacity(0.2),
-                            child: const Icon(Icons.person, color: AppColors.primary, size: 28),
+                            backgroundColor: AppColors.primaryLight.withOpacity(
+                              0.2,
+                            ),
+                            child: const Icon(
+                              Icons.person,
+                              color: AppColors.primary,
+                              size: 28,
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -112,15 +117,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               children: [
                                 Text(
                                   _userProfile['name'] ?? 'User',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
                                 ),
                                 Text(
                                   _userProfile['email'] ?? '',
-                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 13,
+                                  ),
                                 ),
                                 const SizedBox(height: 4),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: AppColors.primary.withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(4),
@@ -142,12 +156,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const Divider(height: 24),
                       Text(
                         loc.translate('business_details'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Text(
                         _userProfile['businessName'] ?? 'Business Workspace',
-                        style: const TextStyle(color: AppColors.textPrimary, fontSize: 15),
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 15,
+                        ),
                       ),
                     ],
                   ),
@@ -161,7 +181,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     children: [
                       Text(
                         loc.translate('language'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       RadioListTile<String>(
@@ -195,34 +218,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Server Configuration Card
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        loc.translate('api_url'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Emulator: http://10.0.2.2:3000/api/v1\nPhysical Phone: http://<YOUR_PC_IP>:3000/api/v1',
-                        style: TextStyle(color: AppColors.textTertiary, fontSize: 12),
-                      ),
-                      const SizedBox(height: 12),
-                      AppTextField(
-                        controller: _urlController,
-                        label: 'Base URL',
-                      ),
-                      const SizedBox(height: 12),
-                      AppButton(
-                        text: 'Update Server URL',
-                        variant: AppButtonVariant.secondary,
-                        onPressed: _saveBaseUrl,
-                      ),
-                    ],
+                if (kDebugMode)
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          loc.translate('api_url'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Emulator: http://10.0.2.2:3000/api/v1\nPhysical Phone: http://<YOUR_PC_IP>:3000/api/v1',
+                          style: TextStyle(
+                            color: AppColors.textTertiary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AppTextField(
+                          controller: _urlController,
+                          label: 'Base URL',
+                        ),
+                        const SizedBox(height: 12),
+                        AppButton(
+                          text: 'Update Server URL',
+                          variant: AppButtonVariant.secondary,
+                          onPressed: _saveBaseUrl,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 const SizedBox(height: 16),
 
                 // App Version info
@@ -238,10 +267,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Gate 3: Mobile Client Foundation',
-                        style: TextStyle(color: AppColors.textTertiary, fontSize: 11),
-                      ),
                     ],
                   ),
                 ),
@@ -259,4 +284,3 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 }
-

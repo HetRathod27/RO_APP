@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,12 +24,15 @@ class CreateInvoiceScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<CreateInvoiceScreen> createState() => _CreateInvoiceScreenState();
+  ConsumerState<CreateInvoiceScreen> createState() =>
+      _CreateInvoiceScreenState();
 }
 
 class _LineItemEntry {
   final TextEditingController descriptionController = TextEditingController();
-  final TextEditingController quantityController = TextEditingController(text: '1');
+  final TextEditingController quantityController = TextEditingController(
+    text: '1',
+  );
   final TextEditingController unitRateController = TextEditingController();
 
   void dispose() {
@@ -39,7 +43,8 @@ class _LineItemEntry {
 
   int get quantity => int.tryParse(quantityController.text.trim()) ?? 1;
 
-  int get unitRatePaise => CurrencyFormatter.rupeesToPaise(unitRateController.text.trim());
+  int get unitRatePaise =>
+      CurrencyFormatter.rupeesToPaise(unitRateController.text.trim());
 
   int get totalPaise => quantity * unitRatePaise;
 }
@@ -138,11 +143,14 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
       );
 
       ref.invalidate(invoiceListProvider);
+      ref.invalidate(dashboardSummaryProvider);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Invoice ${newInvoice.invoiceNumber} created successfully!'),
+            content: Text(
+              'Invoice ${newInvoice.invoiceNumber} created successfully!',
+            ),
             backgroundColor: AppColors.success,
           ),
         );
@@ -168,9 +176,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     final customersAsync = ref.watch(customerListProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.translate('create_invoice')),
-      ),
+      appBar: AppBar(title: Text(loc.translate('create_invoice'))),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -183,7 +189,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                 children: [
                   Text(
                     loc.translate('customer'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   customersAsync.when(
@@ -192,7 +201,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         value: _selectedCustomerId,
                         decoration: InputDecoration(
                           hintText: loc.translate('select_customer'),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                           prefixIcon: const Icon(Icons.person_outline),
                         ),
                         items: customers.map((c) {
@@ -204,11 +215,16 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                         onChanged: (val) {
                           setState(() => _selectedCustomerId = val);
                         },
-                        validator: (val) => val == null ? 'Please select customer' : null,
+                        validator: (val) =>
+                            val == null ? 'Please select customer' : null,
                       );
                     },
-                    loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (err, _) => Text('Error loading customers: $err', style: const TextStyle(color: AppColors.error)),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (err, _) => Text(
+                      'Error loading customers: $err',
+                      style: const TextStyle(color: AppColors.error),
+                    ),
                   ),
                 ],
               ),
@@ -221,7 +237,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
               children: [
                 Text(
                   loc.translate('line_items'),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: _addNewLineItem,
@@ -247,11 +266,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       children: [
                         Text(
                           'Item #${index + 1}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.primary,
+                          ),
                         ),
                         if (_items.length > 1)
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, color: AppColors.error, size: 20),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: AppColors.error,
+                              size: 20,
+                            ),
                             onPressed: () => _removeLineItem(index),
                           ),
                       ],
@@ -261,7 +287,9 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       controller: item.descriptionController,
                       label: loc.translate('item_description'),
                       hint: 'e.g. Sediment Filter / Service Charge',
-                      validator: (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
+                      validator: (val) => (val == null || val.trim().isEmpty)
+                          ? 'Required'
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -285,11 +313,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                           child: AppTextField(
                             controller: item.unitRateController,
                             label: '${loc.translate('unit_price')} (₹)',
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
                             validator: (val) {
-                              if (val == null || val.trim().isEmpty) return 'Required';
-                              final rupees = double.tryParse(val.trim());
-                              if (rupees == null || rupees < 0) return 'Invalid';
+                              if (val == null || val.trim().isEmpty) {
+                                return 'Required';
+                              }
+                              if (!RegExp(
+                                r'^\d+(?:\.\d{1,2})?$',
+                              ).hasMatch(val.trim())) {
+                                return 'Invalid';
+                              }
                               return null;
                             },
                           ),
@@ -301,7 +336,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                       alignment: Alignment.centerRight,
                       child: Text(
                         'Total: ${CurrencyFormatter.formatPaise(item.totalPaise)}',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                   ],
@@ -318,13 +357,18 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                   AppTextField(
                     controller: _taxController,
                     label: '${loc.translate('tax_amount')} (₹)',
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                   ),
                   const Divider(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(loc.translate('subtotal'), style: const TextStyle(color: AppColors.textSecondary)),
+                      Text(
+                        loc.translate('subtotal'),
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
                       Text(CurrencyFormatter.formatPaise(_subtotalPaise)),
                     ],
                   ),
@@ -332,7 +376,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(loc.translate('tax'), style: const TextStyle(color: AppColors.textSecondary)),
+                      Text(
+                        loc.translate('tax'),
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
                       Text(CurrencyFormatter.formatPaise(_taxPaise)),
                     ],
                   ),
@@ -342,7 +389,10 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     children: [
                       Text(
                         loc.translate('total_amount'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                       Text(
                         CurrencyFormatter.formatPaise(_totalPaise),
@@ -371,4 +421,3 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     );
   }
 }
-

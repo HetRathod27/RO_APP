@@ -9,8 +9,22 @@ import '../../../core/widgets/loading_indicator.dart';
 import '../../../app/localization/app_localization.dart';
 import '../providers/customers_provider.dart';
 
-class CustomerListScreen extends ConsumerWidget {
+class CustomerListScreen extends ConsumerStatefulWidget {
   const CustomerListScreen({super.key});
+
+  @override
+  ConsumerState<CustomerListScreen> createState() => _CustomerListState();
+}
+
+class _CustomerListState extends ConsumerState<CustomerListScreen> {
+  late final _search = TextEditingController(
+    text: ref.read(customerSearchQueryProvider),
+  );
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _makeCall(String phone) async {
     final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
@@ -25,7 +39,7 @@ class CustomerListScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final customersAsync = ref.watch(customersListProvider);
 
     return Scaffold(
@@ -52,13 +66,23 @@ class CustomerListScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: TextField(
+              controller: _search,
               decoration: InputDecoration(
-                hintText: 'Search by customer name or 10-digit mobile...',
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textSecondary),
+                hintText: Localizations.localeOf(context).languageCode == 'gu'
+                    ? 'નામ અથવા મોબાઇલ નંબર'
+                    : 'Name or phone number',
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textSecondary,
+                ),
                 suffixIcon: ref.watch(customerSearchQueryProvider).isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () => ref.read(customerSearchQueryProvider.notifier).state = '',
+                        onPressed: () {
+                          _search.clear();
+                          ref.read(customerSearchQueryProvider.notifier).state =
+                              '';
+                        },
                       )
                     : null,
               ),
@@ -73,20 +97,25 @@ class CustomerListScreen extends ConsumerWidget {
             child: RefreshIndicator(
               onRefresh: () async => ref.refresh(customersListProvider),
               child: customersAsync.when(
-                loading: () => const LoadingIndicator(message: 'Loading customers...'),
+                loading: () =>
+                    const LoadingIndicator(message: 'Loading customers...'),
                 error: (err, _) => Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.error_outline, size: 40, color: AppColors.error),
+                        const Icon(
+                          Icons.error_outline,
+                          size: 40,
+                          color: AppColors.error,
+                        ),
                         const SizedBox(height: 12),
                         Text('Error loading customers: $err'),
                         const SizedBox(height: 12),
                         ElevatedButton(
                           onPressed: () => ref.refresh(customersListProvider),
-                          child: const Text('Retry'),
+                          child: Text(context.tr('ui_retry')),
                         ),
                       ],
                     ),
@@ -97,7 +126,8 @@ class CustomerListScreen extends ConsumerWidget {
                     return EmptyStateView(
                       icon: Icons.people_outline_rounded,
                       title: 'No Customers Found',
-                      subtitle: ref.watch(customerSearchQueryProvider).isNotEmpty
+                      subtitle:
+                          ref.watch(customerSearchQueryProvider).isNotEmpty
                           ? 'Try adjusting your search query.'
                           : 'Start by registering your first customer.',
                       actionText: context.tr('add_customer'),
@@ -106,7 +136,10 @@ class CustomerListScreen extends ConsumerWidget {
                   }
 
                   return ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     itemCount: customers.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
@@ -124,7 +157,9 @@ class CustomerListScreen extends ConsumerWidget {
                               ),
                               child: Center(
                                 child: Text(
-                                  customer.name.isNotEmpty ? customer.name[0].toUpperCase() : 'C',
+                                  customer.name.isNotEmpty
+                                      ? customer.name[0].toUpperCase()
+                                      : 'C',
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
@@ -155,7 +190,8 @@ class CustomerListScreen extends ConsumerWidget {
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                  if (customer.city != null && customer.city!.isNotEmpty) ...[
+                                  if (customer.city != null &&
+                                      customer.city!.isNotEmpty) ...[
                                     const SizedBox(height: 2),
                                     Text(
                                       customer.city!,
@@ -169,10 +205,17 @@ class CustomerListScreen extends ConsumerWidget {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.phone_outlined, color: AppColors.primary, size: 22),
+                              icon: const Icon(
+                                Icons.phone_outlined,
+                                color: AppColors.primary,
+                                size: 22,
+                              ),
                               onPressed: () => _makeCall(customer.phone),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.textMuted,
+                            ),
                           ],
                         ),
                       );
@@ -187,4 +230,3 @@ class CustomerListScreen extends ConsumerWidget {
     );
   }
 }
-

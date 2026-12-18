@@ -36,3 +36,6 @@ final jobDetailProvider = FutureProvider.autoDispose.family<JobModel, String>((
   final repository = ref.watch(jobsRepositoryProvider);
   return repository.getJobById(jobId);
 });
+final assignedVisitsProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(jobsRepositoryProvider).getJobs(),
+);

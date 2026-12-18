@@ -1,9 +1,24 @@
 import 'package:flutter/foundation.dart';
 
 class ApiEndpoints {
-  // Configurable base URL: localhost for Chrome/Web, 10.0.2.2 for Android emulator
-  static String get defaultBaseUrl =>
-      kIsWeb ? 'http://localhost:3000/api/v1' : 'http://10.0.2.2:3000/api/v1';
+  static const configured = String.fromEnvironment('API_BASE_URL');
+  static String get defaultBaseUrl {
+    if (configured.isNotEmpty) {
+      final uri = Uri.parse(configured);
+      if (uri.host.isEmpty || (!kDebugMode && uri.scheme != 'https')) {
+        throw StateError('HTTPS API_BASE_URL required');
+      }
+      return configured;
+    }
+    if (!kDebugMode) {
+      throw StateError(
+        'Build with --dart-define=API_BASE_URL=https://your-host/api/v1',
+      );
+    }
+    return kIsWeb
+        ? 'http://localhost:3000/api/v1'
+        : 'http://10.0.2.2:3000/api/v1';
+  }
 
   // Auth
   static const String register = '/auth/register';
@@ -40,7 +55,8 @@ class ApiEndpoints {
 
   // Invoices & Payments
   static const String invoices = '/invoices';
-  static String invoicePayments(String invoiceId) => '/invoices/$invoiceId/payments';
+  static String invoicePayments(String invoiceId) =>
+      '/invoices/$invoiceId/payments';
 
   // Reports
   static const String reportSummary = '/reports/summary';
@@ -51,4 +67,3 @@ class ApiEndpoints {
   // Health
   static const String health = '/health';
 }
-

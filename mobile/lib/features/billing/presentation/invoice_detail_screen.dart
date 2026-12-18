@@ -1,3 +1,5 @@
+import '../../../app/localization/app_localization.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
@@ -17,11 +19,20 @@ class InvoiceDetailScreen extends ConsumerWidget {
 
   const InvoiceDetailScreen({super.key, required this.invoiceId});
 
-  Future<void> _handleRecordPayment(BuildContext context, WidgetRef ref, dynamic invoice) async {
-    final result = await RecordPaymentDialog.show(context: context, invoice: invoice);
+  Future<void> _handleRecordPayment(
+    BuildContext context,
+    WidgetRef ref,
+    dynamic invoice,
+  ) async {
+    final result = await RecordPaymentDialog.show(
+      context: context,
+      invoice: invoice,
+    );
     if (result != null) {
       try {
-        await ref.read(billingRepositoryProvider).recordPayment(
+        await ref
+            .read(billingRepositoryProvider)
+            .recordPayment(
               invoiceId,
               amountPaise: result['amountPaise'] as int,
               paymentMethod: result['paymentMethod'] as String,
@@ -30,15 +41,22 @@ class InvoiceDetailScreen extends ConsumerWidget {
             );
         ref.invalidate(invoiceDetailProvider(invoiceId));
         ref.invalidate(invoiceListProvider);
+        ref.invalidate(dashboardSummaryProvider);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Payment transaction recorded'), backgroundColor: AppColors.success),
+            const SnackBar(
+              content: Text('Payment transaction recorded'),
+              backgroundColor: AppColors.success,
+            ),
           );
         }
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+            SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: AppColors.error,
+            ),
           );
         }
       }
@@ -49,12 +67,13 @@ class InvoiceDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final invoiceAsync = ref.watch(invoiceDetailProvider(invoiceId));
     final authState = ref.watch(authProvider);
-    final businessName = authState.user?.businessName ?? 'Sterling RO Management';
+    final businessName =
+        authState.user?.businessName ?? 'Sterling RO Management';
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Service Receipt Details'),
+        title: Text(context.tr('ui_service_receipt_details')),
         actions: [
           IconButton(
             icon: const Icon(Icons.share_rounded, color: AppColors.primary),
@@ -88,7 +107,11 @@ class InvoiceDetailScreen extends ConsumerWidget {
                         children: [
                           Text(
                             invoice.invoiceNumber,
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: AppColors.primary),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 17,
+                              color: AppColors.primary,
+                            ),
                           ),
                           StatusBadge.fromInvoiceStatus(invoice.status),
                         ],
@@ -96,24 +119,45 @@ class InvoiceDetailScreen extends ConsumerWidget {
                       const SizedBox(height: 6),
                       Text(
                         'Date: ${DateFormatter.formatDate(invoice.createdAt)}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       const Divider(height: 20),
                       Text(
-                        invoice.customerName ?? 'Customer',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                        invoice.customerName ?? context.tr('ui_customer'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
                       ),
                       if (invoice.customerPhone != null)
-                        Text('+91 ${invoice.customerPhone}', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                        Text(
+                          '+91 ${invoice.customerPhone}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       if (invoice.customerAddress != null)
-                        Text(invoice.customerAddress!, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                        Text(
+                          invoice.customerAddress!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
 
                 // Line Items
-                const Text('Line Items', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                Text(
+                  context.tr('ui_line_items'),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 8),
                 AppCard(
                   child: Column(
@@ -128,30 +172,58 @@ class InvoiceDetailScreen extends ConsumerWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(item.description, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                                    Text(
+                                      item.description,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 14,
+                                      ),
+                                    ),
                                     Text(
                                       '${item.quantity} x ${CurrencyFormatter.formatPaise(item.unitRatePaise)}',
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
                               Text(
                                 CurrencyFormatter.formatPaise(item.totalPaise),
-                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
                               ),
                             ],
                           ),
                         );
                       }),
                       const Divider(height: 20),
-                      _SummaryLine(label: 'Total Bill Amount', value: CurrencyFormatter.formatPaise(invoice.totalPaise), isBold: true),
-                      _SummaryLine(label: 'Total Paid', value: CurrencyFormatter.formatPaise(invoice.paidAmountPaise), color: AppColors.success),
                       _SummaryLine(
-                        label: 'Balance Due',
-                        value: CurrencyFormatter.formatPaise(invoice.balancePaise),
+                        label: context.tr('ui_total_bill_amount'),
+                        value: CurrencyFormatter.formatPaise(
+                          invoice.totalPaise,
+                        ),
                         isBold: true,
-                        color: invoice.balancePaise > 0 ? AppColors.warning : AppColors.success,
+                      ),
+                      _SummaryLine(
+                        label: context.tr('ui_total_paid'),
+                        value: CurrencyFormatter.formatPaise(
+                          invoice.paidAmountPaise,
+                        ),
+                        color: AppColors.success,
+                      ),
+                      _SummaryLine(
+                        label: context.tr('ui_balance_due'),
+                        value: CurrencyFormatter.formatPaise(
+                          invoice.balancePaise,
+                        ),
+                        isBold: true,
+                        color: invoice.balancePaise > 0
+                            ? AppColors.warning
+                            : AppColors.success,
                       ),
                     ],
                   ),
@@ -161,25 +233,30 @@ class InvoiceDetailScreen extends ConsumerWidget {
                 // Action Buttons: Record Payment & PDF
                 Row(
                   children: [
-                    if (invoice.balancePaise > 0) ...[
+                    if (invoice.balancePaise > 0 ||
+                        invoice.payments.isNotEmpty) ...[
                       Expanded(
                         child: AppButton(
-                          text: 'Record Payment',
+                          text: invoice.balancePaise == 0
+                              ? context.tr('ui_refund')
+                              : context.tr('ui_record_payment'),
                           icon: Icons.payments_outlined,
-                          onPressed: () => _handleRecordPayment(context, ref, invoice),
+                          onPressed: () =>
+                              _handleRecordPayment(context, ref, invoice),
                         ),
                       ),
                       const SizedBox(width: 10),
                     ],
                     Expanded(
                       child: AppButton(
-                        text: 'PDF Receipt',
+                        text: context.tr('ui_pdf_receipt'),
                         icon: Icons.print_outlined,
                         variant: AppButtonVariant.secondary,
-                        onPressed: () => PdfReceiptGenerator.printOrShareReceipt(
-                          invoice: invoice,
-                          businessName: businessName,
-                        ),
+                        onPressed: () =>
+                            PdfReceiptGenerator.printOrShareReceipt(
+                              invoice: invoice,
+                              businessName: businessName,
+                            ),
                       ),
                     ),
                   ],
@@ -190,12 +267,13 @@ class InvoiceDetailScreen extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Payment Ledger', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                    if (invoice.payments.isNotEmpty)
-                      TextButton(
-                        onPressed: () => _handleRecordPayment(context, ref, invoice),
-                        child: const Text('Refund / Pay'),
+                    Text(
+                      context.tr('ui_payment_ledger'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -203,8 +281,14 @@ class InvoiceDetailScreen extends ConsumerWidget {
                 if (invoice.payments.isEmpty)
                   AppCard(
                     padding: const EdgeInsets.all(16),
-                    child: const Center(
-                      child: Text('No payments recorded yet.', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                    child: Center(
+                      child: Text(
+                        context.tr('ui_no_payments_recorded_yet'),
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
                   )
                 else
@@ -221,20 +305,53 @@ class InvoiceDetailScreen extends ConsumerWidget {
                                 children: [
                                   Row(
                                     children: [
-                                      Text(p.paymentMethod, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                      Text(
+                                        p.paymentMethod,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                       if (p.isRefund) ...[
                                         const SizedBox(width: 6),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                          decoration: BoxDecoration(color: AppColors.errorBg, borderRadius: BorderRadius.circular(4)),
-                                          child: const Text('REFUND', style: TextStyle(color: AppColors.error, fontSize: 9, fontWeight: FontWeight.w800)),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.errorBg,
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'REFUND',
+                                            style: TextStyle(
+                                              color: AppColors.error,
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
                                         ),
                                       ],
                                     ],
                                   ),
-                                  Text(DateFormatter.formatDateTime(p.createdAt), style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                  Text(
+                                    DateFormatter.formatDateTime(p.createdAt),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
                                   if (p.notes != null)
-                                    Text('Ref: ${p.notes}', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                                    Text(
+                                      'Ref: ${p.notes}',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
                                 ],
                               ),
                               Text(
@@ -242,7 +359,9 @@ class InvoiceDetailScreen extends ConsumerWidget {
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
-                                  color: p.isRefund ? AppColors.error : AppColors.success,
+                                  color: p.isRefund
+                                      ? AppColors.error
+                                      : AppColors.success,
                                 ),
                               ),
                             ],
@@ -266,7 +385,12 @@ class _SummaryLine extends StatelessWidget {
   final bool isBold;
   final Color? color;
 
-  const _SummaryLine({required this.label, required this.value, this.isBold = false, this.color});
+  const _SummaryLine({
+    required this.label,
+    required this.value,
+    this.isBold = false,
+    this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -275,11 +399,24 @@ class _SummaryLine extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 13, fontWeight: isBold ? FontWeight.w700 : FontWeight.w500, color: AppColors.textSecondary)),
-          Text(value, style: TextStyle(fontSize: 14, fontWeight: isBold ? FontWeight.w800 : FontWeight.w600, color: color ?? AppColors.textPrimary)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
+              color: color ?? AppColors.textPrimary,
+            ),
+          ),
         ],
       ),
     );
   }
 }
-

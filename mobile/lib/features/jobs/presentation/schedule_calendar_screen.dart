@@ -10,21 +10,41 @@ import '../../../core/widgets/status_badge.dart';
 import '../providers/jobs_provider.dart';
 
 class ScheduleCalendarScreen extends ConsumerWidget {
-  const ScheduleCalendarScreen({super.key});
+  final String? filter;
+  const ScheduleCalendarScreen({super.key, this.filter});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final jobsAsync = ref.watch(jobsListProvider);
+    final jobsAsync = ref.watch(assignedVisitsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Service Schedule & Route'),
+        title: Text(
+          filter == 'today'
+              ? 'Today’s visits'
+              : filter == 'overdue'
+              ? 'Overdue visits'
+              : 'Service schedule',
+        ),
       ),
       body: jobsAsync.when(
-        loading: () => const LoadingIndicator(message: 'Loading appointment schedule...'),
+        loading: () =>
+            const LoadingIndicator(message: 'Loading appointment schedule...'),
         error: (err, _) => Center(child: Text('Error: $err')),
-        data: (jobs) {
+        data: (all) {
+          final today = DateUtils.dateOnly(DateTime.now());
+          final jobs = all
+              .where(
+                (j) =>
+                    !j.isTerminal &&
+                    !j.isRescheduleRequired &&
+                    (filter == null ||
+                        (filter == 'today'
+                            ? DateUtils.isSameDay(j.scheduledAt, today)
+                            : j.scheduledAt.isBefore(today))),
+              )
+              .toList();
           if (jobs.isEmpty) {
             return const EmptyStateView(
               icon: Icons.calendar_month_outlined,
@@ -34,7 +54,8 @@ class ScheduleCalendarScreen extends ConsumerWidget {
           }
 
           // Sort jobs by scheduledAt
-          final sortedJobs = [...jobs]..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+          final sortedJobs = [...jobs]
+            ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
 
           return ListView.separated(
             padding: const EdgeInsets.all(16),
@@ -90,7 +111,10 @@ class ScheduleCalendarScreen extends ConsumerWidget {
                               Expanded(
                                 child: Text(
                                   job.customerName ?? 'Customer',
-                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
                               StatusBadge.fromJobStatus(job.status),
@@ -101,20 +125,30 @@ class ScheduleCalendarScreen extends ConsumerWidget {
                             job.description,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                           if (job.customerAddress != null) ...[
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                                const Icon(
+                                  Icons.location_on_outlined,
+                                  size: 12,
+                                  color: AppColors.textMuted,
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     job.customerAddress!,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -133,4 +167,3 @@ class ScheduleCalendarScreen extends ConsumerWidget {
     );
   }
 }
-

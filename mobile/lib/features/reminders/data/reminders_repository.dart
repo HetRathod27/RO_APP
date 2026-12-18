@@ -20,7 +20,9 @@ class RemindersRepository {
         : (response is Map ? (response['items'] ?? response['data']) : null);
     if (rawList is List) {
       return rawList
-          .map((e) => ReminderModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) => ReminderModel.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
           .toList();
     }
     return [];
@@ -42,10 +44,13 @@ class RemindersRepository {
       ApiEndpoints.reminders,
       data: {
         'title': title,
-        if (description != null && description.isNotEmpty) 'description': description,
-        'dueDate': dueDate.toIso8601String(),
-        if (customerId != null && customerId.isNotEmpty) 'customerId': customerId,
-        if (serviceJobId != null && serviceJobId.isNotEmpty) 'serviceJobId': serviceJobId,
+        if (description != null && description.isNotEmpty)
+          'description': description,
+        'dueDate': dueDate.toUtc().toIso8601String(),
+        if (customerId != null && customerId.isNotEmpty)
+          'customerId': customerId,
+        if (serviceJobId != null && serviceJobId.isNotEmpty)
+          'serviceJobId': serviceJobId,
       },
     );
     return ReminderModel.fromJson(Map<String, dynamic>.from(response as Map));
@@ -54,11 +59,15 @@ class RemindersRepository {
   Future<ReminderModel> updateReminder(
     String id, {
     String? status,
+    DateTime? dueDate,
+    String? title,
     String? description,
   }) async {
     final response = await apiClient.patch(
       '${ApiEndpoints.reminders}/$id',
       data: {
+        if (title != null) 'title': title,
+        if (dueDate != null) 'dueDate': dueDate.toUtc().toIso8601String(),
         if (status != null) 'status': status,
         if (description != null) 'description': description,
       },
@@ -66,4 +75,3 @@ class RemindersRepository {
     return ReminderModel.fromJson(response);
   }
 }
-

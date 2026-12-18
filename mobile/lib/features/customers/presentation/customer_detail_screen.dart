@@ -1,3 +1,9 @@
+import '../../amc/providers/amc_provider.dart';
+import '../../billing/providers/billing_provider.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../../../app/localization/app_localization.dart';
+import '../../../core/utils/date_formatter.dart';
+import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,7 +37,8 @@ class CustomerDetailScreen extends ConsumerWidget {
     final confirmed = await ConfirmationDialog.show(
       context: context,
       title: 'Archive Customer',
-      message: 'Are you sure you want to archive this customer? Their records and service history will be preserved.',
+      message:
+          'Are you sure you want to archive this customer? Their records and service history will be preserved.',
       confirmText: 'Archive',
       isDestructive: true,
     );
@@ -39,6 +46,7 @@ class CustomerDetailScreen extends ConsumerWidget {
     if (confirmed) {
       await ref.read(customersRepositoryProvider).archiveCustomer(customerId);
       ref.invalidate(customersListProvider);
+      ref.invalidate(dashboardSummaryProvider);
       if (context.mounted) {
         context.pop();
       }
@@ -47,13 +55,14 @@ class CustomerDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
     final customerAsync = ref.watch(customerDetailProvider(customerId));
     final unitsAsync = ref.watch(roUnitsByCustomerProvider(customerId));
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Customer Details'),
+        title: Text(context.tr('ui_customer_details')),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
@@ -76,14 +85,19 @@ class CustomerDetailScreen extends ConsumerWidget {
         ],
       ),
       body: customerAsync.when(
-        loading: () => const LoadingIndicator(message: 'Loading customer profile...'),
+        loading: () =>
+            const LoadingIndicator(message: 'Loading customer profile...'),
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: AppColors.error,
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'Failed to load customer profile',
@@ -93,15 +107,19 @@ class CustomerDetailScreen extends ConsumerWidget {
                 Text(
                   err.toString(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () {
                     ref.invalidate(customerDetailProvider(customerId));
                     ref.invalidate(roUnitsByCustomerProvider(customerId));
+                    ref.invalidate(dashboardSummaryProvider);
                   },
-                  child: const Text('Retry'),
+                  child: Text(context.tr('ui_retry')),
                 ),
               ],
             ),
@@ -129,7 +147,9 @@ class CustomerDetailScreen extends ConsumerWidget {
                             ),
                             child: Center(
                               child: Text(
-                                customer.name.isNotEmpty ? customer.name[0].toUpperCase() : 'C',
+                                customer.name.isNotEmpty
+                                    ? customer.name[0].toUpperCase()
+                                    : 'C',
                                 style: const TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
@@ -154,7 +174,11 @@ class CustomerDetailScreen extends ConsumerWidget {
                                 const SizedBox(height: 4),
                                 Row(
                                   children: [
-                                    const Icon(Icons.phone_rounded, size: 15, color: AppColors.primary),
+                                    const Icon(
+                                      Icons.phone_rounded,
+                                      size: 15,
+                                      color: AppColors.primary,
+                                    ),
                                     const SizedBox(width: 4),
                                     Text(
                                       '+91 ${customer.phone}',
@@ -169,33 +193,40 @@ class CustomerDetailScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
-                              minimumSize: Size.zero,
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              elevation: 0,
+                          IconButton(
+                            tooltip: 'Call',
+                            icon: const Icon(
+                              Icons.call,
+                              color: AppColors.primary,
                             ),
-                            icon: const Icon(Icons.call, size: 16),
-                            label: const Text('Call'),
                             onPressed: () => _makeCall(customer.phone),
                           ),
                         ],
                       ),
-                      if (customer.address != null || customer.city != null) ...[
+                      if (customer.address != null ||
+                          customer.city != null ||
+                          customer.pincode != null) ...[
                         const Divider(height: 24),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.location_on_outlined, size: 18, color: AppColors.textSecondary),
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 18,
+                              color: AppColors.textSecondary,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '${customer.address ?? ""}${customer.city != null ? ", ${customer.city}" : ""}${customer.pincode != null ? " - ${customer.pincode}" : ""}',
-                                style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                [
+                                  customer.address,
+                                  customer.city,
+                                  customer.pincode,
+                                ].whereType<String>().join(', '),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ),
                           ],
@@ -206,35 +237,170 @@ class CustomerDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
 
+                if (customer.notes != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(customer.notes!),
+                  ),
+                if (customer.email != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(customer.email!),
+                  ),
                 // Fast Action Buttons
                 Row(
                   children: [
                     Expanded(
                       child: AppButton(
-                        text: '+ Schedule Job',
+                        text: gu ? 'સેવા ગોઠવો' : 'Schedule job',
                         icon: Icons.calendar_today_rounded,
-                        onPressed: () => context.push('/jobs/create?customerId=$customerId'),
+                        onPressed: () =>
+                            context.push('/jobs/create?customerId=$customerId'),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: AppButton(
-                        text: '+ Add RO Unit',
-                        icon: Icons.water_drop_outlined,
+                        text: gu ? 'યાદી' : 'Reminder',
+                        icon: Icons.notifications_outlined,
                         variant: AppButtonVariant.secondary,
-                        onPressed: () => context.push('/ro-units/create?customerId=$customerId'),
+                        onPressed: () => context.push(
+                          '/reminders/new?customerId=$customerId',
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
 
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.receipt_long_outlined),
+                  title: Text(
+                    gu
+                        ? 'સેવા કરાર અને બાકી રકમ'
+                        : 'AMC and outstanding payments',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    final records = (
+                      ref
+                          .read(amcRepositoryProvider)
+                          .getContracts(customerId: customerId),
+                      ref
+                          .read(billingRepositoryProvider)
+                          .getInvoices(customerId: customerId),
+                    ).wait;
+                    showModalBottomSheet<void>(
+                      context: context,
+                      showDragHandle: true,
+                      builder: (sheet) => SafeArea(
+                        child: FutureBuilder(
+                          future: records,
+                          builder: (ctx, snapshot) {
+                            if (snapshot.hasError) {
+                              return ListTile(
+                                title: Text(
+                                  gu
+                                      ? 'ફરી પ્રયાસ કરો'
+                                      : 'Could not load records. Try again.',
+                                ),
+                              );
+                            }
+                            if (!snapshot.hasData) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            final (contracts, invoices) = snapshot.data!;
+                            final due = invoices.where(
+                              (invoice) => invoice.balancePaise > 0,
+                            );
+                            return ListView(
+                              shrinkWrap: true,
+                              children: [
+                                ListTile(
+                                  title: Text(gu ? 'બાકી રકમ' : 'Outstanding'),
+                                  trailing: Text(
+                                    CurrencyFormatter.formatPaise(
+                                      due.fold<int>(
+                                        0,
+                                        (total, i) => total + i.balancePaise,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                for (final invoice in due)
+                                  ListTile(
+                                    title: Text(invoice.invoiceNumber),
+                                    trailing: Text(
+                                      CurrencyFormatter.formatPaise(
+                                        invoice.balancePaise,
+                                      ),
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(sheet);
+                                      context.push('/invoices/${invoice.id}');
+                                    },
+                                  ),
+                                const Divider(),
+                                if (contracts.isEmpty)
+                                  ListTile(
+                                    title: Text(
+                                      gu ? 'કોઈ કરાર નથી' : 'No contracts',
+                                    ),
+                                  ),
+                                for (final a in contracts)
+                                  ListTile(
+                                    title: Text(
+                                      'AMC · ${DateFormatter.formatDate(a.endDate)}',
+                                    ),
+                                    subtitle: Text(
+                                      '${a.remainingVisits} ${gu ? "મુલાકાત બાકી" : "visits remaining"}',
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(sheet);
+                                      context.push('/amc/${a.id}');
+                                    },
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                if (customer.history.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(
+                      Localizations.localeOf(context).languageCode == 'gu'
+                          ? 'છેલ્લી સેવાઓ'
+                          : 'Recent services',
+                    ),
+                    children: [
+                      for (final visit in customer.history)
+                        ListTile(
+                          title: Text(visit.description),
+                          subtitle: Text(
+                            DateFormatter.formatDateTime(visit.scheduledAt),
+                          ),
+                          trailing: Icon(
+                            visit.isCompleted
+                                ? Icons.check_circle_outline
+                                : Icons.chevron_right,
+                          ),
+                          onTap: () => context.push('/jobs/${visit.id}'),
+                        ),
+                    ],
+                  ),
                 // Installed RO Units section
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Installed RO Purifier Units',
+                    Text(
+                      context.tr('ui_ro_units'),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -242,8 +408,10 @@ class CustomerDetailScreen extends ConsumerWidget {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => context.push('/ro-units/create?customerId=$customerId'),
-                      child: const Text('+ Add Unit'),
+                      onPressed: () => context.push(
+                        '/ro-units/create?customerId=$customerId',
+                      ),
+                      child: Text(context.tr('ui_add_unit')),
                     ),
                   ],
                 ),
@@ -259,11 +427,18 @@ class CustomerDetailScreen extends ConsumerWidget {
                         child: Center(
                           child: Column(
                             children: const [
-                              Icon(Icons.water_drop_outlined, size: 36, color: AppColors.textMuted),
+                              Icon(
+                                Icons.water_drop_outlined,
+                                size: 36,
+                                color: AppColors.textMuted,
+                              ),
                               SizedBox(height: 8),
                               Text(
                                 'No RO Units registered for this customer yet.',
-                                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                ),
                               ),
                             ],
                           ),
@@ -288,7 +463,11 @@ class CustomerDetailScreen extends ConsumerWidget {
                                   color: AppColors.secondary.withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Icon(Icons.water_drop_rounded, color: AppColors.secondary, size: 20),
+                                child: const Icon(
+                                  Icons.water_drop_rounded,
+                                  color: AppColors.secondary,
+                                  size: 20,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -296,20 +475,30 @@ class CustomerDetailScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${unit.brand} ${unit.model ?? ""}'.trim(),
-                                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                      '${unit.brand} ${unit.model ?? ""}'
+                                          .trim(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       unit.serialNumber != null
                                           ? 'S/N: ${unit.serialNumber}'
                                           : 'No serial number recorded',
-                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppColors.textMuted,
+                              ),
                             ],
                           ),
                         );
@@ -325,4 +514,3 @@ class CustomerDetailScreen extends ConsumerWidget {
     );
   }
 }
-

@@ -14,7 +14,8 @@ class ApiException implements Exception {
   factory ApiException.fromResponse(int statusCode, dynamic data) {
     if (data is Map<String, dynamic>) {
       final code = data['code']?.toString() ?? 'ERROR_$statusCode';
-      final message = data['message']?.toString() ?? 'An unexpected error occurred';
+      final message =
+          data['message']?.toString() ?? 'An unexpected error occurred';
       final detailsRaw = data['details'];
       List<String> details = [];
       if (detailsRaw is List) {
@@ -38,16 +39,30 @@ class ApiException implements Exception {
     return ApiException(
       statusCode: 0,
       code: 'NETWORK_ERROR',
-      message: 'Unable to connect to server. Please check your internet connection.',
+      message:
+          'Unable to connect to server. Please check your internet connection.',
     );
   }
 
   @override
   String toString() {
-    if (details.isNotEmpty) {
-      return '$message: ${details.join(", ")}';
+    if (statusCode == 0) return 'Check your internet connection and try again.';
+    if (statusCode >= 500) return 'Service unavailable. Try again shortly.';
+    if (statusCode == 401) return 'Check your sign-in details and try again.';
+    if (statusCode == 403) return 'You do not have permission for this action.';
+    if (message.contains('INSUFFICIENT_STOCK')) {
+      return 'Not enough stock for this change.';
     }
-    return message;
+    if (message.contains('remaining invoice balance')) {
+      return 'Payment exceeds the balance due.';
+    }
+    if (message.contains('Refund exceeds')) {
+      return 'Refund exceeds the original payment.';
+    }
+    if (statusCode == 404) return 'Record unavailable. Refresh and try again.';
+    if (statusCode == 409 && message.contains('Already recorded')) {
+      return 'Already recorded. Refresh and check your records.';
+    }
+    return 'Check the details and try again.';
   }
 }
-

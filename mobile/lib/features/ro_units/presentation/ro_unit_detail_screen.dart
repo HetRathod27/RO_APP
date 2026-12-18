@@ -1,3 +1,4 @@
+import '../../../app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +19,8 @@ class ROUnitDetailScreen extends ConsumerWidget {
     final confirmed = await ConfirmationDialog.show(
       context: context,
       title: 'Archive RO Purifier',
-      message: 'Are you sure you want to archive this RO unit? Historical service logs will remain intact.',
+      message:
+          'Are you sure you want to archive this RO unit? Historical service logs will remain intact.',
       confirmText: 'Archive',
       isDestructive: true,
     );
@@ -38,7 +40,7 @@ class ROUnitDetailScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('RO Purifier Details'),
+        title: Text(context.tr('ui_ro_purifier_details')),
         actions: [
           IconButton(
             icon: const Icon(Icons.archive_outlined, color: AppColors.error),
@@ -47,7 +49,8 @@ class ROUnitDetailScreen extends ConsumerWidget {
         ],
       ),
       body: unitAsync.when(
-        loading: () => const LoadingIndicator(message: 'Loading purifier specs...'),
+        loading: () =>
+            const LoadingIndicator(message: 'Loading purifier specs...'),
         error: (err, _) => Center(child: Text('Error: $err')),
         data: (unit) {
           return SingleChildScrollView(
@@ -67,7 +70,11 @@ class ROUnitDetailScreen extends ConsumerWidget {
                               color: AppColors.secondary.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: const Icon(Icons.water_drop_rounded, color: AppColors.secondary, size: 28),
+                            child: const Icon(
+                              Icons.water_drop_rounded,
+                              color: AppColors.secondary,
+                              size: 28,
+                            ),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -85,7 +92,10 @@ class ROUnitDetailScreen extends ConsumerWidget {
                                 if (unit.model != null)
                                   Text(
                                     'Model: ${unit.model}',
-                                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                    ),
                                   ),
                               ],
                             ),
@@ -94,21 +104,21 @@ class ROUnitDetailScreen extends ConsumerWidget {
                       ),
                       const Divider(height: 24),
                       _DetailRow(
-                        label: 'Serial Number',
+                        label: context.tr('ui_serial_number'),
                         value: unit.serialNumber ?? 'Not specified',
                       ),
                       _DetailRow(
-                        label: 'Installation Date',
+                        label: context.tr('ui_installation_date'),
                         value: DateFormatter.formatDate(unit.installationDate),
                       ),
                       if (unit.address != null)
                         _DetailRow(
-                          label: 'Installation Location',
+                          label: context.tr('ui_installation_location'),
                           value: unit.address!,
                         ),
                       if (unit.notes != null)
                         _DetailRow(
-                          label: 'Technical Remarks',
+                          label: context.tr('ui_technical_remarks'),
                           value: unit.notes!,
                           isLast: true,
                         ),
@@ -117,9 +127,33 @@ class ROUnitDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
 
+                if (unit.history.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(
+                      Localizations.localeOf(context).languageCode == 'gu'
+                          ? 'છેલ્લી સેવાઓ'
+                          : 'Recent services',
+                    ),
+                    children: [
+                      for (final visit in unit.history)
+                        ListTile(
+                          title: Text(visit.description),
+                          subtitle: Text(
+                            DateFormatter.formatDateTime(visit.scheduledAt),
+                          ),
+                          trailing: Icon(
+                            visit.isCompleted
+                                ? Icons.check_circle_outline
+                                : Icons.chevron_right,
+                          ),
+                          onTap: () => context.push('/jobs/${visit.id}'),
+                        ),
+                    ],
+                  ),
                 // Fast Action: Schedule job for this unit
                 AppButton(
-                  text: 'Schedule Service for this Unit',
+                  text: context.tr('ui_schedule_service_for_this_unit'),
                   icon: Icons.calendar_today_rounded,
                   onPressed: () => context.push(
                     '/jobs/create?customerId=${unit.customerId}&roUnitId=${unit.id}',
@@ -156,7 +190,10 @@ class _DetailRow extends StatelessWidget {
             width: 130,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
             ),
           ),
           Expanded(
@@ -174,4 +211,3 @@ class _DetailRow extends StatelessWidget {
     );
   }
 }
-

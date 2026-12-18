@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -7,6 +8,17 @@ import '../../models/invoice_model.dart';
 
 class PdfReceiptGenerator {
   static Future<void> printOrShareReceipt({
+    required InvoiceModel invoice,
+    required String businessName,
+  }) async {
+    final bytes = await generate(invoice: invoice, businessName: businessName);
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: 'Receipt_${invoice.invoiceNumber}.pdf',
+    );
+  }
+
+  static Future<Uint8List> generate({
     required InvoiceModel invoice,
     required String businessName,
   }) async {
@@ -29,10 +41,20 @@ class PdfReceiptGenerator {
                     children: [
                       pw.Text(
                         businessName,
-                        style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900),
+                        style: pw.TextStyle(
+                          fontSize: 20,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.teal900,
+                        ),
                       ),
                       pw.SizedBox(height: 4),
-                      pw.Text('RO Purifier Service Receipt', style: const pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+                      pw.Text(
+                        'RO Purifier Service Receipt',
+                        style: const pw.TextStyle(
+                          fontSize: 12,
+                          color: PdfColors.grey700,
+                        ),
+                      ),
                     ],
                   ),
                   pw.Column(
@@ -40,10 +62,17 @@ class PdfReceiptGenerator {
                     children: [
                       pw.Text(
                         'RECEIPT #: ${invoice.invoiceNumber}',
-                        style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: PdfColors.teal900),
+                        style: pw.TextStyle(
+                          fontSize: 14,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.teal900,
+                        ),
                       ),
                       pw.SizedBox(height: 4),
-                      pw.Text('Date: ${DateFormatter.formatDate(invoice.createdAt)}', style: const pw.TextStyle(fontSize: 11)),
+                      pw.Text(
+                        'Date: ${DateFormatter.formatDate(invoice.createdAt)}',
+                        style: const pw.TextStyle(fontSize: 11),
+                      ),
                     ],
                   ),
                 ],
@@ -56,18 +85,39 @@ class PdfReceiptGenerator {
                 padding: const pw.EdgeInsets.all(12),
                 decoration: pw.BoxDecoration(
                   color: PdfColors.grey100,
-                  borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                  borderRadius: const pw.BorderRadius.all(
+                    pw.Radius.circular(6),
+                  ),
                 ),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Text('Billed To:', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+                    pw.Text(
+                      'Billed To:',
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
                     pw.SizedBox(height: 4),
-                    pw.Text(invoice.customerName ?? 'Customer', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                    pw.Text(
+                      invoice.customerName ?? 'Customer',
+                      style: pw.TextStyle(
+                        fontSize: 13,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
                     if (invoice.customerPhone != null)
-                      pw.Text('Phone: +91 ${invoice.customerPhone}', style: const pw.TextStyle(fontSize: 11)),
+                      pw.Text(
+                        'Phone: +91 ${invoice.customerPhone}',
+                        style: const pw.TextStyle(fontSize: 11),
+                      ),
                     if (invoice.customerAddress != null)
-                      pw.Text('Address: ${invoice.customerAddress}', style: const pw.TextStyle(fontSize: 11)),
+                      pw.Text(
+                        'Address: ${invoice.customerAddress}',
+                        style: const pw.TextStyle(fontSize: 11),
+                      ),
                   ],
                 ),
               ),
@@ -75,7 +125,10 @@ class PdfReceiptGenerator {
 
               // Items Table
               pw.Table(
-                border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+                border: pw.TableBorder.all(
+                  color: PdfColors.grey300,
+                  width: 0.5,
+                ),
                 children: [
                   // Table Header
                   pw.TableRow(
@@ -83,19 +136,46 @@ class PdfReceiptGenerator {
                     children: [
                       pw.Padding(
                         padding: const pw.EdgeInsets.all(8),
-                        child: pw.Text('Item Description', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
+                        child: pw.Text(
+                          'Item Description',
+                          style: pw.TextStyle(
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
                       pw.Padding(
                         padding: const pw.EdgeInsets.all(8),
-                        child: pw.Text('Qty', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
+                        child: pw.Text(
+                          'Qty',
+                          textAlign: pw.TextAlign.center,
+                          style: pw.TextStyle(
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
                       pw.Padding(
                         padding: const pw.EdgeInsets.all(8),
-                        child: pw.Text('Rate', textAlign: pw.TextAlign.right, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
+                        child: pw.Text(
+                          'Rate',
+                          textAlign: pw.TextAlign.right,
+                          style: pw.TextStyle(
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
                       pw.Padding(
                         padding: const pw.EdgeInsets.all(8),
-                        child: pw.Text('Total', textAlign: pw.TextAlign.right, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 11)),
+                        child: pw.Text(
+                          'Total',
+                          textAlign: pw.TextAlign.right,
+                          style: pw.TextStyle(
+                            fontWeight: pw.FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -105,19 +185,34 @@ class PdfReceiptGenerator {
                       children: [
                         pw.Padding(
                           padding: const pw.EdgeInsets.all(8),
-                          child: pw.Text(item.description, style: const pw.TextStyle(fontSize: 11)),
+                          child: pw.Text(
+                            item.description,
+                            style: const pw.TextStyle(fontSize: 11),
+                          ),
                         ),
                         pw.Padding(
                           padding: const pw.EdgeInsets.all(8),
-                          child: pw.Text('${item.quantity}', textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 11)),
+                          child: pw.Text(
+                            '${item.quantity}',
+                            textAlign: pw.TextAlign.center,
+                            style: const pw.TextStyle(fontSize: 11),
+                          ),
                         ),
                         pw.Padding(
                           padding: const pw.EdgeInsets.all(8),
-                          child: pw.Text(CurrencyFormatter.formatPaise(item.unitRatePaise), textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 11)),
+                          child: pw.Text(
+                            _money(item.unitRatePaise),
+                            textAlign: pw.TextAlign.right,
+                            style: const pw.TextStyle(fontSize: 11),
+                          ),
                         ),
                         pw.Padding(
                           padding: const pw.EdgeInsets.all(8),
-                          child: pw.Text(CurrencyFormatter.formatPaise(item.totalPaise), textAlign: pw.TextAlign.right, style: const pw.TextStyle(fontSize: 11)),
+                          child: pw.Text(
+                            _money(item.totalPaise),
+                            textAlign: pw.TextAlign.right,
+                            style: const pw.TextStyle(fontSize: 11),
+                          ),
                         ),
                       ],
                     );
@@ -134,13 +229,31 @@ class PdfReceiptGenerator {
                     width: 220,
                     child: pw.Column(
                       children: [
-                        _pdfSummaryRow('Subtotal:', CurrencyFormatter.formatPaise(invoice.totalPaise)),
+                        _pdfSummaryRow(
+                          'Subtotal:',
+                          _money(invoice.subtotalPaise),
+                        ),
                         if (invoice.taxPaise != '0')
-                          _pdfSummaryRow('Tax / Cess:', CurrencyFormatter.formatPaise(invoice.taxPaise)),
+                          _pdfSummaryRow(
+                            'Tax / Cess:',
+                            _money(invoice.taxPaise),
+                          ),
                         pw.Divider(color: PdfColors.grey300),
-                        _pdfSummaryRow('Total Amount:', CurrencyFormatter.formatPaise(invoice.totalPaise), isBold: true),
-                        _pdfSummaryRow('Amount Paid:', CurrencyFormatter.formatPaise(invoice.paidAmountPaise)),
-                        _pdfSummaryRow('Balance Due:', CurrencyFormatter.formatPaise(invoice.balancePaise), isBold: true, color: PdfColors.amber800),
+                        _pdfSummaryRow(
+                          'Total Amount:',
+                          _money(invoice.totalPaise),
+                          isBold: true,
+                        ),
+                        _pdfSummaryRow(
+                          'Amount Paid:',
+                          _money(invoice.paidAmountPaise),
+                        ),
+                        _pdfSummaryRow(
+                          'Balance Due:',
+                          _money(invoice.balancePaise),
+                          isBold: true,
+                          color: PdfColors.amber800,
+                        ),
                       ],
                     ),
                   ),
@@ -153,7 +266,10 @@ class PdfReceiptGenerator {
               pw.Center(
                 child: pw.Text(
                   'Thank you for your business! For service inquiries, please contact your RO technician.',
-                  style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey600),
+                  style: const pw.TextStyle(
+                    fontSize: 10,
+                    color: PdfColors.grey600,
+                  ),
                 ),
               ),
             ],
@@ -162,23 +278,39 @@ class PdfReceiptGenerator {
       ),
     );
 
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => doc.save(),
-      name: 'Receipt_${invoice.invoiceNumber}.pdf',
-    );
+    return doc.save();
   }
 
-  static pw.Widget _pdfSummaryRow(String label, String value, {bool isBold = false, PdfColor? color}) {
+  static String _money(dynamic value) =>
+      CurrencyFormatter.formatPaise(value).replaceAll('₹', 'INR ');
+  static pw.Widget _pdfSummaryRow(
+    String label,
+    String value, {
+    bool isBold = false,
+    PdfColor? color,
+  }) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 2),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(label, style: pw.TextStyle(fontSize: 11, fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal)),
-          pw.Text(value, style: pw.TextStyle(fontSize: 11, fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal, color: color)),
+          pw.Text(
+            label,
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            ),
+          ),
+          pw.Text(
+            value,
+            style: pw.TextStyle(
+              fontSize: 11,
+              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
   }
 }
-

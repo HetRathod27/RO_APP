@@ -17,17 +17,30 @@ class CustomerSearchQueryNotifier extends Notifier<String> {
 }
 
 final customerSearchQueryProvider =
-    NotifierProvider<CustomerSearchQueryNotifier, String>(() => CustomerSearchQueryNotifier());
+    NotifierProvider<CustomerSearchQueryNotifier, String>(
+      () => CustomerSearchQueryNotifier(),
+    );
 
-final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((ref) async {
+final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((
+  ref,
+) async {
   final repository = ref.watch(customersRepositoryProvider);
   final search = ref.watch(customerSearchQueryProvider);
+  if (search.isNotEmpty) {
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!ref.mounted) return [];
+  }
   return repository.getCustomers(search: search);
 });
 
 final customerListProvider = customersListProvider;
 
-final customerDetailProvider = FutureProvider.autoDispose.family<CustomerModel, String>((ref, id) async {
-  final repository = ref.watch(customersRepositoryProvider);
-  return repository.getCustomerById(id);
-});
+final customerDetailProvider = FutureProvider.autoDispose
+    .family<CustomerModel, String>((ref, id) async {
+      final repository = ref.watch(customersRepositoryProvider);
+      return repository.getCustomerById(id);
+    });
+
+final customerPickerProvider = FutureProvider.autoDispose<List<CustomerModel>>(
+  (ref) => ref.watch(customersRepositoryProvider).getCustomers(),
+);

@@ -45,16 +45,29 @@ class AMCModel {
       uBrand = json['roUnit']['brand']?.toString();
     }
 
+    final end = DateTime.tryParse(json['endDate']?.toString() ?? '');
+    final now = DateTime.now().toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
+    final expired =
+        end != null && end.isBefore(DateTime.utc(now.year, now.month, now.day));
     return AMCModel(
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
       roUnitId: json['roUnitId']?.toString(),
-      startDate: DateTime.tryParse(json['startDate']?.toString() ?? '') ?? DateTime.now(),
-      endDate: DateTime.tryParse(json['endDate']?.toString() ?? '') ?? DateTime.now().add(const Duration(days: 365)),
-      totalVisitsAllowed: int.tryParse(json['totalVisitsAllowed']?.toString() ?? '3') ?? 3,
+      startDate:
+          DateTime.tryParse(json['startDate']?.toString() ?? '') ??
+          DateTime.now(),
+      endDate:
+          DateTime.tryParse(json['endDate']?.toString() ?? '') ??
+          DateTime.now().add(const Duration(days: 365)),
+      totalVisitsAllowed:
+          int.tryParse(json['totalVisitsAllowed']?.toString() ?? '3') ?? 3,
       visitsUsed: int.tryParse(json['visitsUsed']?.toString() ?? '0') ?? 0,
       amountPaise: json['amountPaise']?.toString(),
-      status: json['status']?.toString() ?? 'ACTIVE',
+      status: expired && json['status'] == 'ACTIVE'
+          ? 'EXPIRED'
+          : json['status']?.toString() ?? 'ACTIVE',
       notes: json['notes']?.toString(),
       customerName: cName,
       customerPhone: cPhone,
@@ -66,11 +79,11 @@ class AMCModel {
     return {
       'customerId': customerId,
       if (roUnitId != null) 'roUnitId': roUnitId,
-      'startDate': startDate.toIso8601String(),
-      'endDate': endDate.toIso8601String(),
+      if (amountPaise != null) 'amountPaise': int.parse(amountPaise!),
+      'startDate': startDate.toIso8601String().split('T').first,
+      'endDate': endDate.toIso8601String().split('T').first,
       'totalVisitsAllowed': totalVisitsAllowed,
       if (notes != null && notes!.isNotEmpty) 'notes': notes,
     };
   }
 }
-

@@ -245,3 +245,7 @@ Backend checks passed, 37 unit and 6 HTTP tests. PostgreSQL recovery test used d
 ## S8 performance and packaging
 
 100 sequential HTTP calls per endpoint on 5000 generated customers, run node test/postgres.cjs --benchmark with the guarded loopback database. p50/p95 ms search 23.20/27.36, profile 16.18/22.94, dashboard 22.31/30.77, nearby 179.68/282.93, finance 25.01/48.95. EXPLAIN ANALYZE probes used phone and coordinate indexes. Web build passed. Flutter analyze and isolated_api_test.dart passed with request deduplication checks.
+
+## S9 integration and physical QA
+
+Final fixture 5000 customers, 8000 jobs, 10000 payments across three product categories, two tenants and three technicians. Repeated 100 calls per endpoint (p50/p95 ms) search 42.09/65.36, profile 24.65/37.93, dashboard 37.20/50.77, nearby 128.06/164.79, finance 52.57/62.77. Isolated Flutter API test and analyzer passed. Verified .qa side-by-side on Moto G62. First cold debug 5668 ms. Inspected login, owner tabs and profile and checked report entry points. Partial A-G coverage, see final audit.

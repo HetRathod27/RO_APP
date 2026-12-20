@@ -301,6 +301,20 @@ async function main() {
       await db.$executeRaw`INSERT INTO "CustomerAddress" (id,business_id,"customerId",latitude,longitude)
         SELECT id,business_id,id,22.3+(row_number() over(order by id)%200)/1000.0,70.8+(row_number() over(order by id)%60)/1000.0 FROM customers WHERE business_id=${businessId} ON CONFLICT DO NOTHING`;
       assert.equal(await db.customer.count({where:{businessId}}),5000);
+      await api('technicians',account());await api('technicians',account());
+      const sites=await db.customerAddress.findMany({where:{businessId},orderBy:[{customer:{phone:'asc'}},{createdAt:'asc'}]});
+      await db.rOUnit.createMany({data:sites.map((site,i)=>({businessId,customerId:site.customerId,addressId:site.id,category:['RO','SOLAR','GEYSER'][i%3],model:'QA '+i%6,capacityLitres:100,geyserType:i%3===2?(i%2?'GAS':'ELECTRIC'):null}))});
+      const units=await db.rOUnit.findMany({where:{businessId,status:'ACTIVE'},orderBy:[{customer:{phone:'asc'}},{createdAt:'asc'}]});
+      const workCount=8000-await db.serviceJob.count({where:{businessId}});
+      const work=Array.from({length:workCount},(_,i)=>({businessId,customerId:units[i%units.length].customerId,roUnitId:units[i%units.length].id,issueDescription:'Inspection '+i,status:i%3===0?'SCHEDULED':'COMPLETED',scheduledAt:new Date(Date.UTC(2026,i%12,1+i%26))}));
+      await db.serviceJob.createMany({data:work});
+      const recordedByUserId=first.recordedByUserId;
+      const visits=await db.serviceJob.findMany({where:{businessId,status:'COMPLETED'},orderBy:{scheduledAt:'asc'},select:{id:true,customerId:true}});
+      const payCount=10000-await db.payment.count({where:{businessId}});
+      await db.payment.createMany({data:Array.from({length:payCount},(_,i)=>({businessId,customerId:visits[i%visits.length].customerId,jobId:visits[i%visits.length].id,method:'CASH',type:'SERVICE_INCOME',amountPaise:10000+i%25,recordedByUserId,paidAt:new Date(Date.UTC(2026,i%12,1+i%26))}))});
+      assert.equal(await db.payment.count({where:{businessId}}),10000);
+      assert.equal(await db.serviceJob.count({where:{businessId}}),8000);
+      await db.$executeRawUnsafe('ANALYZE customers, service_jobs, payments, ro_units, "CustomerAddress"');
       for(const [key,path] of Object.entries({search:'customers?search=8000000311',profile:'customers/'+customerId,dashboard:'reports/summary',nearby:'reports/nearby?latitude=22.3&longitude=70.8&radius=2',finance:range})){
         const timings=[];
         for(let n=0;n<100;n++){

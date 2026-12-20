@@ -21,15 +21,15 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-DS-2|P0|business-audit.md and business_test.dart|business_test.dart|Tested|29 screens / 167 callbacks inventoried; 28 owner + 3 tech routes rendered|
 |R-DS-3|P0|pubspec.yaml, assets/fonts/NotoSansGujarati.ttf|business_test.dart|Tested|Gujarati shaping rendered via Flutter paragraph rasterization|
 |R-NAV-1|P0|app_shell.dart and app_router.dart|business_test.dart|Tested|5 owner tabs (Home, Customers, Services, Billing, More); no Inventory tab|
-|R-NAV-2|P0|more_menu_screen.dart|business_test.dart|Implemented|All implemented sections present; Product Models and Activity Manager screens deferred|
+|R-NAV-2|P0|more_menu_screen.dart|web_qa.cjs|Tested|Model and service activity editors, reports, backup and settings opened in Chrome. Logout under Settings|
 |R-NAV-3|P0|app_shell.dart, technician_dashboard_screen.dart|business_test.dart|Tested|Technician sees Home, Services, and Settings only|
 |R-NAV-4|P0|app_shell.dart, app_router.dart|business_test.dart|Tested|IndexedStack preserves tabs; session expiry redirects to /login; physical back blocked (no device)|
-|R-DASH-1|P0|owner_dashboard_screen.dart, reports.service.ts|postgres.cjs and business_test.dart|Tested|Live visits, overdue, follow-ups, outstanding, expiring AMC; backup banner not shown until needed|
-|R-DASH-2|P0|technician_dashboard_screen.dart|business_test.dart|Tested|Assigned visits list with call and directions actions|
+|R-DASH-1|P0|owner_dashboard_screen.dart and reports.service.ts|postgres.cjs, business_test.dart and web_qa.cjs|Implemented|Live metrics, overdue and today filters, stale verified backup banner linking to Backup. Separate installations and service visits today plus 3 active recent visits. Exact per-metric filter routes & Record Income shortcut remain (Task 02)|
+|R-DASH-2|P0|technician_dashboard_screen.dart, jobs.service.ts|postgres.cjs, business_test.dart and web_qa.cjs|Tested|Open work sorted scheduled-first, installation site, thumbnail guarded on roUnitId, prior service summary, work description, sanitized Call and external Directions. Execution in job detail|
 |R-DASH-3|P0|reports.service.ts|postgres.cjs and benchmark|Tested|RepeatableRead DB-side aggregation|
 |R-CUST-1|P0|customers.service.ts, customer_list_screen.dart|postgres.cjs and isolated_api_test.dart|Tested|Debounced paginated server search with Gujarati support|
 |R-CUST-2|P0|phone_validator.dart, customers.service.ts|unit_test.dart and postgres.cjs|Tested|Indian 10-digit normalization and duplicate warning|
-|R-CUST-3|P0|customers.controller.ts, customer_detail_screen.dart|Inspection|Implemented|Archive supported; archived directory filter partial|
+|R-CUST-3|P0|customers_repository.dart and customer_detail_screen.dart|isolated_api_test.dart|Tested|Archive, archived directory, restore and unchanged invoice balance|
 |R-CUST-4|P0|customer_detail_screen.dart|business_test.dart and customer_detail_test.dart|Tested|Single-page profile with actions, units, history, AMC, owner billing|
 |R-CUST-5|P0|customers DTOs, add_edit_customer_screen.dart|Inspection and business_test.dart|Implemented|Reference source, referrer name, and notes supported|
 |R-CUST-6|P0|schema.prisma, customer models/UI|Inspection|Implemented|Nullable legacy fields; bulk importer out of scope (P2)|
@@ -41,7 +41,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-PHOTO-1|P0|jobs.service.ts|postgres.cjs|Tested|Installation completion requires at least 1 READY photo|
 |R-PHOTO-2|P0|photos.controller.ts, product_photos.dart|postgres.cjs|Implemented|Camera/gallery, enlarge, primary star (`:id/primary`), owner delete; camera blocked (no device)|
 |R-PHOTO-3|P0|photos.controller.ts, storage.service.ts|postgres.cjs|Tested|Sharp 1600/320 EXIF strip, checksum, PENDING retry, post-delete re-upload, cleanup|
-|R-PHOTO-4|P0|product_photos.dart|Inspection|Implemented|Thumbnails in list, lazy full image, in-screen retry; cross-restart retry queue deferred|
+|R-PHOTO-4|P0|product_photos.dart and pending_io.dart and pending_web.dart|pending_upload_test.dart|Implemented|One durable upload per user, business and product. File-backed queue tested. Web reload after failed upload still needs a workflow check|
 |R-PHOTO-5|P0|src/backup/archive.ts, test/restore.cjs|postgres.cjs|Tested|Backup/restore preserves photo files and hashes|
 |R-PHOTO-6|P2|Service photos|None|Deferred|Future extension per spec|
 |R-GPS-1|P0|field_reports.dart, customer_detail_screen.dart|Inspection|Implemented|Foreground location capture; physical device test blocked (no device)|
@@ -51,7 +51,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-GPS-5|P0|field_reports.dart, technician_dashboard_screen.dart|Inspection|Implemented|Google Maps search/dir external URLs|
 |R-JOB-1|P0|jobs.service.ts, job screens|postgres.cjs and isolated_api_test.dart|Tested|Installation, service, repair types and valid FSM transitions|
 |R-JOB-2|P0|jobs.service.ts|postgres.cjs|Tested|Owner can start and complete unassigned jobs|
-|R-JOB-3|P0|date_formatter.dart, jobs.service.ts|isolated_api_test.dart|Tested|UTC storage with Asia/Kolkata display/reporting|
+|R-JOB-3|P0|date_formatter.dart, jobs.service.ts, schedule_calendar_screen.dart, job_detail_screen.dart|isolated_api_test.dart and business_test.dart|Tested|UTC storage with Asia/Kolkata business-day calendar and explicit Unscheduled handling when hasSchedule is false|
 |R-JOB-4|P0|jobs.service.ts|postgres.cjs|Tested|Idempotent job completion|
 |R-JOB-5|P0|customer_detail_screen.dart, field_reports.dart|Inspection|Implemented|No auto-reminders; last service dates shown|
 |R-ACT-1|P0|catalogue_screen.dart, catalogue.controller.ts|PostgreSQL and browser QA|Implemented|Add defaults, change order and active state|
@@ -92,9 +92,9 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-BAK-1|P0|src/backup/archive.ts, backup.controller.ts|postgres.cjs|Tested|Per-business encrypted .swb export + daily scheduler|
 |R-BAK-2|P0|src/backup/archive.ts, backup.controller.ts|postgres.cjs|Tested|In-memory decryption, hash check, tamper detection|
 |R-BAK-3|P0|src/backup/archive.ts, test/restore.cjs|postgres.cjs|Tested|Restores into isolated empty DB; refuses non-empty target|
-|R-BAK-4|P0|backup.controller.ts|Inspection|Implemented|7 daily / 4 weekly / 6 monthly retention protecting newest verified|
-|R-BAK-5|P0|backup_screen.dart, more_menu_screen.dart|Inspection|Implemented|Backup Now, status, download, recovery key setup|
-|R-BAK-6|P1|Google Drive backup|None|Waiting for external setup|Requires Google Cloud OAuth client & published consent|
+|R-BAK-4|P0|backup.controller.ts|postgres.cjs|Tested|Validated owner settings and tenant separation. Defaults 7 daily, 4 weekly, 6 monthly. Usage is for visible verified entries|
+|R-BAK-5|P0|backup_screen.dart|web_qa.cjs and postgres.cjs|Implemented|Local history, key setup, retention, export via native share or web download. Download tested through HTTP|
+|R-BAK-6|P1|Google Drive backup|None|Waiting for external setup|OAuth consent and credentials missing. Adapter and remote restore drill incomplete|
 |R-BAK-7|P0|doc/v2-recovery.md|Inspection|Implemented|Recovery, phone loss, retention, and Drive setup documented|
 |R-BAK-8|P0|backend/test/postgres.cjs|postgres.cjs|Tested|Verified create, tamper, wrong key, isolation, and restore|
 |R-L10N-1|P0|en_strings.dart, gu_strings.dart, V2 screens|business_test.dart|Implemented|Key strings localized; some older dialog validation messages remain English|
@@ -102,9 +102,9 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-L10N-3|P0|locale_provider.dart, settings_screen.dart|business_test.dart|Tested|Language persisted across restarts (unit test + S9 Moto G62)|
 |R-L10N-4|P0|en_strings.dart, gu_strings.dart, business_test.dart|business_test.dart|Tested|263-key parity asserted + 360x740 EN/GU route tests pass|
 |R-L10N-5|P0|pdf_receipt_generator.dart|business_test.dart|Tested|Gujarati receipt PDF generated and verified|
-|R-PERF-1|P0|test/postgres.cjs, S9 Moto G62|postgres.cjs benchmark|Tested|5,000-customer p50/p95 timings recorded in S8/S9; Moto G62 cold debug 5668 ms|
+|R-PERF-1|P0|test/postgres.cjs, S9 Moto G62|postgres.cjs benchmark|Tested|5,000-customer p50/p95 ms in sterling-qa-current-benchmark.log: search 26.46/36.59, profile 10.47/14.22, dashboard 26.10/32.49, nearby 30.40/42.89, finance 4046.52/5427.22 (regression vs S9 52.57/62.77). Moto G62 S9 cold debug 5668 ms|
 |R-PERF-2|P0|api_client.dart, splash_screen.dart|isolated_api_test.dart|Tested|In-flight GET deduplication, non-blocking splash, thumbnails|
-|R-PERF-3|P0|reports.service.ts, schema.prisma|S8 EXPLAIN ANALYZE|Tested|DB-side aggregations and index scans verified|
+|R-PERF-3|P0|reports.service.ts, analytics.ts, schema.prisma|S8 EXPLAIN ANALYZE / benchmark|Implemented|DB-side aggregations and core indexes in place; analytics.ts finance CTE regressed to 4.05s p50 / 5.43s p95 under 8,000 jobs and needs SQL optimization + re-benchmark (Task 05)|
 |R-SIZE-1|P1|mobile/android/app/build.gradle.kts|flutter build apk --debug|Waiting for external setup|QA debug APK 202,324,702 bytes; release/split/AAB await android/key.properties|
 |R-SIZE-2|P1|pubspec.yaml, inventory retirement|flutter build web|Implemented|Inventory UI retired; web icon tree-shaking >98%; release shrink awaits keystore|
 
@@ -185,3 +185,37 @@ See commit history `7b73a28..b5ed319`:
 - R-PHOTO-4 Implemented — one durable pending photo per business, account and product on Android and Web. Tested — file queue recreation, isolation and deletion. Browser persistence and Android camera interruption still need checks.
 - R-DASH-1 Implemented — warning links to backup history if no verified backup within 36 hours. Tested — PostgreSQL integration checks before and after a backup and from a second tenant.
 - Tested — Nest build, Prisma validation, type checking, lint, formatting, 37 unit and 6 E2E tests, generated PostgreSQL workflow, 25 Flutter tests including API. Browser owner login, ₹250 outstanding amount and five tabs passed. No physical phone in this pass. No new migrations.
+
+## Browser continuation checks
+
+- R-BAK-4 and R-BAK-5 Implemented — settings and share/download for verified encrypted files. Tested — all seven migrations on an empty database and an upgrade retaining eight generated settings records with defaults 7, 4 and 6. POST retention rejects invalid count, technician and unconfigured tenant. Export endpoint returns verified bytes. Share-sheet completion was not tested.
+- R-CUST-3 Tested — archived profile and list, restore, then original balance through Flutter against the isolated API.
+- R-DASH-1 and R-DASH-2 Implemented — separate counts, links and recent activity. Schedule requests open visits in date order and shows the installation site, product, work and most recent completed service notes. Unscheduled jobs are excluded from daily counts. Tested — PostgreSQL open work, assignment and tenant tests. Browser technician screenshot shows the installation address instead of the different customer address.
+- R-L10N-1 Implemented — local Roboto and Gujarati fonts, title and button fallback. Legacy strings remain. R-NAV-4 Tested — Chrome found default hero conflicts across tabs and async callbacks returning Futures from setState. Removed the conflicting tags and used synchronous callbacks.
+- R-PERF measurements — last customer page, phone search and summary combined took 1926 ms in the final PostgreSQL workflow during web compilation. This is a loaded run, not an isolated benchmark. Android performance and size not measured on this pass.
+- Waiting for external setup — signing material, production HTTPS, Drive OAuth setup, business-specific settings and hardware workflows. Drive implementation remains incomplete. No remote upload, deployment, live payment or external sharing performed.
+
+## Task 01 — Recovery, Stabilization & Spec Reconciliation
+
+- Audited `HEAD` (`f668ba5`), uncommitted dashboard/jobs/schedule/docs batch, and `$env:TEMP/sterling-qa-current-benchmark.log` (`PostgreSQL workflow passed`; `Last customer page, phone search, summary in ms: 774`; `search p50 26.46 / p95 36.59`, `profile p50 10.47 / p95 14.22`, `dashboard p50 26.10 / p95 32.49`, `nearby p50 30.40 / p95 42.89`, `finance p50 4046.52 / p95 5427.22 ms`).
+- Hardened uncommitted mobile files: null-safe recent-visit text in `owner_dashboard_screen.dart`; scheduled-before-unscheduled sort, `roUnitId != null` thumbnail guard, sanitized `tel:` dial URI, and `LaunchMode.externalApplication` in `technician_dashboard_screen.dart`; explicit `Unscheduled` / `સમય નક્કી નથી` label when `!job.hasSchedule` in `job_detail_screen.dart`.
+- Verified cleanly on isolated loopback environment (`127.0.0.1:55483` PostgreSQL 16 + `127.0.0.1:35483` API + `127.0.0.1:35484` Chrome QA):
+  - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, and `node test/postgres.cjs` (`Last customer page, phone search, summary in ms: 67`, `PostgreSQL workflow passed`).
+  - Flutter: `dart format` across all 10 modified Dart files (`0 changed`), `flutter analyze --no-pub` (0 issues), 25/25 tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`), `isolated_api_test.dart` (`All tests passed!`), `flutter build web --debug --no-pub --no-web-resources-cdn`, and `node tool/web_qa.cjs` (`Technician Chrome QA passed` + `Chrome QA passed`).
+- Committed verified backend (`be0a114`) and mobile (`9420d2c`) batches separately while preserving all 6 original untracked files and `doc/v2-task-rules.md`.
+
+## Remaining Requirements Checklist (Tasks 02–12)
+
+|Task|Scope & Requirement IDs|Status / Work Remaining|
+|---|---|---|
+|Task 02|Technician shell & scoped customers (`R-PERM-1`, `R-PERM-3`, `R-NAV-3`, `R-DASH-2`) + Owner metric filters & Record Income shortcut (`R-DASH-1`)|Add technician Permitted Customers view scoped strictly to assigned jobs; enforce/verify backend boundaries; map every Owner Home metric tap to its exact filtered list and add direct Record Income shortcut|
+|Task 03|Localization, Design System & Accessibility (`R-DS-1`, `R-DS-2`, `R-L10N-1`, `R-L10N-2`, `R-L10N-4`, `R-BRAND-1`, `R-BRAND-2`)|Translate remaining legacy strings, validation messages, dialogs and enum labels; migrate legacy dialogs/subviews to shared DS tokens; verify EN/GU at 1.3× font scale & `360x640`; `R-BRAND-2` awaits owner logo asset|
+|Task 04|Durable Photo Retry, Billing PDF Edge Cases & Legacy Completion (`R-PHOTO-4`, `R-CUST-4`, `R-BILL-2`, `R-BILL-3`, `R-LEDGER-3`)|Verify browser reload persistence/retry of queued failed uploads; verify multi-page PDF receipts with long names/multi-line addresses/repeated headers in EN/GU; verify legacy "Complete missing details" flow|
+|Task 05|Finance Analytics Query Optimization & Benchmark (`R-PERF-1`, `R-PERF-3`)|Optimize `analytics.ts` finance CTE (eliminate `4046.52 / 5427.22 ms` p50/p95 regression under 8,000 jobs), add justified indexes if needed, re-run `EXPLAIN ANALYZE` and `postgres.cjs --benchmark`|
+|Task 06|Backup Retention Storage Calculation & Google Drive Prep (`R-BAK-4`, `R-BAK-5`, `R-BAK-6`, `R-BAK-7`)|Compute storage usage across all retained verified archives on disk (not only displayed subset); implement Google Drive OAuth + resumable upload + remote retention adapter behind config (`Waiting for external setup` until OAuth creds & remote restore drill)|
+|Task 07|Chrome Workflows: Addresses, Products, Catalogues, Work Sheets, AMC & Reminders (`R-ADDR-1`, `R-PROD-1..3`, `R-MODEL-1`, `R-ACT-1..2`, `R-COMP-1..2`, `R-AMC-1..2`, `R-REM-1`)|Add browser E2E checks for multi-site addresses, RO/Solar/Geyser creation/replacement, model/activity CRUD & snapshots, component history, AMC visit consumption/expiry, manual reminders|
+|Task 08|Chrome Workflows: Billing, Ledger, QRs, Reports & Nearby (`R-BILL-1..5`, `R-LEDGER-1..3`, `R-QR-1..4`, `R-WA-1..2`, `R-NEAR-1..8`, `R-REP-1..6`)|Verify end-to-end UI workflows A–D in Chrome against isolated PostgreSQL: discount/advance/invoice math, unbilled income allocation, refund cap, QR presence/omission, Nearby address mode & filters, Reports DB accuracy|
+|Task 09|Resilience, Failure Modes, Concurrency & Repeat-Use Leak Check (`R-PERF-2`, `R-JOB-4`, §19.2 Workflow G, §19.3)|Verify UI offline/500/timeout/retry states, forced logout on expired/revoked refresh token, cache wipe on logout/switch, double-tap idempotency guards, repeated navigation memory/request stability|
+|Task 10|Security Audit, Unused Code Cleanup & Clean Rebuilds (`R-PERM-1..3`, §16, §18)|Audit UI-vs-server RBAC parity, rate limiting, secret/log hygiene; remove verified dead files/deps/temp scripts; verify clean `npm ci` + `flutter clean && flutter pub get` builds|
+|Task 11|Android Emulator / Side-by-Side `.qa` Checks (`R-NAV-4`, `R-PHOTO-2`, `R-GPS-1..5`, `R-WA-1`, `R-PERF-1`)|Verify Android system back, camera/gallery/upload interruption, GPS off/denied/poor-accuracy flows, share sheet launch, cold start (`am start -W`) & profile frames on emulator (`ZD2229X3YQ` physical device marked `Blocked: no device` unless reconnected)|
+|Task 12|External Credentials, Release Signing, APK Size & Final Audit (`R-SIZE-1`, `R-SIZE-2`, `R-BRAND-2`, `R-BAK-6`, §20–21)|Integrate compatible `android/key.properties`, production HTTPS URL, owner logo/UPI/review/address & Drive OAuth; measure release/split/arm64/AAB sizes; complete physical-device sign-off and finalize `doc/sterling-v2-final-audit.md`|

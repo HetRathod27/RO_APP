@@ -20,3 +20,7 @@ A running server checks hourly for the first missing backup of each Kolkata day.
 ## Offsite prerequisite
 
 Drive transfer, remote retention and the remote restore drill remain outstanding. Create a Google Cloud project, enable Drive API, configure consent and a web OAuth client with an exact HTTPS callback when the adapter is implemented. Request only drive.file, store the client secret in server secrets and encrypt refresh credentials. Move consent out of Testing before relying on unattended operation. Check quota, perform a resumable upload, compare remote length and checksum and restore a downloaded copy into another empty isolated environment. Record evidence before pilot. No offsite success is implied by local verification.
+
+## Owner controls
+
+In More → Backup and recovery, use Backups to keep to set the number of daily (1–31), weekly (1–52) and monthly (1–24) copies. Changes take effect after the next verified local backup. A file can satisfy several periods. Storage shown covers the displayed history only. Use the download icon on a verified entry to export its encrypted .swb file. Keep the recovery key separately. A local copy or share-sheet launch does not prove offsite recovery.

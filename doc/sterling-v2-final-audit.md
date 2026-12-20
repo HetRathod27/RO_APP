@@ -10,11 +10,11 @@
 
 Sterling Water Solutions V2 upgrades the legacy Sterling RO Management codebase across backend integrity, multi-category product & component tracking, receipt & ledger math, bilingual Gujarati/English UX, nearby customer lookup, and encrypted local backups.
 
-All V2 database changes use additive forward-only migrations (`202612200001_v2`, `202612200002_receipt`), preserving existing customer, unit, job, and historical inventory tables while removing runtime inventory workflows per §14.
+All V2 database changes use additive forward-only migrations (`202612200001_v2`, `202612200002_receipt`, `202612200003_backup_retention`), preserving existing customer, unit, job, and historical inventory tables while removing runtime inventory workflows per §14.
 
 ---
 
-## 2. Verification & Quality-Bar Results (Observed)
+## 2. Earlier S10 verification before the continuation
 
 ### Backend (`d:\RO\backend`)
 | Check | Scope | Result |
@@ -44,7 +44,7 @@ All V2 database changes use additive forward-only migrations (`202612200001_v2`,
 ## 3. Architecture, Schema & Major Changes
 
 ### Database & Migrations (`backend/prisma/migrations`)
-* **`202612200001_v2`**: Added `Customer` reference fields (`referenceSource`, `referrerName`, `referenceNotes`, `phoneNormalized`), `CustomerAddress` (multi-site + GPS coordinates + `LocationHistory`), `ProductCategory` (`RO`, `SOLAR`, `GEYSER`), `ROUnit` replacement chain (`status`, `replacedByProductId`, `replacedAt`, `addressId`, `color`, `capacityLitres`, `geyserType`), `ProductPhoto`, `ProductComponent`, `ServiceActivity` & `JobActivity` snapshots, `Payment.type` (`ADVANCE`, `RECEIPT`, `SERVICE_INCOME`, `REFUND`, `CORRECTION`), `Business.receiptSettings` & `defaultBrand`, `BackupSettings` & `BackupRun`, plus backfill of customer primary addresses, product links, and payment customer links, and trigram/lookup indexes.
+* `202612200001_v2`: Added `Customer` reference fields, `CustomerAddress` + `LocationHistory`, `ProductCategory` (`RO`, `SOLAR`, `GEYSER`), `ROUnit` replacement chain, `ProductPhoto`, `ProductComponent`, `ServiceActivity` & `JobActivity`, `Payment.type`, `Business.receiptSettings` & `defaultBrand`, `BackupSettings` & `BackupRun`, backfill, and trigram/lookup indexes. (Note: `202612200002_receipt` and `202612200003_backup_retention` follow in the migration sequence; 7 total migrations verified from empty DB and upgrade.)
 * **`202612200002_receipt`**: Added `invoices."receiptSnapshot" JSONB` to preserve customer, component, and business setting snapshots at receipt issuance.
 * **Inventory retirement (`R-DATA-8`, §14)**: `InventoryModule` detached from `AppModule` and inventory routes return `404`; UI Inventory tab, add/adjust screens, and job-part consumption checks removed. Historical database tables (`inventory_items`, `inventory_adjustments`, `job_part_usages`) remain untouched, and `inventory_repository.dart` / `inventory_item_model.dart` are retained unused at runtime solely so pre-existing untracked `mobile/test/live_backend_integration_test.dart` keeps compiling.
 
@@ -67,10 +67,11 @@ All V2 database changes use additive forward-only migrations (`202612200001_v2`,
 
 ## 4. Performance & Size Benchmarks
 
-* **5,000-customer / 8,000-job / 10,000-payment API benchmark (`postgres.cjs --benchmark`, S8–S9):**
+* **5,000-customer / 8,000-job / 10,000-payment API benchmark (`postgres.cjs --benchmark`, S8–S9 & Task 01):**
   * S8 p50 / p95 (ms): Customer search `23.20 / 27.36`, Customer profile `16.18 / 22.94`, Dashboard summary `22.31 / 30.77`, Nearby search `179.68 / 282.93`, Finance report `25.01 / 48.95`.
   * S9 p50 / p95 (ms): Customer search `42.09 / 65.36`, Customer profile `24.65 / 37.93`, Dashboard summary `37.20 / 50.77`, Nearby search `128.06 / 164.79`, Finance report `52.57 / 62.77`.
-  * S10 `postgres.cjs` 1,001-customer check: `53 ms` combined for last customer page + phone search + dashboard summary.
+  * Post-analytics benchmark (`$env:TEMP/sterling-qa-current-benchmark.log`, verified complete in Task 01): Customer search `26.46 / 36.59`, Customer profile `10.47 / 14.22`, Dashboard summary `26.10 / 32.49`, Nearby search `30.40 / 42.89`, Finance report `4046.52 / 5427.22` (regression introduced by `analytics.ts` correlated queries on 8,000 jobs; scheduled for optimization in Task 05).
+  * S10 / Task 01 `postgres.cjs` 1,001-customer check: `53 ms` (S10) and `67 ms` (Task 01) combined for last customer page + phone search + dashboard summary.
 * **APK / Build Size:**
   * S0 QA debug APK baseline: `168,925,412` bytes.
   * S10 QA debug APK (`STERLING_QA=true`): `202,324,702` bytes (includes added `geolocator`, `image_picker`, `share_plus`, `NotoSansGujarati.ttf`).
@@ -83,11 +84,12 @@ All V2 database changes use additive forward-only migrations (`202612200001_v2`,
 
 | Item | Status | Reason / What Is Needed |
 |---|---|---|
-| Release Android signing & size optimization (`R-SIZE-1/2`) | **Waiting for external setup** | Create private upload keystore and `mobile/android/key.properties`, plus configure production HTTPS `API_BASE_URL` |
+| Release Android signing & size optimization (`R-SIZE-1/2`) | **Waiting for external setup** | Use the existing compatible private signing key and `mobile/android/key.properties`, plus configure production HTTPS `API_BASE_URL` |
 | Business settings values (logo, address, phones, UPI ID, review URL, terms) | **Waiting for external setup** | Owner enters real business details in **Settings -> Receipt and payment settings** (never hardcoded in Git) |
 | Offsite Google Drive backup (`R-BAK-6`) | **Waiting for external setup** | Create Google Cloud project, OAuth web client (`drive.file`), publish consent screen, implement Drive adapter, and run remote restore drill |
 | Physical-device interactive checks (Camera, Gallery, GPS fix & denial prompts, WhatsApp share sheet, PDF print, UPI QR scan, Android system back) | **Blocked** | No physical Android phone connected during S10 |
-| Owner RO Model catalogue screen (`R-MODEL-1`), Owner Service Activities CRUD UI (`R-ACT-1` UI), Product/Service/Customer `fl_chart` reports (`R-REP-2..5`), Persistent offline photo retry queue (`R-PHOTO-4`), Full Gujarati translation of remaining older dialog hints (`R-L10N-1`) | **Deferred** | Deferred beyond core V2 operational & integrity baseline; tracked in `doc/v2-progress.md` |
+| Owner catalogues, grouped reports, persistent upload retries | **Implemented** | See doc/v2-progress.md for specific browser and API evidence |
+| Remaining untranslated legacy fields, full dashboard coverage and interruption checks | **Deferred** | Additional implementation and regression coverage are needed |
 | Existing `ro_service_dev` DB migration | **Note for local dev** | S0–S10 tests ran on isolated port `55483`. Before running the V2 backend against `ro_service_dev`, back up `ro_service_dev` and run `npx prisma migrate deploy` |
 
 ---
@@ -108,19 +110,12 @@ All V2 database changes use additive forward-only migrations (`202612200001_v2`,
 * `1607c7d` — `photos: support interrupted upload retries, primary photo selection and post-delete re-upload`
 * `a5af57c` — `mobile: wire primary product photo selection and WhatsApp PDF receipt sharing`
 * `ee31a3c` — `routing: redirect expired or cleared sessions to login with regression test`
+* `85e27b8..f668ba5` — `site/catalogue editors, grouped reports, durable upload storage, backup warnings/retention, bundled fonts, chrome QA & customer restore`
+* `be0a114` — `jobs: expose open schedule, site details, previous summary and daily visit counts`
+* `9420d2c` — `mobile: update owner and technician dashboards, site directions and browser QA`
 
 ---
 
 ## 7. Local Run Commands (Browser / Development)
 
-```powershell
-# 1. Start PostgreSQL & Backend (after configuring backend/.env DATABASE_URL and JWT_ACCESS_SECRET)
-cd d:\RO\backend
-npx prisma migrate deploy
-npx prisma generate
-npm run start:dev
-
-# 2. Run Flutter App in Chrome (Browser)
-cd d:\RO\mobile
-flutter run -d chrome
-```
+Use the isolated run instructions in [v2-handoff.md](v2-handoff.md). Never point QA at a live database.

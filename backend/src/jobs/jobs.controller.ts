@@ -1,5 +1,7 @@
 import { Requires } from '../common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { ActivityDto } from './dto/activity.dto';
+import { ParseEnumPipe } from '@nestjs/common';
+import { ProductCategory, Role } from '@prisma/client';
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JobsService } from './jobs.service';
@@ -29,6 +31,18 @@ export class JobsController {
     return this.jobsService.create(user.businessId, user.userId, dto);
   }
 
+  @Get('activities/:category')
+  catalogue(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('category', new ParseEnumPipe(ProductCategory)) category: ProductCategory,
+  ) {
+    return this.jobsService.catalogue(user.businessId, category);
+  }
+  @Requires('settings.manage')
+  @Post('activities')
+  activity(@CurrentUser() user: AuthenticatedUser, @Body() dto: ActivityDto) {
+    return this.jobsService.activity(user.businessId, dto);
+  }
   @Get()
   @ApiOperation({ summary: 'List and filter service jobs with pagination' })
   @ApiResponse({ status: 200, description: 'Returns paginated service jobs.' })

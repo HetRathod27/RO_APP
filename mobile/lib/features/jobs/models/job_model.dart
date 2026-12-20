@@ -1,6 +1,9 @@
 class JobModel {
   final String id;
   final String customerId;
+  final String kind;
+  final String? category;
+  final Map<String, String> components;
   final String? roUnitId;
   final String? technicianId;
   final String
@@ -28,6 +31,9 @@ class JobModel {
   JobModel({
     required this.id,
     required this.customerId,
+    this.kind = 'SERVICE',
+    this.category,
+    this.components = const {},
     this.roUnitId,
     this.technicianId,
     required this.status,
@@ -105,6 +111,16 @@ class JobModel {
     return JobModel(
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
+      kind:
+          json['kind']?.toString() ??
+          json['serviceType']?.toString() ??
+          'SERVICE',
+      category: json['roUnit']?['category']?.toString(),
+      components: {
+        for (final row in (json['roUnit']?['components'] as List? ?? []))
+          row['type'].toString(): (row['identifier'] ?? row['value'])
+              .toString(),
+      },
       roUnitId: json['roUnitId']?.toString(),
       technicianId: (json['assignedTechnicianId'] ?? json['technicianId'])
           ?.toString(),
@@ -144,6 +160,7 @@ class JobModel {
       'customerId': customerId,
       if (roUnitId != null && roUnitId!.isNotEmpty) 'roUnitId': roUnitId,
       'issueDescription': description,
+      'serviceType': kind,
       'scheduledAt': scheduledAt.toUtc().toIso8601String(),
       if (amcCovered) 'amcCovered': true,
       if (amcCovered) 'amcContractId': amcContractId,

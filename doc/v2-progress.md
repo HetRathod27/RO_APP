@@ -50,14 +50,14 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-GPS-4|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · No background or continuous tracking. No background-location perm…|
 |R-GPS-5|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · "Show Location" and "Directions" use D5 URLs; fall back to the br…|
 |R-JOB-1|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · Three visit types share one job form engine with type-specific se…|
-|R-JOB-2|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · Owner can perform jobs without assigning a technician.…|
+|R-JOB-2|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
 |R-JOB-3|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · All scheduling uses Asia/Kolkata for input and display.…|
-|R-JOB-4|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · Completion is idempotent: a second completion request returns the…|
+|R-JOB-4|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
 |R-JOB-5|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · No automatic recurring reminders after jobs. Show "time since las…|
 |R-ACT-1|P0|ACT|HTTP and PostgreSQL|Deferred|S0 baseline · Per product category, the owner can add, edit, reorder (drag or m…|
-|R-ACT-2|P0|ACT|HTTP and PostgreSQL|Deferred|S0 baseline · Technicians pick with checkboxes plus a free-text note for unlist…|
-|R-COMP-1|P0|COMP|HTTP and PostgreSQL|Deferred|S0 baseline · Separate fields: Pump No., Membrane No., Alk. B12 No., SMPS No., …|
-|R-COMP-2|P0|COMP|HTTP and PostgreSQL|Deferred|S0 baseline · On later visits show current values; replacing a component writes…|
+|R-ACT-2|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
+|R-COMP-1|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
+|R-COMP-2|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
 |R-BILL-1|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Contents:…|
 |R-BILL-2|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Clean, printable PDF. Test: long customer names, multi-line addre…|
 |R-BILL-3|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Say "Receipt" or "Cash/Debit Memo" style wording only. No claim o…|
@@ -225,3 +225,7 @@ Prisma validation, TypeScript, lint and Prettier passed after formatting the HTT
 ## S3 customer and product changes
 
 37 backend units, 6 HTTP tests and PostgreSQL workflow passed, including Gujarati site search, duplicate phone retry, GPS authorization and replacement history. Flutter 22 passed. Corrected three analyzer suggestions, rerun pending. Device capture and photo queue outstanding.
+
+## S4 job work
+
+PostgreSQL exposed scheduled owner start rejected by legacy transition rules. Fixed, rebuilt and verified owner start, repeated completion, activity snapshot after rename, technician denial, foreign catalogue and component history. Flutter analyze clean, 22 tests passed. Activity management UI, default catalogue, installation photo client and repair-specific fields outstanding.

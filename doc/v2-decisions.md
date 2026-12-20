@@ -26,3 +26,5 @@ InventoryModule detached. Historical tables, part display and isolated legacy se
 Keep the V1 inventory client only for compatibility with the untracked user test. No runtime imports or server routes.
 
 Retain primary address using customer ID for V1 sync. Extra sites keep separate IDs. Store phone digits for display formatting in the client.
+
+Keep legacy serviceType. New kind distinguishes the three forms. Record component deltas in the same transaction as completion.

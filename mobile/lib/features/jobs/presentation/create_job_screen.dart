@@ -33,6 +33,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   final _descriptionController = TextEditingController();
 
   String? _selectedCustomerId;
+  String kind = 'SERVICE';
   String? _selectedUnitId;
   DateTime _scheduledDate = DateTime.now().add(const Duration(hours: 2));
   late TimeOfDay _scheduledTime = TimeOfDay.fromDateTime(_scheduledDate);
@@ -106,6 +107,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
         id: '',
         customerId: _selectedCustomerId!,
         roUnitId: _selectedUnitId,
+        kind: kind,
         status: 'SCHEDULED',
         priority: 'MEDIUM',
         description: _descriptionController.text.trim(),
@@ -154,6 +156,15 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              DropdownButtonFormField<String>(
+                initialValue: kind,
+                items: [
+                  for (final v in ['SERVICE', 'INSTALLATION', 'REPAIR'])
+                    DropdownMenuItem(value: v, child: Text(context.tr(v))),
+                ],
+                onChanged: (v) => setState(() => kind = v!),
+              ),
+              const SizedBox(height: 16),
               // Customer selection
               Text(
                 context.tr('ui_customer_required'),

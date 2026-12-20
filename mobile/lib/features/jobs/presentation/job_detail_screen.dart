@@ -17,6 +17,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../providers/jobs_provider.dart';
 import 'widgets/transition_reason_dialog.dart';
 import 'widgets/reschedule_dialog.dart';
+import 'widgets/work_sheet.dart';
 import 'widgets/assign_technician_dialog.dart';
 
 class JobDetailScreen extends ConsumerStatefulWidget {
@@ -43,12 +44,21 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     }
   }
 
-  Future<void> _updateStatus(String newStatus, {String? reason}) async {
+  Future<void> _updateStatus(
+    String newStatus, {
+    String? reason,
+    Map<String, dynamic>? work,
+  }) async {
     setState(() => _isActionLoading = true);
     try {
       await ref
           .read(jobsRepositoryProvider)
-          .updateStatus(widget.jobId, status: newStatus, reason: reason);
+          .updateStatus(
+            widget.jobId,
+            status: newStatus,
+            reason: reason,
+            work: work,
+          );
       if (!mounted) return;
       final previous = ref.read(jobDetailProvider(widget.jobId)).value;
       if (previous != null) {
@@ -84,7 +94,15 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _handleCompleteJob() async {
-    await _updateStatus('COMPLETED');
+    final job = ref.read(jobDetailProvider(widget.jobId)).value;
+    if (job == null) return;
+    final work = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => WorkSheet(job: job),
+    );
+    if (mounted && work != null) await _updateStatus('COMPLETED', work: work);
   }
 
   Future<void> _handleRequestReschedule() async {
@@ -308,6 +326,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
                   // If SCHEDULED
                   if (job.status == 'SCHEDULED') ...[
+                    if (isOwner)
+                      AppButton(
+                        text: context.tr('ui_start_service_in_progress'),
+                        onPressed: _handleStartJob,
+                        isLoading: _isActionLoading,
+                      ),
                     if (isOwner) ...[
                       AppButton(
                         text: context.tr('ui_assign_technician'),

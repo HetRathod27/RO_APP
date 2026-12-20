@@ -1,3 +1,5 @@
+import { ActivityDto } from './dto/activity.dto';
+import { ProductCategory } from '@prisma/client';
 import { allowed } from '../common/decorators/roles.decorator';
 import {
   BadRequestException,
@@ -27,6 +29,25 @@ function covers(
 }
 @Injectable()
 export class JobsService {
+  async activity(businessId: string, dto: ActivityDto) {
+    const { id, ...data } = dto;
+    if (id) {
+      const result = await this.prisma.serviceActivity.updateMany({
+        where: { businessId, id, category: dto.category },
+        data,
+      });
+      if (!result.count) throw new NotFoundException();
+      return result;
+    }
+    return this.prisma.serviceActivity.create({ data: { ...data, businessId } });
+  }
+  catalogue(businessId: string, category: ProductCategory) {
+    return this.prisma.serviceActivity.findMany({
+      where: { businessId, category, active: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+  }
+
   constructor(private readonly prisma: PrismaService) {}
 
   async create(businessId: string, actingUserId: string, dto: CreateJobDto) {
@@ -101,6 +122,12 @@ export class JobsService {
           businessId,
           customerId: dto.customerId,
           roUnitId: dto.roUnitId ?? null,
+          kind:
+            dto.serviceType === 'INSTALLATION'
+              ? 'INSTALLATION'
+              : dto.serviceType === 'REPAIR'
+                ? 'REPAIR'
+                : 'SERVICE',
           serviceType: dto.serviceType?.trim() || 'SERVICE',
           issueDescription: dto.issueDescription.trim(),
           scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
@@ -212,7 +239,8 @@ export class JobsService {
         customer: technician
           ? { select: { id: true, name: true, address: true, phone: true } }
           : true,
-        roUnit: true,
+        activities: { where: { businessId } },
+        roUnit: { include: { components: { where: { businessId, replacedAt: null } } } },
         assignedTechnician: {
           include: {
             user: { select: { id: true, name: true, email: true, phone: true } },
@@ -260,6 +288,9 @@ export class JobsService {
       actingRole === Role.TECHNICIAN ? actingUserId : undefined,
     );
 
+    if (job.status === 'COMPLETED' && dto.status === 'COMPLETED') return job;
+    if (dto.status !== 'COMPLETED' && (dto.components?.length || dto.activityIds?.length))
+      throw new BadRequestException('Complete the job to record work');
     // 1. Terminal states are immutable in V1 (D-015)
     if (job.status === JobStatus.COMPLETED || job.status === JobStatus.CANCELLED) {
       throw new BadRequestException(
@@ -267,6 +298,8 @@ export class JobsService {
       );
     }
 
+    if (job.status === 'SCHEDULED' && dto.status === 'IN_PROGRESS' && actingRole !== 'OWNER')
+      throw new ForbiddenException();
     // 2. Validate valid forward transitions (D-015)
     this.assertValidTransition(job.status, dto.status);
 
@@ -303,7 +336,109 @@ export class JobsService {
           completionNotes: dto.completionNotes?.trim() ?? job.completionNotes,
         },
       });
-      if (!claimed.count) throw new BadRequestException('Job changed. Refresh and try again.');
+      if (!claimed.count) {
+        if (dto.status === 'COMPLETED') {
+          const existing = await tx.serviceJob.findFirst({
+            where: {
+              id: jobId,
+              businessId,
+              status: 'COMPLETED',
+              ...(actingRole === 'TECHNICIAN'
+                ? { assignedTechnician: { userId: actingUserId } }
+                : {}),
+            },
+          });
+          if (existing) return existing;
+        }
+        throw new BadRequestException('Job changed. Refresh and try again.');
+      }
+      if (
+        dto.status === 'COMPLETED' &&
+        (job.kind === 'INSTALLATION' || dto.components?.length || dto.activityIds?.length)
+      ) {
+        const productId = job.roUnitId;
+        if (!productId) throw new BadRequestException('Choose a product');
+        await tx.$queryRaw`SELECT id FROM ro_units WHERE business_id=${businessId} AND id=${productId} FOR UPDATE`;
+        const product = await tx.rOUnit.findFirst({
+          where: {
+            businessId,
+            id: productId,
+            customerId: job.customerId,
+            status: 'ACTIVE',
+            isArchived: false,
+          },
+        });
+        if (!product) throw new BadRequestException('Active product required');
+        if (job.kind === 'INSTALLATION') {
+          if (
+            !product.addressId ||
+            !product.installationDate ||
+            (product.category === 'RO'
+              ? !product.model || !product.color
+              : !product.capacityLitres) ||
+            (product.category === 'GEYSER' && !product.geyserType)
+          )
+            throw new BadRequestException('Missing installation details');
+          if (
+            !(await tx.productPhoto.findFirst({
+              where: { productId, businessId, status: 'READY' },
+            }))
+          )
+            throw new BadRequestException('Installation photo required');
+        }
+        const seen = new Set<string>();
+        const now = new Date();
+        for (const item of dto.components ?? []) {
+          const type = item.type,
+            identifier = item.identifier.trim();
+          const flag = ['COVER', 'OPENER'].includes(type);
+          if (
+            product.category !== 'RO' ||
+            seen.has(type) ||
+            (flag && !['true', 'false'].includes(identifier)) ||
+            (type === 'TDS' && !/^\d{1,5}$/.test(identifier))
+          )
+            throw new BadRequestException('Invalid component');
+          seen.add(type);
+          await tx.productComponent.updateMany({
+            where: { businessId, productId, type, replacedAt: null },
+            data: { replacedAt: now },
+          });
+          await tx.productComponent.create({
+            data: {
+              businessId,
+              productId,
+              type,
+              identifier: flag ? null : identifier,
+              value: flag ? identifier === 'true' : null,
+              installedAt: now,
+              visitId: jobId,
+              actedBy: actingUserId,
+            },
+          });
+        }
+        if (dto.activityIds?.length) {
+          const activities = await tx.serviceActivity.findMany({
+            where: {
+              businessId,
+              category: product.category,
+              active: true,
+              id: { in: dto.activityIds },
+            },
+          });
+          if (activities.length !== dto.activityIds.length)
+            throw new BadRequestException('Invalid activities');
+          await tx.jobActivity.createMany({
+            data: activities.map((a) => ({
+              businessId,
+              jobId,
+              activityId: a.id,
+              nameSnapshot: a.name,
+              nameGuSnapshot: a.nameGu,
+            })),
+          });
+        }
+      }
       const updated = await tx.serviceJob.findUniqueOrThrow({ where: { id: jobId } });
       if (job.amcCovered && dto.status === JobStatus.COMPLETED) {
         if (!job.amcContractId) throw new BadRequestException('Missing contract');
@@ -482,6 +617,7 @@ export class JobsService {
   private assertValidTransition(current: JobStatus, target: JobStatus) {
     const validMap: Record<JobStatus, JobStatus[]> = {
       [JobStatus.SCHEDULED]: [
+        JobStatus.IN_PROGRESS,
         JobStatus.ASSIGNED,
         JobStatus.CANCELLED,
         JobStatus.RESCHEDULE_REQUIRED,

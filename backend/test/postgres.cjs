@@ -139,6 +139,7 @@ async function main() {
       (await anon('auth/register', { ...account(), businessName: 'Other' })).accessToken,
     );
     await second('customers/' + customerId, undefined, 404);
+    await t('jobs/activities',{},403);
     const sitePath='customers/'+customerId+'/addresses';
     await second(sitePath,{lines:'Test'},404);
     await t(sitePath,{lines:'Test'},403);
@@ -218,6 +219,20 @@ async function main() {
       'Last customer page, phone search, summary in ms:',
       Math.round(performance.now() - start),
     );
+    const activity={category:'RO',name:'Cleaning',nameGu:'સફાઈ',active:true,sortOrder:1};
+
+    const action=await api('jobs/activities',activity);
+    await second('jobs/activities',{...activity,id:action.id},404);
+    assert.equal((await second('jobs/activities/RO')).length,0);
+    const visit=await api('jobs',{...normal,roUnitId});
+    const step=(status,extra={})=>api('jobs/'+visit.id+'/status',{status,...extra},200,'PATCH');
+    await step('IN_PROGRESS');
+    await step('COMPLETED',{activityIds:[action.id],components:[{type:'PUMP',identifier:'P1'}]});
+    await step('COMPLETED');
+    await api('jobs/activities',{...activity,id:action.id,name:'Changed'});
+    const history=await api('jobs/'+visit.id);
+    assert.equal(history.activities[0].nameSnapshot,'Cleaning');
+    assert.equal(history.roUnit.components.length,1);
     const shared={name:'Second',phone:'+91 98765-43210',requestId:randomUUID()};
     assert.ok((await api('customers',shared)).duplicateWarning);
     await api('customers',shared,409);

@@ -18,6 +18,7 @@ class JobsRepository {
       ApiEndpoints.jobs,
       queryParameters: {
         if (status != null && status.isNotEmpty) 'status': status,
+
         if (priority != null && priority.isNotEmpty) 'priority': priority,
         if (technicianId != null && technicianId.isNotEmpty)
           'technicianId': technicianId,
@@ -48,11 +49,13 @@ class JobsRepository {
     String id, {
     required String status,
     String? reason,
+    Map<String, dynamic>? work,
   }) async {
     final response = await apiClient.patch(
       ApiEndpoints.jobStatus(id),
       data: {
         'status': status,
+        ...?work,
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       },
     );

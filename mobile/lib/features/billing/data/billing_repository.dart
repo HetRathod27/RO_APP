@@ -34,6 +34,7 @@ class BillingRepository {
     String? serviceJobId,
     required List<InvoiceItemModel> items,
     int taxPaise = 0,
+    int discountPaise = 0,
     String? notes,
   }) async {
     final response = await apiClient.post(
@@ -42,6 +43,7 @@ class BillingRepository {
         'customerId': customerId,
         if (serviceJobId != null) 'serviceJobId': serviceJobId,
         'taxAmountPaise': taxPaise,
+        'discountPaise': discountPaise,
         'lineItems': items.map((i) => i.toJson()).toList(),
       },
     );

@@ -58,17 +58,17 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-ACT-2|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
 |R-COMP-1|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
 |R-COMP-2|P0|jobs.service.ts and work_sheet.dart|S4 tests|Implemented|See S4 limitations|
-|R-BILL-1|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Contents:…|
-|R-BILL-2|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Clean, printable PDF. Test: long customer names, multi-line addre…|
+|R-BILL-1|P0|billing and settings|business_test.dart and postgres.cjs|Implemented|Partial, see S5|
+|R-BILL-2|P0|billing and settings|business_test.dart and postgres.cjs|Implemented|Partial, see S5|
 |R-BILL-3|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Say "Receipt" or "Cash/Debit Memo" style wording only. No claim o…|
 |R-BILL-4|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Unique, sequential, per-business receipt numbers (D8). Duplicate …|
 |R-BILL-5|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Historical invoice amounts never change silently. Corrections are…|
 |R-LEDGER-1|P0|billing.service.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-LEDGER-2|P0|billing.service.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-LEDGER-3|P0|LEDGER|HTTP and PostgreSQL|Deferred|S0 baseline · Audit trail: who, when, before/after for payments, refunds, disco…|
-|R-QR-1|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Settings: UPI ID, payee name, Google Business review URL. Never h…|
-|R-QR-2|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Payment QR encodes `upi://pay?pa=<VPA>&pn=<name>&am=<amount>&cu=I…|
-|R-QR-3|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Generate QR locally (`qr_flutter` or `qr`). Add a text line with …|
+|R-QR-1|P0|billing and settings|business_test.dart and postgres.cjs|Implemented|Partial, see S5|
+|R-QR-2|P0|billing and settings|business_test.dart and postgres.cjs|Implemented|Partial, see S5|
+|R-QR-3|P0|billing and settings|business_test.dart and postgres.cjs|Implemented|Partial, see S5|
 |R-QR-4|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Review QR opens the configured review URL, with a short request f…|
 |R-WA-1|P0|WA|HTTP and PostgreSQL|Deferred|S0 baseline · Flow: create bill → preview PDF → "Share on WhatsApp" → system sh…|
 |R-WA-2|P0|WA|HTTP and PostgreSQL|Deferred|S0 baseline · Use `share_plus` with the file. A text-only fallback may use `htt…|
@@ -229,3 +229,7 @@ Prisma validation, TypeScript, lint and Prettier passed after formatting the HTT
 ## S4 job work
 
 PostgreSQL exposed scheduled owner start rejected by legacy transition rules. Fixed, rebuilt and verified owner start, repeated completion, activity snapshot after rename, technician denial, foreign catalogue and component history. Flutter analyze clean, 22 tests passed. Activity management UI, default catalogue, installation photo client and repair-specific fields outstanding.
+
+## S5 receipt and income
+
+Backend checks passed (37 + 6 and PostgreSQL workflow). 22 Flutter tests passed including receipt generation and outstanding URI assertions. Inspected generated Gujarati PDF, corrected synthetic line items and advance in the fixture. Analyzer suggested a brace correction in income dialog, applied. Physical UPI scan and external sharing pending.

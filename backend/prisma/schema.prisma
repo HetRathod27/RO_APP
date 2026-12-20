@@ -401,9 +401,10 @@ model AMCContract {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Invoice {
-  discountPaise BigInt              @default(0)
-  createdBy     String?
-  allocations   PaymentAllocation[]
+  receiptSnapshot Json?
+  discountPaise   BigInt              @default(0)
+  createdBy       String?
+  allocations     PaymentAllocation[]
 
   id              String        @id @default(uuid())
   businessId      String        @map("business_id")

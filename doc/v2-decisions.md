@@ -28,3 +28,5 @@ Keep the V1 inventory client only for compatibility with the untracked user test
 Retain primary address using customer ID for V1 sync. Extra sites keep separate IDs. Store phone digits for display formatting in the client.
 
 Keep legacy serviceType. New kind distinguishes the three forms. Record component deltas in the same transaction as completion.
+
+Separate receipt snapshots preserve issued customer and component values. Keep UPI, payee, contacts, terms and review URL in owner settings only. Never embed a real payee or customer. WhatsApp links cannot guarantee a tappable UPI URI.

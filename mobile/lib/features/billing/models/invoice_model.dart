@@ -1,4 +1,26 @@
 class InvoiceModel {
+  final int discountPaise;
+  final Map<String, dynamic> snapshot;
+  int get advance => payments
+      .where((p) => p.type == 'ADVANCE')
+      .fold(0, (a, p) => a + int.parse(p.amountPaise));
+  String setting(String key) => snapshot['settings']?[key]?.toString() ?? '';
+  String? get paymentUri {
+    final amount = balancePaise;
+    if (amount <= 0 || setting('upiId').isEmpty || setting('payee').isEmpty) {
+      return null;
+    }
+    final params = {
+      'pa': setting('upiId'),
+      'pn': setting('payee'),
+      'am': '${amount ~/ 100}.${(amount % 100).toString().padLeft(2, '0')}',
+      'cu': 'INR',
+      'tn': invoiceNumber,
+      'tr': invoiceNumber,
+    };
+    return 'upi://pay?${params.entries.map((e) => '${e.key}=${Uri.encodeComponent(e.value)}').join('&')}';
+  }
+
   final String id;
   final String customerId;
   final String? serviceJobId;
@@ -20,6 +42,8 @@ class InvoiceModel {
     required this.customerId,
     this.serviceJobId,
     required this.invoiceNumber,
+    this.discountPaise = 0,
+    this.snapshot = const {},
     required this.totalPaise,
     this.taxPaise = '0',
     this.paidAmountPaise = '0',
@@ -33,7 +57,8 @@ class InvoiceModel {
     this.payments = const [],
   });
 
-  int get subtotalPaise => int.parse(totalPaise) - int.parse(taxPaise);
+  int get subtotalPaise =>
+      int.parse(totalPaise) - int.parse(taxPaise) + discountPaise;
   int get balancePaise {
     final tot = int.tryParse(totalPaise) ?? 0;
     final pd = int.tryParse(paidAmountPaise) ?? 0;
@@ -64,6 +89,10 @@ class InvoiceModel {
     }
 
     return InvoiceModel(
+      snapshot: Map<String, dynamic>.from(
+        json["receiptSnapshot"] as Map? ?? {},
+      ),
+      discountPaise: int.tryParse(json["discountPaise"].toString()) ?? 0,
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
       serviceJobId: json['serviceJobId']?.toString(),
@@ -131,6 +160,7 @@ class InvoiceItemModel {
 }
 
 class PaymentModel {
+  final String type;
   final String id;
   final String amountPaise;
   final String paymentMethod; // CASH, UPI, BANK_TRANSFER, CHEQUE
@@ -142,6 +172,7 @@ class PaymentModel {
     required this.id,
     required this.amountPaise,
     required this.paymentMethod,
+    this.type = 'RECEIPT',
     this.referencePaymentId,
     this.notes,
     required this.createdAt,
@@ -151,6 +182,7 @@ class PaymentModel {
 
   factory PaymentModel.fromJson(Map<String, dynamic> json) {
     return PaymentModel(
+      type: json['type']?.toString() ?? 'RECEIPT',
       id: json['id']?.toString() ?? '',
       amountPaise: json['amountPaise']?.toString() ?? '0',
       paymentMethod:

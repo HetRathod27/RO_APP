@@ -233,6 +233,16 @@ async function main() {
     const history=await api('jobs/'+visit.id);
     assert.equal(history.activities[0].nameSnapshot,'Cleaning');
     assert.equal(history.roUnit.components.length,1);
+    const settings={name:'QA',upiId:'fixture@demo',payee:'QA',address:'Test only'};
+    await api('businesses/current',settings,200,'PATCH');
+    await api('businesses/current',{...settings,upiId:'invalid'},400,'PATCH');
+    const advance={...income,jobId:visit.id,type:'ADVANCE',requestId:randomUUID(),amountPaise:100000};
+    await api('invoices/income',advance);
+    const memo=await api('invoices',{customerId,serviceJobId:visit.id,lineItems:[{description:'Unit',quantity:1,unitRatePaise:1050000}],discountPaise:50000});
+    assert.equal(memo.totalPaise,'1000000');
+    assert.equal(memo.paidAmountPaise,'100000');
+    assert.equal(memo.receiptSnapshot.components.PUMP,'P1');
+    assert.equal(memo.receiptSnapshot.settings.payee,'QA');
     const shared={name:'Second',phone:'+91 98765-43210',requestId:randomUUID()};
     assert.ok((await api('customers',shared)).duplicateWarning);
     await api('customers',shared,409);

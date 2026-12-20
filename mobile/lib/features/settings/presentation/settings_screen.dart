@@ -92,6 +92,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (ref.watch(authProvider).isOwner)
+                  ListTile(
+                    leading: const Icon(Icons.receipt_long_outlined),
+                    title: Text(
+                      currentLocale.languageCode == 'gu'
+                          ? 'રસીદ અને ચુકવણી'
+                          : 'Receipt and payment settings',
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ReceiptSettings(),
+                      ),
+                    ),
+                  ),
                 // User & Business Info Card
                 AppCard(
                   child: Column(
@@ -281,6 +296,145 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 32),
               ],
             ),
+    );
+  }
+}
+
+class ReceiptSettings extends ConsumerStatefulWidget {
+  const ReceiptSettings({super.key});
+  @override
+  ConsumerState<ReceiptSettings> createState() => _ReceiptSettingsState();
+}
+
+class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
+  final fields = {
+    for (final key in [
+      'name',
+      'address',
+      'phones',
+      'upiId',
+      'payee',
+      'reviewUrl',
+      'terms',
+    ])
+      key: TextEditingController(),
+  };
+  bool saving = false;
+  late Future<void> request = load();
+  bool get gu => Localizations.localeOf(context).languageCode == 'gu';
+  Future<void> load() async {
+    final data = await ref
+        .read(apiClientProvider)
+        .get(ApiEndpoints.currentBusiness);
+    if (!mounted) return;
+    for (final e in fields.entries) {
+      e.value.text =
+          (e.key == 'name' ? data['name'] : data['receiptSettings']?[e.key])
+              ?.toString() ??
+          '';
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final field in fields.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    setState(() => saving = true);
+    try {
+      await ref
+          .read(apiClientProvider)
+          .patch(
+            ApiEndpoints.currentBusiness,
+            data: {
+              for (final e in fields.entries)
+                e.key: e.value.text.trim().isEmpty ? null : e.value.text.trim(),
+            },
+          );
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() => saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              gu
+                  ? 'વિગતો તપાસો અને ફરી પ્રયાસ કરો'
+                  : 'Check your details and try again',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = gu
+        ? [
+            'વ્યવસાય',
+            'સરનામું',
+            'ફોન',
+            'UPI ID',
+            'ચુકવણી મેળવનાર',
+            'Google સમીક્ષા લિંક',
+            'શરતો',
+          ]
+        : [
+            'Business name',
+            'Address',
+            'Phone numbers',
+            'UPI ID',
+            'UPI payee',
+            'Google review link',
+            'Terms',
+          ];
+    return Scaffold(
+      appBar: AppBar(title: Text(gu ? 'રસીદ' : 'Receipt settings')),
+      body: FutureBuilder<void>(
+        future: request,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: TextButton(
+                onPressed: () => setState(() => request = load()),
+                child: Text(context.tr('ui_retry')),
+              ),
+            );
+          }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                gu
+                    ? 'QR માટે UPI ID અને નામ અથવા સમીક્ષા લિંક ઉમેરો.'
+                    : 'Add a UPI ID and payee or a review link to print the corresponding QR.',
+              ),
+              for (final e in fields.entries.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: TextField(
+                    controller: e.$2.value,
+                    maxLines: ['terms', 'address'].contains(e.$2.key) ? 3 : 1,
+                    decoration: InputDecoration(labelText: labels[e.$1]),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: saving ? null : save,
+                child: Text(gu ? 'સાચવો' : 'Save'),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

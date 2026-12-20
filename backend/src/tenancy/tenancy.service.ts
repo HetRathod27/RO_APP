@@ -41,6 +41,18 @@ export class TenancyService {
       where: { id: businessId },
       data: {
         name: dto.name.trim(),
+        receiptSettings: Object.keys(dto).some(
+          (k) => k !== 'name' && dto[k as keyof UpdateBusinessDto] !== undefined,
+        )
+          ? {
+              upiId: dto.upiId ?? '',
+              payee: dto.payee ?? '',
+              reviewUrl: dto.reviewUrl ?? '',
+              address: dto.address ?? '',
+              phones: dto.phones ?? '',
+              terms: dto.terms ?? '',
+            }
+          : undefined,
       },
     });
   }

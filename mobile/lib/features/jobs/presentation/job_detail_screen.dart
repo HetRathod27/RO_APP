@@ -18,6 +18,7 @@ import '../providers/jobs_provider.dart';
 import 'widgets/transition_reason_dialog.dart';
 import 'widgets/reschedule_dialog.dart';
 import 'widgets/work_sheet.dart';
+import '../../../core/utils/currency_formatter.dart';
 import 'widgets/assign_technician_dialog.dart';
 
 class JobDetailScreen extends ConsumerStatefulWidget {
@@ -31,6 +32,119 @@ class JobDetailScreen extends ConsumerStatefulWidget {
 
 class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   bool _isActionLoading = false;
+
+  Future<void> _income(String customerId) async {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    String method = 'UPI', type = 'SERVICE_INCOME', amount = '';
+    bool saving = false;
+    String? error;
+    final recorded = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(gu ? 'ચુકવણી' : 'Payment'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  items: [
+                    DropdownMenuItem(
+                      value: 'SERVICE_INCOME',
+                      child: Text(gu ? 'સર્વિસ આવક' : 'Service income'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ADVANCE',
+                      child: Text(gu ? 'એડવાન્સ' : 'Advance'),
+                    ),
+                  ],
+                  onChanged: (v) => type = v!,
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: method,
+                  items: [
+                    for (final v in [
+                      'UPI',
+                      'CASH',
+                      'CHEQUE',
+                      'BANK_TRANSFER',
+                      'CARD',
+                      'OTHER',
+                    ])
+                      DropdownMenuItem(
+                        value: v,
+                        child: Text(v.replaceAll('_', ' ')),
+                      ),
+                  ],
+                  onChanged: (v) => method = v!,
+                ),
+                TextField(
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: gu ? 'રકમ (₹)' : 'Amount (₹)',
+                    errorText: error,
+                  ),
+                  onChanged: (v) => amount = v,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(context),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final paise = CurrencyFormatter.rupeesToPaise(amount);
+                      if (paise <= 0) {
+                        update(() => error = gu ? 'રકમ તપાસો' : 'Check amount');
+                        return;
+                      }
+                      update(() => saving = true);
+                      try {
+                        await ref
+                            .read(apiClientProvider)
+                            .post(
+                              '/invoices/income',
+                              data: {
+                                'amountPaise': paise,
+                                'type': type,
+                                'method': method,
+                                'customerId': customerId,
+                                'jobId': widget.jobId,
+                              },
+                            );
+                        if (context.mounted) Navigator.pop(context, true);
+                      } catch (_) {
+                        if (context.mounted) {
+                          update(() {
+                            saving = false;
+                            error = gu
+                                ? 'રસીદ તપાસો'
+                                : 'Check existing receipt';
+                          });}
+                      }
+                    },
+              child: Text(gu ? 'નોંધો' : 'Record'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (recorded == true && mounted) {
+      ref.invalidate(dashboardSummaryProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(gu ? 'ચુકવણી નોંધાઈ' : 'Payment recorded')),
+      );
+    }
+  }
 
   Future<void> _makeCall(String phone) async {
     final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
@@ -293,6 +407,16 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                 ),
                 const SizedBox(height: 20),
 
+                if (isOwner && job.status != 'CANCELLED')
+                  TextButton.icon(
+                    icon: const Icon(Icons.payments_outlined),
+                    label: Text(
+                      Localizations.localeOf(context).languageCode == 'gu'
+                          ? 'આવક અથવા એડવાન્સ નોંધો'
+                          : 'Record income or advance',
+                    ),
+                    onPressed: () => _income(job.customerId),
+                  ),
                 if (isOwner && job.isCompleted) ...[
                   AppButton(
                     text: Localizations.localeOf(context).languageCode == 'gu'

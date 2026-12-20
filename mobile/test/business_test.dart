@@ -154,6 +154,50 @@ void main() {
     expect(invoice.payments.single.paymentMethod, 'UPI');
     expect(invoice.subtotalPaise, 20000);
     expect(invoice.balancePaise, 5500);
+    final memo = InvoiceModel.fromJson({
+      ...bill,
+      'totalPaise': '1000000',
+      'lineItems': [
+        {
+          'description': 'Water purifier',
+          'quantity': 1,
+          'unitRatePaise': '1050000',
+          'lineTotalPaise': '1050000',
+        },
+      ],
+      'payments': [
+        {'type': 'ADVANCE', 'amountPaise': '100000', 'method': 'UPI'},
+      ],
+      'paidAmountPaise': '100000',
+      'discountPaise': '50000',
+      'taxAmountPaise': '0',
+      'receiptSnapshot': {
+        'customerName': 'ગ્રાહક શ્રી કૃષ્ણ ક્ષત્રિય',
+        'settings': {'upiId': 'fixture@demo', 'payee': 'Test Store'},
+      },
+    });
+    expect(memo.subtotalPaise, 1050000);
+    expect(memo.advance, 100000);
+    expect(memo.balancePaise, 900000);
+    expect(memo.paymentUri, contains('am=9000.00'));
+    expect(memo.paymentUri, contains('pn=Test%20Store'));
+    expect(
+      InvoiceModel.fromJson({
+        ...bill,
+        'totalPaise': '0',
+        'paidAmountPaise': '0',
+        'receiptSnapshot': memo.snapshot,
+      }).paymentUri,
+      isNull,
+    );
+    final local = await PdfReceiptGenerator.generate(
+      invoice: memo,
+      businessName: 'Sterling Water Solutions',
+      gu: true,
+    );
+    if (const bool.fromEnvironment('CAPTURE')) {
+      File('build/gujarati.pdf').writeAsBytesSync(local);
+    }
     final bytes = await PdfReceiptGenerator.generate(
       invoice: invoice,
       businessName: 'Sterling RO',

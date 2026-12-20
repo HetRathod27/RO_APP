@@ -82,6 +82,7 @@ class InvoiceDetailScreen extends ConsumerWidget {
                 PdfReceiptGenerator.printOrShareReceipt(
                   invoice: invoice,
                   businessName: businessName,
+                  gu: Localizations.localeOf(context).languageCode == 'gu',
                 );
               });
             },
@@ -202,6 +203,15 @@ class InvoiceDetailScreen extends ConsumerWidget {
                       }),
                       const Divider(height: 20),
                       _SummaryLine(
+                        label:
+                            Localizations.localeOf(context).languageCode == 'gu'
+                            ? 'ડિસ્કાઉન્ટ'
+                            : 'Discount',
+                        value: CurrencyFormatter.formatPaise(
+                          invoice.discountPaise,
+                        ),
+                      ),
+                      _SummaryLine(
                         label: context.tr('ui_total_bill_amount'),
                         value: CurrencyFormatter.formatPaise(
                           invoice.totalPaise,
@@ -256,6 +266,11 @@ class InvoiceDetailScreen extends ConsumerWidget {
                             PdfReceiptGenerator.printOrShareReceipt(
                               invoice: invoice,
                               businessName: businessName,
+                              gu:
+                                  Localizations.localeOf(
+                                    context,
+                                  ).languageCode ==
+                                  'gu',
                             ),
                       ),
                     ),

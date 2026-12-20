@@ -97,13 +97,24 @@ export class BillingService {
       const updatedBusiness = await tx.business.update({
         where: { id: businessId },
         data: { invoiceSequence: { increment: 1 } },
-        select: { id: true, invoiceSequence: true },
+        select: { id: true, invoiceSequence: true, name: true, receiptSettings: true },
       });
 
       const receiptNumber = `REC-${updatedBusiness.id.substring(0, 4).toUpperCase()}-${String(
         updatedBusiness.invoiceSequence,
       ).padStart(5, '0')}`;
 
+      const source = dto.serviceJobId
+        ? await tx.serviceJob.findFirst({
+            where: { businessId, id: dto.serviceJobId },
+            select: {
+              roUnit: {
+                select: { site: true, components: { where: { businessId, replacedAt: null } } },
+              },
+            },
+          })
+        : null;
+      const site = source?.roUnit?.site;
       const invoice = await tx.invoice.create({
         data: {
           businessId,
@@ -116,6 +127,28 @@ export class BillingService {
           paidAmountPaise,
           discountPaise,
           createdBy: actingUserId,
+          receiptSnapshot: {
+            businessName: updatedBusiness.name,
+            settings: updatedBusiness.receiptSettings ?? {},
+            customerName: customer.name,
+            phone: customer.phone,
+            address: [
+              site?.lines ?? customer.address,
+              site?.city ?? customer.city,
+              site?.pincode ?? customer.pincode,
+            ]
+              .filter(Boolean)
+              .join(', '),
+            reference: [customer.referenceSource, customer.referrerName]
+              .filter(Boolean)
+              .join(' · '),
+            components: Object.fromEntries(
+              (source?.roUnit?.components ?? []).map((c) => [
+                c.type,
+                c.identifier ?? String(c.value),
+              ]),
+            ),
+          },
           status:
             paidAmountPaise === totalPaise ? 'PAID' : paidAmountPaise ? 'PARTIALLY_PAID' : 'UNPAID',
           gstin: dto.gstin?.trim() ?? null,

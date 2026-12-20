@@ -52,6 +52,8 @@ class _LineItemEntry {
 class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   final _formKey = GlobalKey<FormState>();
   String? _selectedCustomerId;
+  final _discount = TextEditingController(text: '0');
+  int get discount => CurrencyFormatter.rupeesToPaise(_discount.text.trim());
   final _taxController = TextEditingController(text: '0');
   final List<_LineItemEntry> _items = [];
   bool _isLoading = false;
@@ -61,6 +63,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     super.initState();
     _selectedCustomerId = widget.initialCustomerId;
     _addNewLineItem();
+    _discount.addListener(() => setState(() {}));
     _taxController.addListener(() => setState(() {}));
   }
 
@@ -85,6 +88,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     for (final item in _items) {
       item.dispose();
     }
+    _discount.dispose();
     _taxController.dispose();
     super.dispose();
   }
@@ -97,7 +101,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
     return CurrencyFormatter.rupeesToPaise(_taxController.text.trim());
   }
 
-  int get _totalPaise => _subtotalPaise + _taxPaise;
+  int get _totalPaise => _subtotalPaise - discount + _taxPaise;
 
   Future<void> _submitInvoice() async {
     if (!_formKey.currentState!.validate()) return;
@@ -140,6 +144,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
         serviceJobId: widget.initialServiceJobId,
         items: invoiceItems,
         taxPaise: _taxPaise,
+        discountPaise: discount,
       );
 
       ref.invalidate(invoiceListProvider);
@@ -354,6 +359,19 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
             AppCard(
               child: Column(
                 children: [
+                  AppTextField(
+                    controller: _discount,
+                    label: Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'ડિસ્કાઉન્ટ (₹)'
+                        : 'Discount (₹)',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: (_) => discount < 0 || discount > _subtotalPaise
+                        ? '0 – ${CurrencyFormatter.formatPaise(_subtotalPaise)}'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
                   AppTextField(
                     controller: _taxController,
                     label: '${loc.translate('tax_amount')} (₹)',

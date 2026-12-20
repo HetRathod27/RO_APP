@@ -193,16 +193,17 @@ class _FieldReportState extends ConsumerState<FieldReport> {
               spacing: 8,
               children: [
                 for (final e in {
-                  gu ? 'આજે' : 'Today': to,
-                  gu ? 'આ અઠવાડિયું' : 'Week': to.subtract(
-                    Duration(days: to.weekday - 1),
+                  gu ? 'આજે' : 'Today': today,
+                  gu ? 'આ અઠવાડિયું' : 'Week': today.subtract(
+                    Duration(days: today.weekday - 1),
                   ),
-                  gu ? 'આ મહિનો' : 'Month': DateTime(to.year, to.month),
-                  gu ? 'આ વર્ષ' : 'Year': DateTime(to.year),
+                  gu ? 'આ મહિનો' : 'Month': DateTime(today.year, today.month),
+                  gu ? 'આ વર્ષ' : 'Year': DateTime(today.year),
                 }.entries)
                   TextButton(
                     onPressed: () {
-                      from = e.value;
+                      to = DateTime(today.year, today.month, today.day);
+                      from = DateTime(e.value.year, e.value.month, e.value.day);
                       reload();
                     },
                     child: Text(e.key),

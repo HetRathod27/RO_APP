@@ -295,6 +295,33 @@ async function main() {
     const shared={name:'Second',phone:'+91 98765-43210',requestId:randomUUID()};
     assert.ok((await api('customers',shared)).duplicateWarning);
     await api('customers',shared,409);
+    if(process.argv.includes('--benchmark')){
+      const remaining=5000-await db.customer.count({where:{businessId}});
+      await db.customer.createMany({data:Array.from({length:remaining},(_,i)=>({businessId,name:'Fixture '+i,phone:String(8000000000+i),phoneNormalized:String(8000000000+i)}))});
+      await db.$executeRaw`INSERT INTO "CustomerAddress" (id,business_id,"customerId",latitude,longitude)
+        SELECT id,business_id,id,22.3+(row_number() over(order by id)%200)/1000.0,70.8+(row_number() over(order by id)%60)/1000.0 FROM customers WHERE business_id=${businessId} ON CONFLICT DO NOTHING`;
+      assert.equal(await db.customer.count({where:{businessId}}),5000);
+      for(const [key,path] of Object.entries({search:'customers?search=8000000311',profile:'customers/'+customerId,dashboard:'reports/summary',nearby:'reports/nearby?latitude=22.3&longitude=70.8&radius=2',finance:range})){
+        const timings=[];
+        for(let n=0;n<100;n++){
+          const mark=performance.now();
+          await api(path);
+          timings.push(performance.now()-mark);
+        }
+        timings.sort((a,b)=>a-b);
+        console.log(key,'p50',timings[49].toFixed(2),'p95',timings[94].toFixed(2),'ms');
+      }
+      for (const q of [
+        `select id from customers where business_id=$1 and "phoneNormalized" like '%8000000311%'`,
+        'select * from "CustomerAddress" where business_id=$1 and latitude between 22.28 and 22.32 and longitude between 70.78 and 70.82',
+        'select sum(amount_paise) from payments where business_id=$1',
+        'select count(*) from service_jobs where business_id=$1',
+        'select id from customers where business_id=$1 limit 1'
+      ]){
+        const plan=await db.$queryRawUnsafe('EXPLAIN ANALYZE '+q,businessId);
+        console.log(plan[0]['QUERY PLAN'],plan.at(-1)['QUERY PLAN']);
+      }
+    }
     await api('auth/logout', { refreshToken: auth.refreshToken });
     console.log('PostgreSQL workflow passed');
   } finally {

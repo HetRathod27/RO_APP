@@ -129,6 +129,13 @@ void main() {
           businessName: token.user.businessName,
         ),
       );
+      final first = client.get('/reports/summary');
+      final repeat = client.get('/reports/summary');
+      expect(identical(first, repeat), isTrue);
+      await first;
+      final later = client.get('/reports/summary');
+      expect(identical(first, later), isFalse);
+      await later;
       await auth.logout();
       expect(await StorageService.getAccessToken(), isNull);
     },

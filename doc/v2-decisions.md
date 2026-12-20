@@ -34,3 +34,5 @@ Separate receipt snapshots preserve issued customer and component values. Keep U
 Use foreground GPS only. Local camera retries currently last for the screen lifetime. No account or paid maps required.
 
 Use an ordered authenticated stream of NDJSON blocks and binary photo frames with a final hash manifest. Exclude refresh sessions. Restore only into a newly migrated isolated database. Offsite verification remains a pilot blocker.
+
+Optimized QA uses .qa and debug certificate only when STERLING_QA=true. Production signing gate remains. No signing secret available.

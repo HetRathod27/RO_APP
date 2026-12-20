@@ -102,8 +102,8 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-L10N-3|P0|L10N|Widget and device|Deferred|S0 baseline · Runtime language switching without restart; choice persists; corr…|
 |R-L10N-4|P0|L10N|Widget and device|Deferred|S0 baseline · A test fails the build if a key exists in English but not in Guja…|
 |R-L10N-5|P0|L10N|Widget and device|Deferred|S0 baseline · Gujarati verified in PDF (see D7).…|
-|R-PERF-1|P0|PERF|Benchmark|Deferred|S0 baseline · Baseline in S0; final numbers in the last session. Report cold st…|
-|R-PERF-2|P0|PERF|Benchmark|Deferred|S0 baseline · Items to implement: startup without blocking network calls, sessi…|
+|R-PERF-1|P0|test/postgres.cjs|100 calls per endpoint|Tested|API portion only|
+|R-PERF-2|P0|api_client.dart|isolated_api_test.dart|Tested|Identical pending GET and fresh subsequent request|
 |R-PERF-3|P0|PERF|Benchmark|Deferred|S0 baseline · Backend: query review with `EXPLAIN ANALYZE` on the hot paths, N+…|
 |R-SIZE-1|P1|SIZE|Benchmark|Deferred|S0 baseline · Measure the real baseline for: universal release APK, arm64 relea…|
 |R-SIZE-2|P1|SIZE|Benchmark|Deferred|S0 baseline · Apply: remove unused packages, assets and code (including invento…|
@@ -241,3 +241,7 @@ Backend quality checks and PostgreSQL passed. Scoped endpoint tests include 0.11
 ## S7 local recovery
 
 Backend checks passed, 37 unit and 6 HTTP tests. PostgreSQL recovery test used distinct empty migrated DB. Both photo files, table counts, owner download, wrong key, truncated export, overwrite refusal and authorization tested. 22 Flutter tests passed. No cloud drill, manual device exercise or simulation of a missed schedule.
+
+## S8 performance and packaging
+
+100 sequential HTTP calls per endpoint on 5000 generated customers, run node test/postgres.cjs --benchmark with the guarded loopback database. p50/p95 ms search 23.20/27.36, profile 16.18/22.94, dashboard 22.31/30.77, nearby 179.68/282.93, finance 25.01/48.95. EXPLAIN ANALYZE probes used phone and coordinate indexes. Web build passed. Flutter analyze and isolated_api_test.dart passed with request deduplication checks.

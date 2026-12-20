@@ -47,7 +47,9 @@ class ApiClient {
 
   final _pending = <String, Future<dynamic>>{};
   final _uncertain = <String, String>{};
+  final _reads = <String, Future<dynamic>>{};
   void resetSession() {
+    _reads.clear();
     _pending.clear();
     _uncertain.clear();
     dio.interceptors.whereType<AuthInterceptor>().single.reset();
@@ -55,12 +57,25 @@ class ApiClient {
 
   void updateBaseUrl(String newUrl) {
     if (!kDebugMode) return;
+    resetSession();
     _overridden = true;
     dio.options.baseUrl = newUrl.trim();
     StorageService.setCustomBaseUrl(newUrl.trim());
   }
 
-  Future<dynamic> get(
+  Future<dynamic> get(String path, {Map<String, dynamic>? queryParameters}) {
+    final key = jsonEncode([dio.options.baseUrl, path, queryParameters]);
+    final active = _reads[key];
+    if (active != null) return active;
+    late final Future<dynamic> request;
+    request = _read(path, queryParameters: queryParameters).whenComplete(() {
+      if (identical(_reads[key], request)) _reads.remove(key);
+    });
+    _reads[key] = request;
+    return request;
+  }
+
+  Future<dynamic> _read(
     String path, {
     Map<String, dynamic>? queryParameters,
   }) async {
@@ -132,6 +147,7 @@ class ApiClient {
   ) async {
     try {
       await ready;
+      _reads.clear();
       final response = await dio.post(
         path,
         data: data,
@@ -152,6 +168,7 @@ class ApiClient {
   }) async {
     try {
       await ready;
+      _reads.clear();
       final response = await dio.patch(
         path,
         data: data,
@@ -172,6 +189,7 @@ class ApiClient {
   }) async {
     try {
       await ready;
+      _reads.clear();
       final response = await dio.delete(
         path,
         data: data,

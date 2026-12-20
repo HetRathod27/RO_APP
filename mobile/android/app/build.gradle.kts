@@ -26,11 +26,16 @@ android {
         versionName = flutter.versionName
     }
 
-    if (System.getenv("STERLING_QA") == "true") {
+    val qa = System.getenv("STERLING_QA") == "true"
+    if (qa) {
+        buildTypes.getByName("release").apply {
+            applicationIdSuffix = ".qa"
+            signingConfig = signingConfigs.getByName("debug")
+        }
         buildTypes.getByName("debug").applicationIdSuffix = ".qa"
     }
     val secrets = rootProject.file("key.properties")
-    if (secrets.exists()) {
+    if (!qa && secrets.exists()) {
         val keys = Properties().apply { secrets.inputStream().use { load(it) } }
         signingConfigs.create("release") {
             storeFile = file(keys.getProperty("storeFile"))
@@ -42,7 +47,7 @@ android {
     }
     tasks.matching { it.name == "preReleaseBuild" }.configureEach {
         doFirst {
-            check(secrets.exists()) { "Configure android/key.properties for release signing" }
+            check(qa || secrets.exists()) { "Configure android/key.properties for release signing" }
         }
     }
 

@@ -49,7 +49,7 @@ class TechnicianDashboardScreen extends ConsumerWidget {
             onRefresh: () => ref.refresh(assignedVisitsProvider.future),
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: visits.length + 1,
+              itemCount: visits.isEmpty ? 2 : visits.length + 1,
               itemBuilder: (context, i) {
                 if (i == 0) {
                   return Padding(
@@ -59,6 +59,21 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                           ? 'તમારી મુલાકાતો (${visits.length})'
                           : 'Assigned visits (${visits.length})',
                       style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  );
+                }
+                if (visits.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 32,
+                    ),
+                    child: Center(
+                      child: Text(
+                        gu
+                            ? 'કોઈ સોંપેલ મુલાકાત નથી'
+                            : 'No assigned visits today or upcoming.',
+                      ),
                     ),
                   );
                 }

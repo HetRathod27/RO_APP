@@ -69,10 +69,27 @@ async function main(technician = false) {
       address: "Test Street",
       referenceSource: "Walk-in",
     });
+    const unrelatedCustomer = await api("customers", {
+      name: "Hidden Customer",
+      phone: "9876543209",
+      city: "Surat",
+      address: "Private Road",
+    });
     const site = await api("customers/" + customer.id + "/addresses", {
       lines: "Installation Avenue",
       city: "Rajkot",
     });
+    await fetch(
+      base + "customers/" + customer.id + "/addresses/" + site.id + "/location",
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: JSON.stringify({ latitude: 22.3, longitude: 70.8 }),
+      },
+    );
     const unit = await api("ro-units", {
       addressId: site.id,
       customerId: customer.id,
@@ -80,11 +97,48 @@ async function main(technician = false) {
       color: "Blue",
       installationDate: "2026-08-01",
     });
+    const unrelatedUnit = await api("ro-units", {
+      customerId: unrelatedCustomer.id,
+      model: "Other RO",
+      color: "White",
+      installationDate: "2026-08-01",
+    });
+    if (technician) await api("catalogue/defaults", {});
     const workEmail = randomUUID() + "@example.org";
     const member = await api("technicians", {
       email: workEmail,
       password,
       name: "Field Tech",
+    });
+    const otherTech = await api("technicians", {
+      email: randomUUID() + "@example.org",
+      password,
+      name: "Other Tech",
+    });
+    const donePrior = await api("jobs", {
+      customerId: customer.id,
+      roUnitId: unit.id,
+      issueDescription: "Earlier filter check",
+      scheduledAt: new Date(Date.now() - 86400000).toISOString(),
+    });
+    await fetch(base + "jobs/" + donePrior.id + "/status", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({ status: "IN_PROGRESS" }),
+    });
+    await fetch(base + "jobs/" + donePrior.id + "/status", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({
+        status: "COMPLETED",
+        completionNotes: "Replaced pre-filter",
+      }),
     });
     await api("jobs", {
       customerId: customer.id,
@@ -92,6 +146,20 @@ async function main(technician = false) {
       issueDescription: "Check inlet",
       scheduledAt: new Date().toISOString(),
       assignedTechnicianId: member.id,
+    });
+    await api("jobs", {
+      customerId: customer.id,
+      roUnitId: unit.id,
+      issueDescription: "Second assigned task",
+      scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+      assignedTechnicianId: member.id,
+    });
+    await api("jobs", {
+      customerId: unrelatedCustomer.id,
+      roUnitId: unrelatedUnit.id,
+      issueDescription: "Unauthorized other visit",
+      scheduledAt: new Date().toISOString(),
+      assignedTechnicianId: otherTech.id,
     });
     await api("invoices", {
       customerId: customer.id,
@@ -129,7 +197,83 @@ async function main(technician = false) {
       const work = await tree();
       assert.match(work, /Installation Avenue/);
       assert.match(work, /Check inlet/);
-      assert.doesNotMatch(work, /Billing|Outstanding|Backup and recovery/);
+      assert.match(work, /Replaced pre-filter/);
+      assert.doesNotMatch(
+        work,
+        /Hidden Customer|Unauthorized other visit|Billing|Outstanding|Backup and recovery/,
+      );
+      // Verify Customers tab shows permitted customer only, no owner controls
+      await page.getByRole("button", { name: /Customers Tab/ }).first().click();
+      await pause(800);
+      await snap("technician-customers");
+      const custTree = await tree();
+      assert.match(custTree, /Demo Customer/);
+      assert.doesNotMatch(custTree, /Hidden Customer|Add Customer/);
+      // Open permitted customer profile -> check no financial/AMC/owner buttons
+      await page.locator("flt-semantics", { hasText: /Demo Customer/ }).or(page.locator("[aria-label*='Demo Customer']")).first().click();
+      await pause(800);
+      await snap("technician-customer-detail");
+      const custDetail = await tree();
+      assert.match(custDetail, /9876543201/);
+      assert.doesNotMatch(
+        custDetail,
+        /AMC and outstanding payments|Schedule job|Add address|Add Unit/,
+      );
+      await page.getByRole("button", { name: "Back" }).first().click();
+      await pause(500);
+      // Verify Services tab shows assigned work only and open job execution flow
+      await page.getByRole("button", { name: /Services Tab/ }).first().click();
+      await pause(800);
+      const jobsTree = await tree();
+      assert.match(jobsTree, /Check inlet/);
+      assert.doesNotMatch(jobsTree, /Unauthorized other visit|New Job/);
+      await page.locator("flt-semantics", { hasText: /Check inlet/ }).or(page.locator("[aria-label*='Check inlet']")).first().click();
+      await pause(800);
+      await snap("technician-job-detail");
+      const jobDetailTree = await tree();
+      assert.match(jobDetailTree, /Directions/);
+      assert.match(jobDetailTree, /Previous service history/);
+      assert.match(jobDetailTree, /Replaced pre-filter/);
+      assert.doesNotMatch(
+        jobDetailTree,
+        /Record income|Create receipt|Cancel Job|Assign Technician/,
+      );
+      // Start -> Complete with activity and TDS component update
+      await page.getByRole("button", { name: /Start Service/ }).first().click();
+      await pause(800);
+      await page.getByRole("button", { name: /Complete Service/ }).first().click();
+      await pause(800);
+      await page.getByRole("checkbox", { name: /General cleaning/ }).first().click();
+      await pause(200);
+      await page.getByRole("textbox", { name: /TDS/ }).first().click();
+      await page.keyboard.insertText("42");
+      await page.getByRole("button", { name: /Complete Service/ }).last().click();
+      await pause(1000);
+      const completedTree = await tree();
+      assert.match(completedTree, /Service completed/);
+      assert.match(completedTree, /General cleaning/);
+      await page.getByRole("button", { name: "Back" }).first().click();
+      await pause(500);
+      // Request reschedule on second assigned job
+      await page.locator("flt-semantics", { hasText: /Second assigned task/ }).or(page.locator("[aria-label*='Second assigned task']")).first().click();
+      await pause(700);
+      await page.getByRole("button", { name: /Request Reschedule/ }).first().click();
+      await pause(400);
+      await page.getByRole("textbox", { name: /Enter detailed reason/ }).click();
+      await pause(150);
+      await page.keyboard.insertText("Customer asked tomorrow");
+      await page.getByRole("button", { name: /Submit Request/ }).first().click();
+      await pause(900);
+      assert.match(await tree(), /Waiting for business owner/);
+      // Blocked owner URL must redirect back to /dashboard
+      await page.goto(origin + "/#/invoices");
+      await page.waitForSelector("flutter-view", { timeout: 40000 });
+      await pause(2000);
+      if (await semantics.count()) await semantics.evaluate((el) => el.click());
+      await pause(800);
+      const afterBlockedRoute = await tree();
+      assert.match(afterBlockedRoute, /Assigned visits/);
+      assert.doesNotMatch(afterBlockedRoute, /Billing|Outstanding/);
       assert.equal(failures.length, 0);
       console.log("Technician Chrome QA passed");
       return;
@@ -142,7 +286,7 @@ async function main(technician = false) {
       await pause(650);
     };
     await check(/Home Tab/);
-    await check(/Service visits today 1/);
+    await check(/Service visits today 3/);
     assert.match(await tree(), /Recent visit activity/);
     assert.match(await page.locator("body").ariaSnapshot(), /Outstanding.*250/);
     for (const tab of ["Customers", "Services", "Billing", "More"]) {

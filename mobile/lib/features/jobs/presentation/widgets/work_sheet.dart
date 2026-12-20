@@ -86,6 +86,9 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
                 padding: const EdgeInsets.only(top: 12),
                 child: TextFormField(
                   initialValue: job.components[type],
+                  keyboardType: type == 'TDS'
+                      ? TextInputType.number
+                      : TextInputType.text,
                   decoration: InputDecoration(labelText: context.tr(type)),
                   maxLength: 90,
                   onChanged: (v) => changes[type] = v.trim(),

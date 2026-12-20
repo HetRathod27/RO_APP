@@ -157,6 +157,7 @@ class CustomerDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gu = Localizations.localeOf(context).languageCode == 'gu';
+    final isOwner = ref.watch(authProvider).isOwner;
     final customerAsync = ref.watch(customerDetailProvider(customerId));
     final archived = customerAsync.value?.isArchived;
     final unitsAsync = ref.watch(roUnitsByCustomerProvider(customerId));
@@ -166,6 +167,7 @@ class CustomerDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(context.tr('ui_customer_details')),
         leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           icon: const Icon(Icons.arrow_back),
           onPressed: () {
             if (context.canPop()) {
@@ -176,11 +178,12 @@ class CustomerDetailScreen extends ConsumerWidget {
           },
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => context.push('/customers/$customerId/edit'),
-          ),
-          if (archived != null)
+          if (isOwner)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.push('/customers/$customerId/edit'),
+            ),
+          if (isOwner && archived != null)
             IconButton(
               tooltip: archived
                   ? (gu ? 'ગ્રાહક પુનઃસ્થાપિત કરો' : 'Restore customer')
@@ -346,7 +349,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
 
-                if (customer.referenceSource != null)
+                if (isOwner && customer.referenceSource != null)
                   ListTile(
                     title: Text(context.tr(customer.referenceSource!)),
                     subtitle: Text(
@@ -356,15 +359,16 @@ class CustomerDetailScreen extends ConsumerWidget {
                       ].whereType<String>().join(' · '),
                     ),
                   ),
-                ListTile(
-                  leading: const Icon(Icons.add_location_alt_outlined),
-                  title: Text(
-                    Localizations.localeOf(context).languageCode == 'gu'
-                        ? 'સરનામું ઉમેરો'
-                        : 'Add address',
+                if (isOwner)
+                  ListTile(
+                    leading: const Icon(Icons.add_location_alt_outlined),
+                    title: Text(
+                      Localizations.localeOf(context).languageCode == 'gu'
+                          ? 'સરનામું ઉમેરો'
+                          : 'Add address',
+                    ),
+                    onTap: () => _addSite(context, ref),
                   ),
-                  onTap: () => _addSite(context, ref),
-                ),
                 for (final a in customer.sites)
                   ListTile(
                     title: Text(
@@ -448,15 +452,23 @@ class CustomerDetailScreen extends ConsumerWidget {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.near_me_outlined),
-                            onPressed: () => Navigator.push(
+                            icon: const Icon(Icons.directions_outlined),
+                            onPressed: () => external(
                               context,
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    FieldReport(nearby: true, site: a),
-                              ),
+                              "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
                             ),
                           ),
+                          if (isOwner)
+                            IconButton(
+                              icon: const Icon(Icons.near_me_outlined),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      FieldReport(nearby: true, site: a),
+                                ),
+                              ),
+                            ),
                         ],
                       ],
                     ),
@@ -471,130 +483,135 @@ class CustomerDetailScreen extends ConsumerWidget {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(customer.email!),
                   ),
-                // Fast Action Buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppButton(
-                        text: gu ? 'સેવા ગોઠવો' : 'Schedule job',
-                        icon: Icons.calendar_today_rounded,
-                        onPressed: () =>
-                            context.push('/jobs/create?customerId=$customerId'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppButton(
-                        text: gu ? 'યાદી' : 'Reminder',
-                        icon: Icons.notifications_outlined,
-                        variant: AppButtonVariant.secondary,
-                        onPressed: () => context.push(
-                          '/reminders/new?customerId=$customerId',
+                if (isOwner) ...[
+                  // Fast Action Buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          text: gu ? 'સેવા ગોઠવો' : 'Schedule job',
+                          icon: Icons.calendar_today_rounded,
+                          onPressed: () => context.push(
+                            '/jobs/create?customerId=$customerId',
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.receipt_long_outlined),
-                  title: Text(
-                    gu
-                        ? 'સેવા કરાર અને બાકી રકમ'
-                        : 'AMC and outstanding payments',
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppButton(
+                          text: gu ? 'યાદી' : 'Reminder',
+                          icon: Icons.notifications_outlined,
+                          variant: AppButtonVariant.secondary,
+                          onPressed: () => context.push(
+                            '/reminders/new?customerId=$customerId',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    final records = (
-                      ref
-                          .read(amcRepositoryProvider)
-                          .getContracts(customerId: customerId),
-                      ref
-                          .read(billingRepositoryProvider)
-                          .getInvoices(customerId: customerId),
-                    ).wait;
-                    showModalBottomSheet<void>(
-                      context: context,
-                      showDragHandle: true,
-                      builder: (sheet) => SafeArea(
-                        child: FutureBuilder(
-                          future: records,
-                          builder: (ctx, snapshot) {
-                            if (snapshot.hasError) {
-                              return ListTile(
-                                title: Text(
-                                  gu
-                                      ? 'ફરી પ્રયાસ કરો'
-                                      : 'Could not load records. Try again.',
-                                ),
-                              );
-                            }
-                            if (!snapshot.hasData) {
-                              return const Center(
-                                child: CircularProgressIndicator(),
-                              );
-                            }
-                            final (contracts, invoices) = snapshot.data!;
-                            final due = invoices.where(
-                              (invoice) => invoice.balancePaise > 0,
-                            );
-                            return ListView(
-                              shrinkWrap: true,
-                              children: [
-                                ListTile(
-                                  title: Text(gu ? 'બાકી રકમ' : 'Outstanding'),
-                                  trailing: Text(
-                                    CurrencyFormatter.formatPaise(
-                                      due.fold<int>(
-                                        0,
-                                        (total, i) => total + i.balancePaise,
-                                      ),
-                                    ),
+                  const SizedBox(height: 24),
+
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.receipt_long_outlined),
+                    title: Text(
+                      gu
+                          ? 'સેવા કરાર અને બાકી રકમ'
+                          : 'AMC and outstanding payments',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      final records = (
+                        ref
+                            .read(amcRepositoryProvider)
+                            .getContracts(customerId: customerId),
+                        ref
+                            .read(billingRepositoryProvider)
+                            .getInvoices(customerId: customerId),
+                      ).wait;
+                      showModalBottomSheet<void>(
+                        context: context,
+                        showDragHandle: true,
+                        builder: (sheet) => SafeArea(
+                          child: FutureBuilder(
+                            future: records,
+                            builder: (ctx, snapshot) {
+                              if (snapshot.hasError) {
+                                return ListTile(
+                                  title: Text(
+                                    gu
+                                        ? 'ફરી પ્રયાસ કરો'
+                                        : 'Could not load records. Try again.',
                                   ),
-                                ),
-                                for (final invoice in due)
+                                );
+                              }
+                              if (!snapshot.hasData) {
+                                return const Center(
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+                              final (contracts, invoices) = snapshot.data!;
+                              final due = invoices.where(
+                                (invoice) => invoice.balancePaise > 0,
+                              );
+                              return ListView(
+                                shrinkWrap: true,
+                                children: [
                                   ListTile(
-                                    title: Text(invoice.invoiceNumber),
+                                    title: Text(
+                                      gu ? 'બાકી રકમ' : 'Outstanding',
+                                    ),
                                     trailing: Text(
                                       CurrencyFormatter.formatPaise(
-                                        invoice.balancePaise,
+                                        due.fold<int>(
+                                          0,
+                                          (total, i) => total + i.balancePaise,
+                                        ),
                                       ),
                                     ),
-                                    onTap: () {
-                                      Navigator.pop(sheet);
-                                      context.push('/invoices/${invoice.id}');
-                                    },
                                   ),
-                                const Divider(),
-                                if (contracts.isEmpty)
-                                  ListTile(
-                                    title: Text(
-                                      gu ? 'કોઈ કરાર નથી' : 'No contracts',
+                                  for (final invoice in due)
+                                    ListTile(
+                                      title: Text(invoice.invoiceNumber),
+                                      trailing: Text(
+                                        CurrencyFormatter.formatPaise(
+                                          invoice.balancePaise,
+                                        ),
+                                      ),
+                                      onTap: () {
+                                        Navigator.pop(sheet);
+                                        context.push('/invoices/${invoice.id}');
+                                      },
                                     ),
-                                  ),
-                                for (final a in contracts)
-                                  ListTile(
-                                    title: Text(
-                                      'AMC · ${DateFormatter.formatDate(a.endDate)}',
+                                  const Divider(),
+                                  if (contracts.isEmpty)
+                                    ListTile(
+                                      title: Text(
+                                        gu ? 'કોઈ કરાર નથી' : 'No contracts',
+                                      ),
                                     ),
-                                    subtitle: Text(
-                                      '${a.remainingVisits} ${gu ? "મુલાકાત બાકી" : "visits remaining"}',
+                                  for (final a in contracts)
+                                    ListTile(
+                                      title: Text(
+                                        'AMC · ${DateFormatter.formatDate(a.endDate)}',
+                                      ),
+                                      subtitle: Text(
+                                        '${a.remainingVisits} ${gu ? "મુલાકાત બાકી" : "visits remaining"}',
+                                      ),
+                                      onTap: () {
+                                        Navigator.pop(sheet);
+                                        context.push('/amc/${a.id}');
+                                      },
                                     ),
-                                    onTap: () {
-                                      Navigator.pop(sheet);
-                                      context.push('/amc/${a.id}');
-                                    },
-                                  ),
-                              ],
-                            );
-                          },
+                                ],
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                      );
+                    },
+                  ),
+                ],
                 if (customer.history.isNotEmpty)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
@@ -631,12 +648,13 @@ class CustomerDetailScreen extends ConsumerWidget {
                         color: AppColors.textPrimary,
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => context.push(
-                        '/ro-units/create?customerId=$customerId',
+                    if (isOwner)
+                      TextButton(
+                        onPressed: () => context.push(
+                          '/ro-units/create?customerId=$customerId',
+                        ),
+                        child: Text(context.tr('ui_add_unit')),
                       ),
-                      child: Text(context.tr('ui_add_unit')),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 8),

@@ -20,13 +20,31 @@ class JobModel {
   final String? customerName;
   final String? customerPhone;
   final String? customerAddress;
+  final String? siteId;
   final String? destination;
   final String? thumbnailId;
   final String? previousVisit;
   final bool hasSchedule;
   final String? unitBrand;
   final String? unitModel;
+  final String? unitColor;
+  final String? unitGeyserType;
+  final int? unitCapacityLitres;
+  final String? unitSerialNumber;
+  final String? completionNotes;
   final String? technicianName;
+  final List<Map<String, dynamic>> previousVisits;
+  final List<Map<String, dynamic>> activities;
+
+  String get unitSummary => [
+    unitBrand,
+    category,
+    if (category == 'RO') unitModel,
+    if (category == 'RO') unitColor,
+    if (category == 'SOLAR' && unitCapacityLitres != null)
+      '$unitCapacityLitres L',
+    if (category == 'GEYSER') unitGeyserType,
+  ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
 
   final List<JobPartUsageModel> partsUsed;
   final List<JobStatusHistoryModel> statusHistory;
@@ -51,13 +69,21 @@ class JobModel {
     this.customerName,
     this.customerPhone,
     this.customerAddress,
+    this.siteId,
     this.destination,
     this.previousVisit,
     this.thumbnailId,
     this.hasSchedule = true,
     this.unitBrand,
     this.unitModel,
+    this.unitColor,
+    this.unitGeyserType,
+    this.unitCapacityLitres,
+    this.unitSerialNumber,
+    this.completionNotes,
     this.technicianName,
+    this.previousVisits = const [],
+    this.activities = const [],
     this.partsUsed = const [],
     this.statusHistory = const [],
     this.scheduleHistory = const [],
@@ -165,6 +191,7 @@ class JobModel {
       customerName: cName,
       customerPhone: cPhone,
       customerAddress: cAddress,
+      siteId: site?['id']?.toString(),
       hasSchedule: json['scheduledAt'] != null || json['scheduledDate'] != null,
       destination: site?['latitude'] != null && site?['longitude'] != null
           ? "${site!['latitude']},${site['longitude']}"
@@ -174,7 +201,20 @@ class JobModel {
       thumbnailId: photos?.firstOrNull?['id'],
       unitBrand: uBrand,
       unitModel: uModel,
+      unitColor: json['roUnit']?['color']?.toString(),
+      unitGeyserType: json['roUnit']?['geyserType']?.toString(),
+      unitCapacityLitres: json['roUnit']?['capacityLitres'] as int?,
+      unitSerialNumber: json['roUnit']?['serialNumber']?.toString(),
+      completionNotes: json['completionNotes']?.toString(),
       technicianName: tName,
+      previousVisits: [
+        for (final row in history ?? const [])
+          if (row is Map) Map<String, dynamic>.from(row),
+      ],
+      activities: [
+        for (final row in (json['activities'] as List? ?? const []))
+          if (row is Map) Map<String, dynamic>.from(row),
+      ],
       partsUsed: parts,
       statusHistory: sHistory,
       scheduleHistory: schHistory,

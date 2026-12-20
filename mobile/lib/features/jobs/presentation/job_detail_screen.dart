@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import '../../../app/localization/app_localization.dart';
 import '../../customers/providers/customers_provider.dart';
+import '../../reports/field_reports.dart';
+import '../../ro_units/presentation/product_photos.dart';
 import '../../ro_units/providers/ro_units_provider.dart';
 import '../../amc/providers/amc_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -144,6 +148,58 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(gu ? 'ચુકવણી નોંધાઈ' : 'Payment recorded')),
       );
+    }
+  }
+
+  Future<void> _captureSiteLocation(String customerId, String siteId) async {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    try {
+      final pos = await locate();
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(gu ? 'સ્થાન સાચવવું?' : 'Save this location?'),
+          content: Text('± ${pos.accuracy.round()} m'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(gu ? 'સાચવો' : 'Save'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await ref
+          .read(apiClientProvider)
+          .patch(
+            '/customers/$customerId/addresses/$siteId/location',
+            data: {
+              'latitude': pos.latitude,
+              'longitude': pos.longitude,
+              'accuracyMeters': pos.accuracy,
+            },
+          );
+      if (!mounted) return;
+      ref.invalidate(jobDetailProvider(widget.jobId));
+      ref.invalidate(assignedVisitsProvider);
+      ref.invalidate(customerDetailProvider(customerId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(gu ? 'સ્થાન સાચવ્યું' : 'Location saved'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.tr('ui_retry'))));
+      }
     }
   }
 
@@ -386,11 +442,144 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                           label: context.tr('ui_address'),
                           value: job.customerAddress!,
                         ),
-                      if (job.unitBrand != null)
+                      if (job.destination != null || job.siteId != null) ...[
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (job.destination != null)
+                              OutlinedButton.icon(
+                                icon: const Icon(
+                                  Icons.directions_outlined,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  Localizations.localeOf(
+                                            context,
+                                          ).languageCode ==
+                                          'gu'
+                                      ? 'દિશાઓ'
+                                      : 'Directions',
+                                ),
+                                onPressed: () => external(
+                                  context,
+                                  'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(job.destination!)}',
+                                ),
+                              ),
+                            if (job.siteId != null)
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.my_location, size: 16),
+                                label: Text(
+                                  Localizations.localeOf(
+                                            context,
+                                          ).languageCode ==
+                                          'gu'
+                                      ? 'GPS સાચવો'
+                                      : 'Save GPS',
+                                ),
+                                onPressed: () => _captureSiteLocation(
+                                  job.customerId,
+                                  job.siteId!,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      if (job.unitBrand != null || job.unitSummary.isNotEmpty)
                         _DetailItem(
                           label: context.tr('ui_ro_purifier'),
-                          value: '${job.unitBrand} ${job.unitModel ?? ""}',
+                          value: job.unitSummary.isNotEmpty
+                              ? job.unitSummary
+                              : '${job.unitBrand ?? ''} ${job.unitModel ?? ''}'
+                                    .trim(),
                         ),
+                      if (job.unitSerialNumber != null)
+                        _DetailItem(
+                          label: context.tr('ui_serial_number'),
+                          value: job.unitSerialNumber!,
+                        ),
+                      if (job.components.isNotEmpty)
+                        _DetailItem(
+                          label:
+                              Localizations.localeOf(context).languageCode ==
+                                  'gu'
+                              ? 'ઘટકો'
+                              : 'Components',
+                          value: job.components.entries
+                              .map((e) => '${context.tr(e.key)}: ${e.value}')
+                              .join(', '),
+                        ),
+                      if (job.roUnitId != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            if (job.thumbnailId != null) ...[
+                              _JobProductThumbnail(
+                                path:
+                                    '/products/${job.roUnitId}/photos/${job.thumbnailId}/thumb',
+                              ),
+                              const SizedBox(width: 10),
+                            ],
+                            Expanded(
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  OutlinedButton.icon(
+                                    icon: const Icon(
+                                      Icons.photo_camera_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      Localizations.localeOf(
+                                                context,
+                                              ).languageCode ==
+                                              'gu'
+                                          ? 'ફોટા'
+                                          : 'Photos',
+                                    ),
+                                    onPressed: () async {
+                                      await Navigator.push(
+                                        context,
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => ProductPhotos(
+                                            product: job.roUnitId!,
+                                          ),
+                                        ),
+                                      );
+                                      if (mounted) {
+                                        ref.invalidate(
+                                          jobDetailProvider(widget.jobId),
+                                        );
+                                        ref.invalidate(assignedVisitsProvider);
+                                      }
+                                    },
+                                  ),
+                                  OutlinedButton.icon(
+                                    icon: const Icon(
+                                      Icons.info_outline,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      Localizations.localeOf(
+                                                context,
+                                              ).languageCode ==
+                                              'gu'
+                                          ? 'ઉત્પાદન'
+                                          : 'Product details',
+                                    ),
+                                    onPressed: () => context.push(
+                                      '/ro-units/${job.roUnitId}',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       _DetailItem(
                         label: context.tr('ui_scheduled_time'),
                         value: job.hasSchedule
@@ -412,6 +601,91 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+
+                if (job.activities.isNotEmpty ||
+                    (job.completionNotes != null &&
+                        job.completionNotes!.isNotEmpty)) ...[
+                  Text(
+                    Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'થયેલ કામ'
+                        : 'Recorded work',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final a in job.activities)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              '• ${(Localizations.localeOf(context).languageCode == 'gu' ? a['nameGuSnapshot'] ?? a['nameSnapshot'] : a['nameSnapshot']) ?? ''}',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        if (job.completionNotes != null &&
+                            job.completionNotes!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              job.completionNotes!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+
+                if (job.previousVisits.isNotEmpty) ...[
+                  Text(
+                    Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'અગાઉની સેવાઓ'
+                        : 'Previous service history',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  AppCard(
+                    child: Column(
+                      children: [
+                        for (final prev in job.previousVisits)
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              (prev['completionNotes'] ??
+                                      prev['issueDescription'] ??
+                                      '')
+                                  .toString(),
+                            ),
+                            subtitle: prev['updatedAt'] != null
+                                ? Text(
+                                    DateFormatter.formatDateTime(
+                                      DateTime.tryParse(
+                                        prev['updatedAt'].toString(),
+                                      )?.toLocal(),
+                                    ),
+                                  )
+                                : null,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
 
                 if (isOwner && job.status != 'CANCELLED')
                   TextButton.icon(
@@ -826,6 +1100,55 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _JobProductThumbnail extends ConsumerStatefulWidget {
+  final String path;
+  const _JobProductThumbnail({required this.path});
+
+  @override
+  ConsumerState<_JobProductThumbnail> createState() =>
+      _JobProductThumbnailState();
+}
+
+class _JobProductThumbnailState extends ConsumerState<_JobProductThumbnail> {
+  late Future<Response<Uint8List>> image = _load();
+
+  Future<Response<Uint8List>> _load() => ref
+      .read(apiClientProvider)
+      .dio
+      .get<Uint8List>(
+        widget.path,
+        options: Options(responseType: ResponseType.bytes),
+      );
+
+  @override
+  void didUpdateWidget(_JobProductThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.path != oldWidget.path) {
+      image = _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: 52,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: FutureBuilder<Response<Uint8List>>(
+          future: image,
+          builder: (context, snapshot) => snapshot.hasData
+              ? Image.memory(
+                  snapshot.data!.data!,
+                  fit: BoxFit.cover,
+                  cacheWidth: 156,
+                )
+              : const Icon(Icons.image_outlined),
+        ),
       ),
     );
   }

@@ -6,6 +6,9 @@ class ROUnitModel {
   final String customerId;
   final String? addressId, roModelId, replacesId;
   final String status;
+  final String? primaryPhotoId;
+  final String? siteAddress;
+  final Map<String, String> components;
   String get displayName => [
     brand,
     category,
@@ -37,6 +40,9 @@ class ROUnitModel {
     this.roModelId,
     this.replacesId,
     this.status = 'ACTIVE',
+    this.primaryPhotoId,
+    this.siteAddress,
+    this.components = const {},
     this.color,
     this.geyserType,
     this.capacityLitres,
@@ -58,6 +64,16 @@ class ROUnitModel {
       cPhone = json['customer']['phone']?.toString();
     }
 
+    final photos = json['photos'] as List?;
+    final site = json['site'] as Map?;
+    final siteText = [
+      site?['label'],
+      site?['lines'],
+      site?['area'],
+      site?['city'],
+      site?['pincode'],
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(', ');
+
     return ROUnitModel(
       history: [
         for (final row in json['serviceJobs'] as List? ?? const [])
@@ -68,6 +84,14 @@ class ROUnitModel {
       addressId: json['addressId']?.toString(),
       roModelId: json['roModelId']?.toString(),
       status: json['status']?.toString() ?? 'ACTIVE',
+      primaryPhotoId: photos?.firstOrNull?['id']?.toString(),
+      siteAddress: siteText.isEmpty ? null : siteText,
+      components: {
+        for (final row in (json['components'] as List? ?? const []))
+          if (row is Map)
+            row['type'].toString(): (row['identifier'] ?? row['value'])
+                .toString(),
+      },
       category: json['category']?.toString() ?? 'RO',
       color: json['color']?.toString(),
       capacityLitres: json['capacityLitres'] as int?,

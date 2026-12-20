@@ -1,4 +1,5 @@
 import '../../../app/localization/app_localization.dart';
+import '../../auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'product_photos.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +38,8 @@ class ROUnitDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unitAsync = ref.watch(roUnitDetailProvider(unitId));
+    final isOwner = ref.watch(authProvider).isOwner;
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -52,10 +55,11 @@ class ROUnitDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.archive_outlined, color: AppColors.error),
-            onPressed: () => _archiveUnit(context, ref),
-          ),
+          if (isOwner)
+            IconButton(
+              icon: const Icon(Icons.archive_outlined, color: AppColors.error),
+              onPressed: () => _archiveUnit(context, ref),
+            ),
         ],
       ),
       body: unitAsync.when(
@@ -114,6 +118,28 @@ class ROUnitDetailScreen extends ConsumerWidget {
                       ),
                       const Divider(height: 24),
                       _DetailRow(
+                        label: context.tr('category'),
+                        value: unit.category == 'RO'
+                            ? 'RO'
+                            : context.tr(unit.category.toLowerCase()),
+                      ),
+                      if (unit.category == 'RO' && unit.color != null)
+                        _DetailRow(
+                          label: context.tr('colour'),
+                          value: unit.color!,
+                        ),
+                      if (unit.category == 'SOLAR' &&
+                          unit.capacityLitres != null)
+                        _DetailRow(
+                          label: context.tr('capacity'),
+                          value: '${unit.capacityLitres} L',
+                        ),
+                      if (unit.category == 'GEYSER' && unit.geyserType != null)
+                        _DetailRow(
+                          label: context.tr('category'),
+                          value: context.tr(unit.geyserType!.toLowerCase()),
+                        ),
+                      _DetailRow(
                         label: context.tr('ui_serial_number'),
                         value: unit.serialNumber ?? 'Not specified',
                       ),
@@ -121,10 +147,17 @@ class ROUnitDetailScreen extends ConsumerWidget {
                         label: context.tr('ui_installation_date'),
                         value: DateFormatter.formatDate(unit.installationDate),
                       ),
-                      if (unit.address != null)
+                      if (unit.siteAddress != null || unit.address != null)
                         _DetailRow(
                           label: context.tr('ui_installation_location'),
-                          value: unit.address!,
+                          value: unit.siteAddress ?? unit.address!,
+                        ),
+                      if (unit.components.isNotEmpty)
+                        _DetailRow(
+                          label: gu ? 'ઘટકો' : 'Components',
+                          value: unit.components.entries
+                              .map((e) => '${context.tr(e.key)}: ${e.value}')
+                              .join(', '),
                         ),
                       if (unit.notes != null)
                         _DetailRow(
@@ -135,16 +168,23 @@ class ROUnitDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ProductPhotos(product: unitId),
+                    ),
+                  ),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(gu ? 'ઉત્પાદન ફોટા' : 'Product photos'),
+                ),
                 const SizedBox(height: 20),
 
                 if (unit.history.isNotEmpty)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    title: Text(
-                      Localizations.localeOf(context).languageCode == 'gu'
-                          ? 'છેલ્લી સેવાઓ'
-                          : 'Recent services',
-                    ),
+                    title: Text(gu ? 'છેલ્લી સેવાઓ' : 'Recent services'),
                     children: [
                       for (final visit in unit.history)
                         ListTile(
@@ -161,14 +201,15 @@ class ROUnitDetailScreen extends ConsumerWidget {
                         ),
                     ],
                   ),
-                // Fast Action: Schedule job for this unit
-                AppButton(
-                  text: context.tr('ui_schedule_service_for_this_unit'),
-                  icon: Icons.calendar_today_rounded,
-                  onPressed: () => context.push(
-                    '/jobs/create?customerId=${unit.customerId}&roUnitId=${unit.id}',
+                // Fast Action: Schedule job for this unit (Owner only)
+                if (isOwner)
+                  AppButton(
+                    text: context.tr('ui_schedule_service_for_this_unit'),
+                    icon: Icons.calendar_today_rounded,
+                    onPressed: () => context.push(
+                      '/jobs/create?customerId=${unit.customerId}&roUnitId=${unit.id}',
+                    ),
                   ),
-                ),
               ],
             ),
           );

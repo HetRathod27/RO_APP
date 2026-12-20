@@ -138,7 +138,13 @@ void main() {
         'customerId': 'c',
         'customer': {'address': 'Office'},
         'roUnit': {
+          'category': 'RO',
+          'brand': 'Sterling',
+          'model': 'Prime',
+          'color': 'White',
+          'serialNumber': 'SN-1',
           'site': {
+            'id': 'site-1',
             'lines': 'Workshop',
             'city': 'Rajkot',
             'latitude': 22.3,
@@ -151,7 +157,18 @@ void main() {
             {'issueDescription': 'Filter'},
           ],
         },
+        'activities': [
+          {
+            'nameSnapshot': 'General cleaning',
+            'nameGuSnapshot': 'સામાન્ય સફાઈ',
+          },
+        ],
       });
+      expect(job.siteId, 'site-1');
+      expect(job.unitSummary, 'Sterling · RO · Prime · White');
+      expect(job.unitSerialNumber, 'SN-1');
+      expect(job.previousVisits.length, 1);
+      expect(job.activities.length, 1);
       expect(job.customerAddress, 'Workshop, Rajkot');
       expect(job.destination, '22.3,70.8');
       expect(job.thumbnailId, 'primary');
@@ -351,16 +368,17 @@ void main() {
           '/dashboard',
           '/jobs',
           '/jobs/job12345',
+          '/customers',
+          '/customers/customer',
+          '/ro-units/unit',
+          '/settings',
           if (role == 'OWNER') ...[
             '/login',
             '/register',
             '/jobs/create?customerId=customer',
             '/jobs/calendar',
-            '/customers',
-            '/customers/customer',
             '/customers/create',
             '/customers/customer/edit',
-            '/ro-units/unit',
             '/ro-units/create?customerId=customer',
             '/ro-units/unit/edit?customerId=customer',
             '/technicians',
@@ -374,7 +392,6 @@ void main() {
             '/reminders',
             '/reminders/create',
             '/more',
-            '/settings',
           ],
         ]) {
           router.go(path);
@@ -399,4 +416,69 @@ void main() {
       });
     }
   }
+  testWidgets('technician UI hides owner controls and blocks owner routes', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(FixtureClient()),
+        authProvider.overrideWith(() => SignedIn('TECHNICIAN')),
+      ],
+    );
+    addTearDown(container.dispose);
+    final router = container.read(routerProvider);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const SterlingROApp(),
+      ),
+    );
+    await container.read(localeProvider.notifier).setLocale('en');
+    await tester.pumpAndSettle();
+    expect(find.text('Billing'), findsNothing);
+    expect(find.text('More'), findsNothing);
+    expect(find.text('Customers'), findsOneWidget);
+    for (final blocked in [
+      '/invoices',
+      '/invoices/create',
+      '/invoices/invoice',
+      '/more',
+      '/technicians',
+      '/technicians/create',
+      '/amc',
+      '/amc/contract',
+      '/reminders',
+      '/reminders/new',
+      '/jobs/create',
+      '/jobs/calendar',
+      '/customers/create',
+      '/customers/customer/edit',
+      '/ro-units/create?customerId=customer',
+      '/ro-units/unit/edit?customerId=customer',
+    ]) {
+      router.go(blocked);
+      await tester.pumpAndSettle();
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        '/dashboard',
+        reason: 'Expected $blocked to redirect technician to /dashboard',
+      );
+    }
+    router.go('/customers');
+    await tester.pumpAndSettle();
+    expect(find.text('Ravi Patel'), findsOneWidget);
+    expect(find.text('Add Customer'), findsNothing);
+    expect(find.byIcon(Icons.archive_outlined), findsNothing);
+    router.go('/customers/customer');
+    await tester.pumpAndSettle();
+    expect(find.text('AMC and outstanding payments'), findsNothing);
+    expect(find.text('Schedule job'), findsNothing);
+    expect(find.text('Add address'), findsNothing);
+    expect(find.byIcon(Icons.near_me_outlined), findsNothing);
+    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    router.go('/ro-units/unit');
+    await tester.pumpAndSettle();
+    expect(find.text('Schedule Service for this Unit'), findsNothing);
+    expect(find.byIcon(Icons.archive_outlined), findsNothing);
+  });
 }

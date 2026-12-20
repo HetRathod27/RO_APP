@@ -31,16 +31,26 @@ class AppShell extends ConsumerWidget {
         body: navigationShell,
         bottomNavigationBar: ref.watch(authProvider).isTechnician
             ? BottomNavigationBar(
-                currentIndex: navigationShell.currentIndex == 1 ? 1 : 0,
+                currentIndex: navigationShell.currentIndex.clamp(0, 2),
                 onTap: _onItemTapped,
+                type: BottomNavigationBarType.fixed,
+                selectedItemColor: AppColors.primary,
+                unselectedItemColor: AppColors.textTertiary,
                 items: [
                   BottomNavigationBarItem(
                     icon: const Icon(Icons.home_outlined),
+                    activeIcon: const Icon(Icons.home),
                     label: loc.translate("nav_dashboard"),
                   ),
                   BottomNavigationBarItem(
                     icon: const Icon(Icons.build_outlined),
+                    activeIcon: const Icon(Icons.build),
                     label: loc.translate("nav_jobs"),
+                  ),
+                  BottomNavigationBarItem(
+                    icon: const Icon(Icons.people_outline),
+                    activeIcon: const Icon(Icons.people),
+                    label: loc.translate("nav_customers"),
                   ),
                 ],
               )

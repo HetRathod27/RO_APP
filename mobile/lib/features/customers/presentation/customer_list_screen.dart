@@ -7,6 +7,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/loading_indicator.dart';
 import '../../../app/localization/app_localization.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../providers/customers_provider.dart';
 import '../models/customer_model.dart';
 
@@ -82,6 +83,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
       busy = ended = failed = false;
     });
     final archived = ref.watch(archivedProvider);
+    final isOwner = ref.watch(authProvider).isOwner;
     final customersAsync = ref.watch(customersListProvider);
 
     return Scaffold(
@@ -89,25 +91,28 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
       appBar: AppBar(
         title: Text(context.tr('customers_title')),
         actions: [
-          IconButton(
-            tooltip: context.tr('archive_filter'),
-            icon: Icon(archived ? Icons.archive : Icons.archive_outlined),
-            onPressed: () => ref.read(archivedProvider.notifier).toggle(),
-          ),
+          if (isOwner)
+            IconButton(
+              tooltip: context.tr('archive_filter'),
+              icon: Icon(archived ? Icons.archive : Icons.archive_outlined),
+              onPressed: () => ref.read(archivedProvider.notifier).toggle(),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
             onPressed: () => ref.refresh(customersListProvider),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.person_add_rounded),
-        label: Text(context.tr('add_customer')),
-        onPressed: () => context.push('/customers/create'),
-      ),
+      floatingActionButton: !isOwner
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.person_add_rounded),
+              label: Text(context.tr('add_customer')),
+              onPressed: () => context.push('/customers/create'),
+            ),
       body: Column(
         children: [
           // Search input bar
@@ -179,9 +184,16 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                       subtitle:
                           ref.watch(customerSearchQueryProvider).isNotEmpty
                           ? 'Try adjusting your search query.'
-                          : 'Start by registering your first customer.',
-                      actionText: context.tr('add_customer'),
-                      onAction: () => context.push('/customers/create'),
+                          : isOwner
+                          ? 'Start by registering your first customer.'
+                          : (Localizations.localeOf(context).languageCode ==
+                                    'gu'
+                                ? 'તમને સોંપેલ મુલાકાતોના ગ્રાહકો અહીં દેખાશે.'
+                                : 'Customers from your assigned visits will appear here.'),
+                      actionText: isOwner ? context.tr('add_customer') : null,
+                      onAction: isOwner
+                          ? () => context.push('/customers/create')
+                          : null,
                     );
                   }
 

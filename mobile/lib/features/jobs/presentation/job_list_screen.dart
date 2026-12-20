@@ -193,7 +193,16 @@ class JobListScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  DateFormatter.formatDateTime(job.scheduledAt),
+                                  job.hasSchedule
+                                      ? DateFormatter.formatDateTime(
+                                          job.scheduledAt,
+                                        )
+                                      : (Localizations.localeOf(
+                                                  context,
+                                                ).languageCode ==
+                                                'gu'
+                                            ? 'સમય નક્કી નથી'
+                                            : 'Unscheduled'),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,

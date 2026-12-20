@@ -36,8 +36,8 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final routerProvider = Provider<GoRouter>((ref) {
   final authNotifier = ValueNotifier<int>(0);
   ref.onDispose(authNotifier.dispose);
-  ref.listen<bool>(
-    authProvider.select((s) => s.isAuthenticated),
+  ref.listen<(bool, String?)>(
+    authProvider.select((s) => (s.isAuthenticated, s.user?.role)),
     (_, _) => authNotifier.value++,
   );
 
@@ -55,6 +55,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authProvider);
       if (!auth.isLoading && !auth.isAuthenticated) {
         return '/login';
+      }
+      if (auth.isAuthenticated && auth.isTechnician) {
+        final allowed =
+            location == '/dashboard' ||
+            location == '/jobs' ||
+            location == '/customers' ||
+            location == '/settings' ||
+            (location.startsWith('/jobs/') &&
+                location != '/jobs/create' &&
+                location != '/jobs/calendar') ||
+            (location.startsWith('/customers/') &&
+                location != '/customers/create' &&
+                !location.endsWith('/edit')) ||
+            (location.startsWith('/ro-units/') &&
+                location != '/ro-units/create' &&
+                !location.endsWith('/edit'));
+        if (!allowed) {
+          return '/dashboard';
+        }
       }
       return null;
     },

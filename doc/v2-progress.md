@@ -1,0 +1,211 @@
+# V2 execution record
+
+S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files preserved.
+
+|ID|Priority|Affected files or area|Verification|Status|Notes|
+|---|---|---|---|---|---|
+|R-PERM-1|P0|PERM|HTTP and PostgreSQL|Deferred|S0 baseline · Backend guards and tests prove every "no" above returns 403 and t…|
+|R-PERM-2|P0|PERM|HTTP and PostgreSQL|Deferred|S0 baseline · Flutter hides what a role cannot use. Deactivating a technician i…|
+|R-PERM-3|P1|PERM|HTTP and PostgreSQL|Deferred|S0 baseline · Technician job lists return only assigned jobs and only the custo…|
+|R-DATA-1|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Every table carries `businessId` and every query filters by it.…|
+|R-DATA-2|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Existing RO units, customers and jobs are migrated into the new C…|
+|R-DATA-3|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Shared phone numbers are allowed; duplicate-phone creation shows …|
+|R-DATA-4|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Replacing a product creates a new Product row, sets the old one t…|
+|R-DATA-5|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Legacy-friendly: photos, GPS, installation date, model, color and…|
+|R-DATA-6|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Indexes (justify each in the migration comment): trigram or norma…|
+|R-DATA-7|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Migration tests: apply all migrations to an empty DB, and apply t…|
+|R-DATA-8|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Inventory tables and historical rows stay in the database. Only c…|
+|R-BRAND-1|P0|BRAND|Widget and device|Deferred|S0 baseline · Rename to **STERLING WATER SOLUTIONS** in: Android label, web tit…|
+|R-BRAND-2|P0|BRAND|Widget and device|Deferred|S0 baseline · Use the client's logo if one exists in the project. If not, creat…|
+|R-DS-1|P0|DS|Widget and device|Deferred|S0 baseline · Create tokens (colors, spacing, radius, typography, elevation) an…|
+|R-DS-2|P0|DS|Widget and device|Deferred|S0 baseline · Inventory every screen, dialog, sheet, dropdown and form (expecte…|
+|R-DS-3|P0|DS|Widget and device|Deferred|S0 baseline · Fonts support English and Gujarati; bundle only the weights actua…|
+|R-NAV-1|P0|NAV|Widget and device|Deferred|S0 baseline · Owner bottom navigation: **Home, Customers, Services, Billing, Mo…|
+|R-NAV-2|P0|NAV|Widget and device|Deferred|S0 baseline · More (owner): Nearby Customers, Reports, Reminders, AMC, Technici…|
+|R-NAV-3|P0|NAV|Widget and device|Deferred|S0 baseline · Technician navigation: Assigned Work, Permitted Customers, Servic…|
+|R-NAV-4|P0|NAV|Widget and device|Deferred|S0 baseline · Use GoRouter `StatefulShellRoute.indexedStack` (or equivalent) so…|
+|R-DASH-1|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · Owner Home, in this priority: today's installations, today's serv…|
+|R-DASH-2|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · Technician Home: today's and upcoming assigned visits with time, …|
+|R-DASH-3|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · One summary endpoint per dashboard that returns counts and short …|
+|R-CUST-1|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Directory: search by name, phone, address/area; English and Gujar…|
+|R-CUST-2|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Quick create: name + phone is enough. Duplicate-phone warning tha…|
+|R-CUST-3|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Archive and unarchive customers; an archived filter; archived cus…|
+|R-CUST-4|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Profile overview, one screen with sections (not many nested scree…|
+|R-CUST-5|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Reference source on the customer: Instagram, Facebook, YouTube, G…|
+|R-CUST-6|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Legacy support: a customer can exist with no product, no photo, n…|
+|R-ADDR-1|P0|ADDR|HTTP and PostgreSQL|Deferred|S0 baseline · Multiple addresses per customer (home, office, shop, other). Mult…|
+|R-PROD-1|P0|PROD|HTTP and PostgreSQL|Deferred|S0 baseline · Categories and fields:…|
+|R-PROD-2|P0|PROD|HTTP and PostgreSQL|Deferred|S0 baseline · Mark a product replaced, inactive or archived; old data stays vis…|
+|R-MODEL-1|P0|MODEL|HTTP and PostgreSQL|Deferred|S0 baseline · Owner screen to add, edit, activate/deactivate RO models. Renamin…|
+|R-PROD-3|P0|PROD|HTTP and PostgreSQL|Deferred|S0 baseline · In the product detail area, replace the old RO-specific location …|
+|R-PHOTO-1|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · New installation requires at least one real photo before the job …|
+|R-PHOTO-2|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Multiple photos per product: camera, gallery, preview, choose pri…|
+|R-PHOTO-3|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Pipeline: client resizes (longest edge about 1600 px, JPEG about …|
+|R-PHOTO-4|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Lists use thumbnails only. Full images load on open. No bulk load…|
+|R-PHOTO-5|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Photos are included in backups (§13).…|
+|R-PHOTO-6|P2|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Before/after service photos are a future extension. Do not add ma…|
+|R-GPS-1|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · "Save Current Location" on an address: request foreground permiss…|
+|R-GPS-2|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · Handle: GPS off (offer to open location settings), denied, perman…|
+|R-GPS-3|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · Authorized users can update a wrong location; keep the previous v…|
+|R-GPS-4|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · No background or continuous tracking. No background-location perm…|
+|R-GPS-5|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · "Show Location" and "Directions" use D5 URLs; fall back to the br…|
+|R-JOB-1|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · Three visit types share one job form engine with type-specific se…|
+|R-JOB-2|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · Owner can perform jobs without assigning a technician.…|
+|R-JOB-3|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · All scheduling uses Asia/Kolkata for input and display.…|
+|R-JOB-4|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · Completion is idempotent: a second completion request returns the…|
+|R-JOB-5|P0|JOB|HTTP and PostgreSQL|Deferred|S0 baseline · No automatic recurring reminders after jobs. Show "time since las…|
+|R-ACT-1|P0|ACT|HTTP and PostgreSQL|Deferred|S0 baseline · Per product category, the owner can add, edit, reorder (drag or m…|
+|R-ACT-2|P0|ACT|HTTP and PostgreSQL|Deferred|S0 baseline · Technicians pick with checkboxes plus a free-text note for unlist…|
+|R-COMP-1|P0|COMP|HTTP and PostgreSQL|Deferred|S0 baseline · Separate fields: Pump No., Membrane No., Alk. B12 No., SMPS No., …|
+|R-COMP-2|P0|COMP|HTTP and PostgreSQL|Deferred|S0 baseline · On later visits show current values; replacing a component writes…|
+|R-BILL-1|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Contents:…|
+|R-BILL-2|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Clean, printable PDF. Test: long customer names, multi-line addre…|
+|R-BILL-3|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Say "Receipt" or "Cash/Debit Memo" style wording only. No claim o…|
+|R-BILL-4|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Unique, sequential, per-business receipt numbers (D8). Duplicate …|
+|R-BILL-5|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Historical invoice amounts never change silently. Corrections are…|
+|R-LEDGER-1|P0|LEDGER|HTTP and PostgreSQL|Deferred|S0 baseline · Implement exactly the above with tests: advance not double-counte…|
+|R-LEDGER-2|P0|LEDGER|HTTP and PostgreSQL|Deferred|S0 baseline · Only owner can record payments, apply discounts, refund. Backend …|
+|R-LEDGER-3|P0|LEDGER|HTTP and PostgreSQL|Deferred|S0 baseline · Audit trail: who, when, before/after for payments, refunds, disco…|
+|R-QR-1|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Settings: UPI ID, payee name, Google Business review URL. Never h…|
+|R-QR-2|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Payment QR encodes `upi://pay?pa=<VPA>&pn=<name>&am=<amount>&cu=I…|
+|R-QR-3|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Generate QR locally (`qr_flutter` or `qr`). Add a text line with …|
+|R-QR-4|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Review QR opens the configured review URL, with a short request f…|
+|R-WA-1|P0|WA|HTTP and PostgreSQL|Deferred|S0 baseline · Flow: create bill → preview PDF → "Share on WhatsApp" → system sh…|
+|R-WA-2|P0|WA|HTTP and PostgreSQL|Deferred|S0 baseline · Use `share_plus` with the file. A text-only fallback may use `htt…|
+|R-AMC-1|P1|AMC|HTTP and PostgreSQL|Deferred|S0 baseline · Keep: customer and product selection, contract value, start/end d…|
+|R-AMC-2|P0|AMC|HTTP and PostgreSQL|Deferred|S0 baseline · A visit is consumed only when a covered job is successfully COMPL…|
+|R-REM-1|P1|REM|HTTP and PostgreSQL|Deferred|S0 baseline · Manual reminders only: service, filter replacement, AMC renewal, …|
+|R-NEAR-1|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Two modes: near my current location (one foreground GPS fix) and …|
+|R-NEAR-2|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Radius is a free decimal field in km (0.5, 1.5, 3.5…) with option…|
+|R-NEAR-3|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Server-side only: tenant filter, bounding-box prefilter, Haversin…|
+|R-NEAR-4|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Each result row: customer name, address, straight-line distance, …|
+|R-NEAR-5|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Filters: All; last service > 3 months; > 6 months; > 12 months; p…|
+|R-NEAR-6|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Label distances as straight-line, not driving distance. Customers…|
+|R-NEAR-7|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Entry points: Home quick action and More. Backend capability `loc…|
+|R-NEAR-8|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Tests: known coordinate pairs with expected distances (tolerance …|
+|R-REP-1|P0|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Finance summary: billed sales, unbilled service income, collectio…|
+|R-REP-2|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Product: RO installations, popular RO models (horizontal bars), p…|
+|R-REP-3|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Service: scheduled, completed, pending, cancelled, repeat visits,…|
+|R-REP-4|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Customers: new vs returning, acquisition sources, area-wise count…|
+|R-REP-5|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Charts: line for trends, bars for monthly comparison, horizontal …|
+|R-REP-6|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Tests: seeded dataset with known totals; every report number is a…|
+|R-BAK-1|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Local encrypted backup first (works with no Google account): per-…|
+|R-BAK-2|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Verify after creation (decrypt in memory, check hashes and counts…|
+|R-BAK-3|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Restore tooling for operators: restore a backup into an **empty i…|
+|R-BAK-4|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Retention (configurable, default 7 daily + 4 weekly + 6 monthly),…|
+|R-BAK-5|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Owner-only UI: last successful backup time, status, history, Back…|
+|R-BAK-6|P1|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Google Drive upload for a personal Google account: OAuth with min…|
+|R-BAK-7|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Document in `doc/`: recovery procedure after phone loss (log in a…|
+|R-BAK-8|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Tests on an isolated DB with sample records and photos: create, v…|
+|R-L10N-1|P0|L10N|Widget and device|Deferred|S0 baseline · Everything user-facing is localized: titles, navigation, buttons,…|
+|R-L10N-2|P0|L10N|Widget and device|Deferred|S0 baseline · Natural Gujarati for local business users; keep familiar technica…|
+|R-L10N-3|P0|L10N|Widget and device|Deferred|S0 baseline · Runtime language switching without restart; choice persists; corr…|
+|R-L10N-4|P0|L10N|Widget and device|Deferred|S0 baseline · A test fails the build if a key exists in English but not in Guja…|
+|R-L10N-5|P0|L10N|Widget and device|Deferred|S0 baseline · Gujarati verified in PDF (see D7).…|
+|R-PERF-1|P0|PERF|Benchmark|Deferred|S0 baseline · Baseline in S0; final numbers in the last session. Report cold st…|
+|R-PERF-2|P0|PERF|Benchmark|Deferred|S0 baseline · Items to implement: startup without blocking network calls, sessi…|
+|R-PERF-3|P0|PERF|Benchmark|Deferred|S0 baseline · Backend: query review with `EXPLAIN ANALYZE` on the hot paths, N+…|
+|R-SIZE-1|P1|SIZE|Benchmark|Deferred|S0 baseline · Measure the real baseline for: universal release APK, arm64 relea…|
+|R-SIZE-2|P1|SIZE|Benchmark|Deferred|S0 baseline · Apply: remove unused packages, assets and code (including invento…|
+
+## UI baseline
+
+|File|Action callbacks|Status|
+|---|---|---|
+|confirmation_dialog.dart|2|Deferred|
+|amc_detail_screen.dart|2|Deferred|
+|amc_list_screen.dart|3|Deferred|
+|create_amc_screen.dart|6|Deferred|
+|login_screen.dart|8|Deferred|
+|register_screen.dart|3|Deferred|
+|splash_screen.dart|0|Deferred|
+|create_invoice_screen.dart|4|Deferred|
+|invoice_detail_screen.dart|3|Deferred|
+|invoice_list_screen.dart|3|Deferred|
+|record_payment_dialog.dart|6|Deferred|
+|add_edit_customer_screen.dart|1|Deferred|
+|customer_detail_screen.dart|13|Deferred|
+|customer_list_screen.dart|7|Deferred|
+|dashboard_screen.dart|0|Deferred|
+|owner_dashboard_screen.dart|11|Deferred|
+|technician_dashboard_screen.dart|5|Deferred|
+|add_item_screen.dart|1|Deferred|
+|inventory_list_screen.dart|7|Deferred|
+|adjust_stock_dialog.dart|5|Deferred|
+|create_job_screen.dart|7|Deferred|
+|job_detail_screen.dart|16|Deferred|
+|job_list_screen.dart|5|Deferred|
+|schedule_calendar_screen.dart|1|Deferred|
+|add_job_part_dialog.dart|5|Deferred|
+|assign_technician_dialog.dart|3|Deferred|
+|reschedule_dialog.dart|4|Deferred|
+|transition_reason_dialog.dart|2|Deferred|
+|create_reminder_screen.dart|4|Deferred|
+|reminders_list_screen.dart|6|Deferred|
+|add_edit_ro_unit_screen.dart|3|Deferred|
+|ro_unit_detail_screen.dart|3|Deferred|
+|settings_screen.dart|4|Deferred|
+|app_shell.dart|2|Deferred|
+|more_menu_screen.dart|7|Deferred|
+|add_technician_screen.dart|1|Deferred|
+|technician_list_screen.dart|4|Deferred|
+
+Routes in app_router.dart · /splash, /login, /register, /dashboard, /jobs, /customers, /inventory, /more, /jobs/create, /jobs/calendar, /jobs/:id, /customers/create, /customers/:id, /customers/:id/edit, /inventory/create, /ro-units/create, /ro-units/:id, /ro-units/:id/edit, /technicians, /technicians/create, /amc, /amc/create, /amc/:id, /invoices, /invoices/create, /invoices/:id, /reminders, /reminders/new, /reminders/create, /settings
+
+## API baseline
+- amc Post  · owner
+- amc Get  · owner
+- amc Get ':id' · owner
+- amc Patch ':id' · owner
+- auth Post 'register' · public
+- auth Post 'login' · public
+- auth Post 'refresh' · public
+- auth Post 'logout' · public
+- auth Get 'me' · member
+- auth Patch 'me' · member
+- billing Post  · owner
+- billing Get  · owner
+- billing Get ':id' · owner
+- billing Post ':id/payments' · owner
+- billing Get ':id/payments' · owner
+- customers Post  · owner
+- customers Get  · owner
+- customers Get ':id' · owner
+- customers Patch ':id' · owner
+- customers Delete ':id' · owner
+- health Get  · public
+- inventory Post  · owner
+- inventory Get  · member
+- inventory Get ':id' · owner
+- inventory Patch ':id' · owner
+- inventory Post ':id/adjust' · owner
+- inventory Post 'jobs/:jobId/use' · member
+- jobs Post  · owner
+- jobs Get  · member
+- jobs Get ':id' · member
+- jobs Patch ':id/status' · member
+- jobs Patch ':id/reschedule' · owner
+- jobs Patch ':id/assign' · owner
+- reminders Post  · owner
+- reminders Get  · owner
+- reminders Get ':id' · owner
+- reminders Patch ':id' · owner
+- reports Get 'summary' · owner
+- ro-units Post  · owner
+- ro-units Get  · owner
+- ro-units Get ':id' · owner
+- ro-units Patch ':id' · owner
+- ro-units Delete ':id' · owner
+- technicians Post  · owner
+- technicians Get  · owner
+- technicians Get ':id' · owner
+- technicians Patch ':id' · owner
+- tenancy Get 'current' · member
+- tenancy Patch 'current' · member
+
+Inventory references under review · backend/README.md, backend/prisma/migration.sql, backend/prisma/migrations/20261027143917_init_v1/migration.sql, backend/prisma/migrations/202612180001_business_integrity/migration.sql, backend/prisma/schema.prisma, backend/seed_test_tenants.js, backend/src/app.module.ts, backend/src/inventory/dto/adjust-stock.dto.ts, backend/src/inventory/dto/create-item.dto.ts, backend/src/inventory/dto/inventory-query.dto.ts, backend/src/inventory/dto/update-item.dto.ts, backend/src/inventory/dto/use-part.dto.ts, backend/src/inventory/inventory.controller.ts, backend/src/inventory/inventory.module.ts, backend/src/inventory/inventory.service.spec.ts, backend/src/inventory/inventory.service.ts, backend/src/jobs/jobs.service.ts, backend/src/main.ts, backend/src/reports/reports.controller.ts, backend/src/reports/reports.service.ts, backend/test/app.e2e-spec.ts, backend/test/postgres.cjs, mobile/lib/app/localization/en_strings.dart, mobile/lib/app/localization/gu_strings.dart, mobile/lib/app/router/app_router.dart, mobile/lib/core/constants/api_endpoints.dart, mobile/lib/features/dashboard/models/dashboard_summary_model.dart, mobile/lib/features/dashboard/presentation/owner_dashboard_screen.dart, mobile/lib/features/inventory/data/inventory_repository.dart, mobile/lib/features/inventory/models/inventory_item_model.dart, mobile/lib/features/inventory/presentation/add_item_screen.dart, mobile/lib/features/inventory/presentation/inventory_list_screen.dart, mobile/lib/features/inventory/presentation/widgets/adjust_stock_dialog.dart, mobile/lib/features/inventory/providers/inventory_provider.dart, mobile/lib/features/jobs/data/jobs_repository.dart, mobile/lib/features/jobs/models/job_model.dart, mobile/lib/features/jobs/presentation/job_detail_screen.dart, mobile/lib/features/jobs/presentation/widgets/add_job_part_dialog.dart, mobile/lib/features/shell/presentation/app_shell.dart, mobile/test/business_test.dart
+
+## S0 baseline c3fe61c
+
+Isolated PostgreSQL 16 on loopback port 55483. npm ci, four migrations, Prisma validate, tsc, lint, prettier, 37 unit, 6 HTTP suite tests, Nest build and PostgreSQL workflow passed. Sequential localhost HTTP, generated 1001 customers / 2503 jobs, 100 calls each, p50/p95 ms (nearest rank) from temporary instrumentation of test/postgres.cjs. Phone search 5.50/7.45, customer GET 4.54/6.05, reports/summary 11.54/16.62. No nearby baseline.
+Flutter offline pub get, analyze, 22 named-suite tests passed. Format dry run reported 33 of 93 lib files. Excluded uncontrolled localhost test. QA debug and web builds launched, results pending. Signing properties absent for release builds and size analysis. ADB list empty, startup and frames unavailable. D7 direct pdf 3.13.1 text failed Gujarati shaping, see build/v2pdf/test.png. No deletions. Review unused inventory files above and legacy seed scripts before retirement.

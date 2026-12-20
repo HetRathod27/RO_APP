@@ -1,0 +1,20 @@
+# V2 decisions
+
+S0 · Defaults confirmed for compatibility with the specified stack and local operation. D9 changed by the direct request for immutable allocation records.
+
+| D1 | Photo storage | Files on a server disk volume behind a `StorageService` interface (an S3-compatible adapter can be added later). Database rows hold keys, never image bytes or Base64. Served only through authenticated, business-scoped endpoints. | confirmed |
+| D2 | Backup keys | Per-business data key (AES-256-GCM, streamed in chunks) wrapped by a server master key kept in server secrets (never in the database, never on a phone). At setup the owner is shown a recovery key once, to print or store offline. Restore works with either the master key or the recovery key. | confirmed |
+| D3 | Backend hosting | Assumed to be an always-on machine the owner controls. The scheduler runs inside the backend with a database lock so only one instance runs a job. If the backend is down, no backup runs; document this. | confirmed |
+| D4 | Nearby search | Plain `latitude`/`longitude` columns, bounding-box prefilter on an index, Haversine in SQL, pagination. PostGIS is optional later, not required. | confirmed |
+| D5 | Map links | Show location: `https://www.google.com/maps/search/?api=1&query=LAT,LNG`. Directions: `https://www.google.com/maps/dir/?api=1&destination=LAT,LNG`. Open with `url_launcher` in external mode; browser fallback. No API key. | confirmed |
+| D6 | Charts | `fl_chart` (or the lightest maintained equivalent). | confirmed |
+| D7 | PDF and Gujarati | Spike first (S0): render Gujarati conjunct-heavy sample text with the chosen PDF package and a bundled Gujarati font and check shaping. If shaping is wrong, fallback is to render the receipt with Flutter widgets (correct shaping) and embed it as a high-resolution image in the PDF (text not selectable; document the tradeoff). Do not ship a PDF with broken Gujarati. | confirmed |
+| D8 | Receipt numbers | Keep the existing format if one exists. Sequence per business, incremented atomically in the same transaction as invoice creation. Unique constraint on (businessId, number). | confirmed |
+| D9 | Ledger model | See §9.2. | changed |
+| D10 | Package identity | Keep application id and signing. Change only the display name and branding. QA flavor uses `.qa` suffix. | confirmed |
+| D11 | Product brand | Always "Sterling" for this business, stored as a business setting (`defaultBrand`) so other tenants can differ later. Brand input is hidden when the setting is fixed. | confirmed |
+| D12 | Backup file layout | `manifest.json` (schema version, business id, counts, SHA-256 per file) + NDJSON per table filtered by `businessId` + photo files, archived and encrypted. Not a whole-database dump. | confirmed |
+
+Receipt photograph, logo, contact details, terms, signature, UPI and review link absent. Use written fields and leave personal settings empty. Offsite restore required before pilot.
+
+D7 test with Noto Sans Gujarati and Gujarati conjuncts including શ્રી and કૃષ્ણ showed separate viramas. Choose Flutter rasterized receipt for correctly shaped text. PDF text will not be searchable. D9 uses separate immutable allocations. Continue using Business.invoiceSequence for D8.

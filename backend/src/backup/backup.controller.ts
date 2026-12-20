@@ -1,4 +1,5 @@
 import {
+  Body,
   BadRequestException,
   ConflictException,
   Controller,
@@ -23,6 +24,14 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Requires } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { archive, verify, master, seal } from './archive';
+
+import { IsInt, Min, Max } from 'class-validator';
+
+class Retention {
+  @IsInt() @Min(1) @Max(31) daily!: number;
+  @IsInt() @Min(1) @Max(52) weekly!: number;
+  @IsInt() @Min(1) @Max(24) monthly!: number;
+}
 
 @Controller('backups')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
@@ -72,6 +81,13 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
     });
     return { recoveryKey: recovery.toString('base64') };
   }
+  @Post('retention')
+  async retention(@CurrentUser('businessId') businessId: string, @Body() data: Retention) {
+    const result = await this.db.backupSettings.updateMany({ where: { businessId }, data });
+    if (!result.count) throw new NotFoundException();
+    return data;
+  }
+
   @Get()
   async history(@CurrentUser('businessId') businessId: string) {
     const settings = await this.db.backupSettings.findUnique({ where: { businessId } });
@@ -82,6 +98,11 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
     });
     return {
       configured: !!settings,
+      retention: settings && {
+        daily: settings.daily,
+        weekly: settings.weekly,
+        monthly: settings.monthly,
+      },
       available: !!process.env.STERLING_BACKUP_KEY,
       runs: await Promise.all(
         runs.map(async (row) => ({
@@ -159,7 +180,9 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
         { isolationLevel: 'RepeatableRead', timeout: 300000 },
       );
       if (result)
-        await this.prune(businessId).catch(() => console.error('Backup retention failed'));
+        await this.prune(businessId, settings).catch(() =>
+          console.error('Backup retention failed'),
+        );
       return result;
     } catch (error) {
       await this.db.backupRun.update({ where, data: { status: 'FAILED', finishedAt: new Date() } });
@@ -167,7 +190,7 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async prune(businessId: string) {
+  private async prune(businessId: string, retention: Retention) {
     const rows = await this.db.backupRun.findMany({
       where: { businessId, status: 'VERIFIED' },
       orderBy: { finishedAt: 'desc' },
@@ -181,7 +204,10 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
       date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
       const buckets = [day, date.toISOString().slice(0, 10), day.slice(0, 7)];
       buckets.forEach((key, i) => {
-        if (periods[i].size < [7, 4, 6][i] && !periods[i].has(key)) {
+        if (
+          periods[i].size < [retention.daily, retention.weekly, retention.monthly][i] &&
+          !periods[i].has(key)
+        ) {
           periods[i].add(key);
           keep.add(row.id);
         }

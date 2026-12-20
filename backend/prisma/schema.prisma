@@ -667,6 +667,9 @@ model BackupSettings {
   enabled          Boolean  @default(false)
   wrappedKey       String?
   recoveryEnvelope String?
+  daily            Int @default(7)
+  weekly           Int @default(4)
+  monthly          Int @default(6)
 
   @@unique([businessId])
 }

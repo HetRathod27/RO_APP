@@ -214,6 +214,13 @@ async function main() {
     assert.equal( thumbnail.headers.get('content-type'),'image/jpeg');
     const {recoveryKey}=await api('backups/setup',{});
     await api('backups/setup',{},409);
+    const limits={daily:10,weekly:5,monthly:8};
+    assert.deepEqual((await api('backups')).retention,{daily:7,weekly:4,monthly:6});
+    await api('backups/retention',{...limits,daily:0},400);
+    await t('backups/retention',limits,403);
+    await second('backups/retention',limits,404);
+    await api('backups/retention',limits);
+    assert.deepEqual((await api('backups')).retention,limits);
     assert.equal((await api('reports/summary')).overview.backupDue,true);
     const run=await api('backups',{});
     assert.equal((await api('reports/summary')).overview.backupDue,false);

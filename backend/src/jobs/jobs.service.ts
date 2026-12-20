@@ -172,7 +172,9 @@ export class JobsService {
       ...(technician ? { assignedTechnician: { userId: technician } } : {}),
     };
 
-    if (query.status) {
+    if (query.schedule) {
+      where.status = { in: ['ASSIGNED', 'SCHEDULED', 'IN_PROGRESS'] };
+    } else if (query.status) {
       where.status = query.status;
     }
     if (query.customerId) {
@@ -197,13 +199,47 @@ export class JobsService {
         where,
         skip: query.skip,
         take: query.limit ?? 20,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        orderBy: query.schedule
+          ? [{ scheduledAt: 'asc' }, { id: 'asc' }]
+          : [{ createdAt: 'desc' }, { id: 'asc' }],
         include: {
           customer: {
             select: { id: true, name: true, phone: true, address: true },
           },
           roUnit: {
-            select: { id: true, brand: true, model: true, serialNumber: true },
+            select: {
+              id: true,
+              brand: true,
+              model: true,
+              serialNumber: true,
+              category: true,
+              site: {
+                select: {
+                  lines: true,
+                  area: true,
+                  city: true,
+                  pincode: true,
+                  latitude: true,
+                  longitude: true,
+                },
+              },
+              ...(query.schedule
+                ? ({
+                    photos: {
+                      where: { businessId, status: 'READY' },
+                      orderBy: { isPrimary: 'desc' },
+                      take: 1,
+                      select: { id: true },
+                    },
+                    serviceJobs: {
+                      where: { businessId, status: 'COMPLETED' },
+                      orderBy: { updatedAt: 'desc' },
+                      take: 1,
+                      select: { issueDescription: true, completionNotes: true },
+                    },
+                  } as const)
+                : {}),
+            },
           },
           assignedTechnician: {
             include: {
@@ -240,7 +276,21 @@ export class JobsService {
           ? { select: { id: true, name: true, address: true, phone: true } }
           : true,
         activities: { where: { businessId } },
-        roUnit: { include: { components: { where: { businessId, replacedAt: null } } } },
+        roUnit: {
+          include: {
+            site: {
+              select: {
+                lines: true,
+                area: true,
+                city: true,
+                pincode: true,
+                latitude: true,
+                longitude: true,
+              },
+            },
+            components: { where: { businessId, replacedAt: null } },
+          },
+        },
         assignedTechnician: {
           include: {
             user: { select: { id: true, name: true, email: true, phone: true } },

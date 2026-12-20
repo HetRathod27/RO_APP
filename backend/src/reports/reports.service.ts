@@ -105,6 +105,8 @@ export class ReportsService {
     });
     const [
       recentBackup,
+      recentVisits,
+      installations,
       todayVisits,
       overdueVisits,
       followUps,
@@ -128,6 +130,19 @@ export class ReportsService {
             finishedAt: { gte: new Date(Date.now() - 36 * 3600000) },
           },
           select: { id: true },
+        }),
+        this.prisma.serviceJob.findMany({
+          where: { businessId, customer: { businessId, isArchived: false } },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+          take: 3,
+          select: { id: true, issueDescription: true, customer: { select: { name: true } } },
+        }),
+        this.prisma.serviceJob.count({
+          where: {
+            ...open,
+            scheduledAt: { gte: start, lt: tomorrow },
+            OR: [{ kind: 'INSTALLATION' }, { kind: null, serviceType: 'INSTALLATION' }],
+          },
         }),
         this.prisma.serviceJob.count({
           where: { ...open, scheduledAt: { gte: start, lt: tomorrow } },
@@ -200,6 +215,9 @@ export class ReportsService {
     return {
       overview: {
         backupDue: !recentBackup,
+        recentVisits,
+        installations,
+        todayServices: todayVisits - installations,
         todayVisits,
         overdueVisits,
         followUps,

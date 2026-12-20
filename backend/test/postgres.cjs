@@ -73,6 +73,9 @@ async function main() {
     const scheduledAt = new Date().toISOString();
     const normal = { customerId, roUnitId: other.id, scheduledAt, issueDescription: 'Check' };
     const plain = await api('jobs', normal);
+    const dashboard=(await api('reports/summary')).overview;
+    assert.equal(dashboard.recentVisits[0].id,plain.id);
+    assert.equal(dashboard.todayServices+dashboard.installations,dashboard.todayVisits);
     const covered = {
       ...normal,
       roUnitId,
@@ -86,6 +89,8 @@ async function main() {
       (await db.aMCContract.findUniqueOrThrow({ where: { id: contract.id } })).visitsUsed;
     assert.equal(await visits(), 0);
     assert.equal((await t('jobs')).items.length, 2);
+    assert.equal((await t('jobs?schedule=open')).items.length,2);
+    await t('jobs?schedule=unknown',undefined,400);
     await t('jobs/' + plain.id, undefined, 404);
     await t('invoices', undefined, 403);
     const status = (job, status) => t('jobs/' + job.id + '/status', { status }, 200, 'PATCH');
@@ -105,6 +110,9 @@ async function main() {
       0,
     );
     const done = await race(jobs.map((j) => status(j, 'COMPLETED')));
+    const upcoming=(await t('jobs?schedule=open')).items;
+    assert.equal(upcoming.length,1);
+    assert.equal(upcoming[0].roUnit.serviceJobs[0].issueDescription,'Check');
     assert.equal(await visits(), 1);
     const serviceJobId = done.id;
     const bill = await api('invoices', {
@@ -140,6 +148,8 @@ async function main() {
     const second = client(
       (await anon('auth/register', { ...account(), businessName: 'Other' })).accessToken,
     );
+    assert.equal((await second('jobs?schedule=open')).items.length,0);
+    assert.deepEqual((await second('reports/summary')).overview.recentVisits,[]);
     await second('customers/' + customerId, undefined, 404);
     await t('jobs/activities',{},403);
     for(const route of ['catalogue/models','catalogue/activities']) {

@@ -2,20 +2,23 @@
 
 Read AGENTS.md, doc/v2-spec.md, doc/v2-sessions.md, doc/v2-progress.md, doc/v2-decisions.md and this file. Use the local branch improvement/sterling-v2 from c3fe61c. Check git status -sb, git diff, git diff --cached and git log -8 --oneline before editing. Preserve both uncommitted work and the six original untracked files. Never pull, reset, clean, push or deploy. No physical device testing in this pass. Use Chrome on loopback.
 
-## Current checkpoint — Task 03 completed (start next assigned task from checklist)
+## Current checkpoint — Task 04 completed (start next assigned task from checklist)
 
 - **Branch:** `improvement/sterling-v2` (from `c3fe61c`). Preserve the six original untracked files (`AGENTS.md`, `doc/v2-spec.md`, `doc/v2-sessions.md`, `mobile/test/build_full_inventory.js`, `mobile/test/build_ui_inventory.js`, `mobile/test/live_backend_integration_test.dart`) and `doc/v2-task-rules.md`.
-- **Commit added in Task 03:**
-  - `dae6053` — `dashboard: complete owner metrics, quick actions, filtered lists and navigation state` (`owner_dashboard_screen.dart`, `record_income_dialog.dart`, `dashboard_screen.dart`, `app_shell.dart`, `app_router.dart`, `more_menu_screen.dart`, `auth_provider.dart`, `jobs_provider.dart`, `job_list_screen.dart`, `billing_provider.dart`, `invoice_list_screen.dart`, `reminders_provider.dart`, `reminders_list_screen.dart`, `amc_provider.dart`, `amc_list_screen.dart`, `customers_provider.dart`, `customer_list_screen.dart`, `en_strings.dart`, `gu_strings.dart`, `business_test.dart`, `tool/web_qa.cjs`).
-- **Tests verified in Task 03 (isolated loopback `127.0.0.1:55483` PostgreSQL 16, `127.0.0.1:35483` API, `127.0.0.1:35484` Chrome `390x844`):**
-  - Flutter: `dart format` (20 files, `0 changed`), `flutter analyze --no-pub` (0 issues), 27/27 unit/widget tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart` — asserting 5 nav tabs, no Inventory tab, all 5 quick actions, exact metric filter links, `summaryCalls == 1` across tab switches, tab search preservation, and logout filter reset), `isolated_api_test.dart` (`All tests passed!`), debug web build (`build/web`).
-  - Chrome QA: `node tool/web_qa.cjs` (`Technician Chrome QA passed` & `Chrome QA passed` — visual check on `home.png` + `record-income.png` at `390x844`, Pending services, Outstanding, Customers search across tabs, live `Record Income` POST `/invoices/income` + snackbar, More menu, Reports, Backups, Catalogue, Gujarati switch).
+- **Commits added in Task 04:**
+  - `7585442` — `products: expose unit site in owner customer detail and validate unit edits` (`backend/src/customers/customers.service.ts`, `backend/src/ro-units/dto/update-ro-unit.dto.ts`, `backend/src/ro-units/ro-units.service.ts`, `backend/test/postgres.cjs`).
+  - `e506d98` — `mobile: enhance customer profile, unit replacement/edit, GPS accuracy and photo retry UX` (`app_router.dart`, `customer_model.dart`, `customer_list_screen.dart`, `add_edit_customer_screen.dart`, `customer_detail_screen.dart`, `job_detail_screen.dart`, `field_reports.dart`, `ro_unit_model.dart`, `add_edit_ro_unit_screen.dart`, `ro_unit_detail_screen.dart`, `product_photos.dart`, `business_test.dart`, `tool/web_qa.cjs`).
+- **Tests verified in Task 04 (isolated loopback `127.0.0.1:55483` PostgreSQL 16, `127.0.0.1:35483` API, `127.0.0.1:35484` Chrome `390x844`):**
+  - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, `node test/postgres.cjs` (`Last customer page, phone search, summary in ms: 85`, `PostgreSQL workflow passed`).
+  - Flutter: `dart format` (`0 changed`), `flutter analyze --no-pub` (0 issues), 28/28 unit/widget tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`), `isolated_api_test.dart` (`All tests passed!`), debug web build (`build/web`).
+  - Chrome QA: `node tool/web_qa.cjs` (`Technician Chrome QA passed` & `Chrome QA passed` — Gujarati customer create & shared-phone warning, address search, Shop site creation, simulated browser GPS capture `22.3039, 70.8022 (± 18 m)`, RO model + Black chip + replacement with Solar `250 L`, aborted gallery upload persisted across `page.reload()` via Cache Storage and uploaded on `Retry`; visual check on `customer-profile-v2.png` & `product-photos-retry.png`).
 - **Known remaining items & blockers:**
-  - Localization completeness (`R-L10N-1/2/4`), shared Design System migration of remaining Material dialogs/subviews (`R-DS-1`), 1.3× text scale checks, durable web upload reload retry (`R-PHOTO-4`), and `analytics.ts` finance SQL latency optimization (`R-PERF-3`, Task 05).
-  - Physical Android device checks (`R-NAV-4` hardware back, camera, GPS denial prompts, share/print, UPI scan), Google Drive OAuth (`R-BAK-6`), release keystore/HTTPS (`R-SIZE-1`), and real business logo/settings (`R-BRAND-2`, `R-QR-1`) remain `Blocked` or `Waiting for external setup`.
-- **Next action (start of next task):** Inspect `git status -sb` and `doc/v2-progress.md` Remaining Requirements Checklist. Reuse or restart isolated loopback servers (`55483` PostgreSQL, `35483` API, `35484` web — note `35483` daemon is still running, stop it before any `prisma generate` on Windows).
+  - `analytics.ts` finance CTE regression (`4046.52 / 5427.22 ms` p50/p95 under 8,000 jobs — `R-PERF-3`, Task 05).
+  - Localization completeness / Material dialog cleanup / 1.3× text scale (`R-L10N-1/2/4`, `R-DS-1`), full-disk backup byte count (`R-BAK-4`), and multi-page PDF edge cases (`R-BILL-2/3`).
+  - Physical Android device checks (`R-NAV-4` hardware back, camera, GPS permission prompts, share/print/Maps handoff, UPI scan), Google Drive OAuth (`R-BAK-6`), release keystore/HTTPS (`R-SIZE-1`), and real business logo/settings (`R-BRAND-2`, `R-QR-1`) remain `Blocked` or `Waiting for external setup`.
+- **Next action (start of Task 05):** Inspect `git status -sb` and `doc/v2-progress.md` Task 05 checklist (`analytics.ts` finance SQL optimization + `EXPLAIN ANALYZE` + `node test/postgres.cjs --benchmark`). Ensure any background `35483` server is stopped before running `prisma generate` on Windows.
 
-## Historical checkpoint — Task 02 completed
+## Historical checkpoint — Task 03 completed
 
 - **Branch:** `improvement/sterling-v2` (from `c3fe61c`). Preserve the six original untracked files (`AGENTS.md`, `doc/v2-spec.md`, `doc/v2-sessions.md`, `mobile/test/build_full_inventory.js`, `mobile/test/build_ui_inventory.js`, `mobile/test/live_backend_integration_test.dart`) and `doc/v2-task-rules.md`.
 - **Commits added in Task 02:**

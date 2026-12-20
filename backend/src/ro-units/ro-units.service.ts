@@ -98,10 +98,22 @@ export class ROUnitsService {
     });
   }
 
-  async findAll(businessId: string, customerId?: string, isArchived: boolean = false) {
+  async findAll(
+    businessId: string,
+    customerId?: string,
+    isArchived: boolean = false,
+    technicianUserId?: string,
+  ) {
     const where: Prisma.ROUnitWhereInput = {
       businessId,
-      isArchived,
+      isArchived: technicianUserId ? false : isArchived,
+      ...(technicianUserId
+        ? {
+            serviceJobs: {
+              some: { businessId, assignedTechnician: { userId: technicianUserId } },
+            },
+          }
+        : {}),
     };
 
     if (customerId) {
@@ -115,28 +127,118 @@ export class ROUnitsService {
         customer: {
           select: { id: true, name: true, phone: true },
         },
+        site: {
+          select: {
+            id: true,
+            label: true,
+            lines: true,
+            area: true,
+            city: true,
+            pincode: true,
+            latitude: true,
+            longitude: true,
+          },
+        },
+        photos: {
+          where: { businessId, status: 'READY' },
+          orderBy: { isPrimary: 'desc' },
+          take: 1,
+          select: { id: true, isPrimary: true },
+        },
+        components: {
+          where: { businessId, replacedAt: null },
+          select: { id: true, type: true, identifier: true, value: true, installedAt: true },
+        },
         _count: {
           select: {
             serviceJobs: true,
-            amcContracts: true,
+            ...(technicianUserId ? {} : { amcContracts: true }),
           },
         },
       },
     });
   }
 
-  async findOne(businessId: string, unitId: string) {
+  async findOne(businessId: string, unitId: string, technicianUserId?: string) {
     const unit = await this.prisma.rOUnit.findFirst({
-      where: { id: unitId, businessId },
+      where: {
+        id: unitId,
+        businessId,
+        ...(technicianUserId
+          ? {
+              serviceJobs: {
+                some: { businessId, assignedTechnician: { userId: technicianUserId } },
+              },
+            }
+          : {}),
+      },
       include: {
-        customer: true,
-        serviceJobs: {
-          orderBy: { createdAt: 'desc' },
-          take: 10,
+        customer: technicianUserId
+          ? {
+              select: {
+                id: true,
+                name: true,
+                phone: true,
+                address: true,
+                city: true,
+                pincode: true,
+              },
+            }
+          : true,
+        site: {
+          select: {
+            id: true,
+            label: true,
+            lines: true,
+            area: true,
+            city: true,
+            pincode: true,
+            latitude: true,
+            longitude: true,
+          },
         },
-        amcContracts: {
-          orderBy: { createdAt: 'desc' },
+        photos: {
+          where: { businessId, status: 'READY' },
+          orderBy: { isPrimary: 'desc' },
+          select: { id: true, isPrimary: true },
         },
+        components: {
+          where: { businessId, replacedAt: null },
+          select: { id: true, type: true, identifier: true, value: true, installedAt: true },
+        },
+        serviceJobs: technicianUserId
+          ? {
+              where: {
+                businessId,
+                OR: [{ assignedTechnician: { userId: technicianUserId } }, { status: 'COMPLETED' }],
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 10,
+              select: {
+                id: true,
+                customerId: true,
+                roUnitId: true,
+                kind: true,
+                serviceType: true,
+                issueDescription: true,
+                completionNotes: true,
+                status: true,
+                scheduledAt: true,
+                updatedAt: true,
+                createdAt: true,
+              },
+            }
+          : {
+              orderBy: { createdAt: 'desc' },
+              take: 10,
+            },
+        ...(technicianUserId
+          ? {}
+          : {
+              amcContracts: {
+                orderBy: { createdAt: 'desc' },
+              },
+            }),
       },
     });
 

@@ -4,6 +4,7 @@ export const ROLES_KEY = 'capability';
 const owner = [Role.OWNER];
 const member = [Role.OWNER, Role.TECHNICIAN];
 export const access = {
+  'customers.view': member,
   'customers.manage': owner,
   'jobs.create': owner,
   'jobs.execute': member,
@@ -14,6 +15,7 @@ export const access = {
   'reports.view': owner,
   'billing.create': owner,
   'finance.record': owner,
+  'products.view': member,
   'products.manage': owner,
   'location.capture': member,
   'location.nearby': owner,

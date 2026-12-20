@@ -99,18 +99,29 @@ export class TechniciansService {
   }
 
   async update(businessId: string, membershipId: string, dto: UpdateTechnicianDto) {
-    await this.findOne(businessId, membershipId);
+    const existing = await this.findOne(businessId, membershipId);
 
-    return this.prisma.businessMembership.update({
-      where: { id: membershipId },
-      data: {
-        status: dto.status,
-      },
-      include: {
-        user: {
-          select: { id: true, email: true, name: true, phone: true },
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.businessMembership.update({
+        where: { id: membershipId },
+        data: {
+          status: dto.status,
         },
-      },
+        include: {
+          user: {
+            select: { id: true, email: true, name: true, phone: true },
+          },
+        },
+      });
+
+      if (dto.status === MembershipStatus.INACTIVE) {
+        await tx.refreshToken.updateMany({
+          where: { userId: existing.userId, revoked: false },
+          data: { revoked: true },
+        });
+      }
+
+      return updated;
     });
   }
 }

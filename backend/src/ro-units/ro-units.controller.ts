@@ -1,4 +1,5 @@
 import { Requires } from '../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 
 import {
   Body,
@@ -18,7 +19,7 @@ import { UpdateROUnitDto } from './dto/update-ro-unit.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('ro-units')
 @Controller('ro-units')
@@ -37,23 +38,34 @@ export class ROUnitsController {
   }
 
   @Get()
+  @Requires('products.view')
   @ApiOperation({ summary: 'List RO purifier units (optionally filtered by customer)' })
   @ApiQuery({ name: 'customerId', required: false })
   @ApiQuery({ name: 'isArchived', required: false, type: Boolean })
   findAll(
-    @CurrentUser('businessId') businessId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Query('customerId') customerId?: string,
     @Query('isArchived') isArchived?: string,
   ) {
-    return this.roUnitsService.findAll(businessId, customerId, isArchived === 'true');
+    return this.roUnitsService.findAll(
+      user.businessId,
+      customerId,
+      isArchived === 'true',
+      user.role === Role.TECHNICIAN ? user.userId : undefined,
+    );
   }
 
   @Get(':id')
+  @Requires('products.view')
   @ApiOperation({ summary: 'Get RO purifier details and service history' })
   @ApiResponse({ status: 200, description: 'Returns unit details.' })
   @ApiResponse({ status: 404, description: 'Unit not found.' })
-  findOne(@CurrentUser('businessId') businessId: string, @Param('id') unitId: string) {
-    return this.roUnitsService.findOne(businessId, unitId);
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') unitId: string) {
+    return this.roUnitsService.findOne(
+      user.businessId,
+      unitId,
+      user.role === Role.TECHNICIAN ? user.userId : undefined,
+    );
   }
 
   @Patch(':id')

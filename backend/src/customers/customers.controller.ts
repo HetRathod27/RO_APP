@@ -1,5 +1,6 @@
 import { SiteDto, CoordinatesDto } from './dto/site.dto';
 import { Requires } from '../common/decorators/roles.decorator';
+import { Role } from '@prisma/client';
 
 import {
   Body,
@@ -38,10 +39,15 @@ export class CustomersController {
   }
 
   @Get()
+  @Requires('customers.view')
   @ApiOperation({ summary: 'List and search customers with pagination' })
   @ApiResponse({ status: 200, description: 'Returns paginated customer list.' })
-  findAll(@CurrentUser('businessId') businessId: string, @Query() query: CustomerQueryDto) {
-    return this.customersService.findAll(businessId, query);
+  findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: CustomerQueryDto) {
+    return this.customersService.findAll(
+      user.businessId,
+      query,
+      user.role === Role.TECHNICIAN ? user.userId : undefined,
+    );
   }
 
   @Post(':id/addresses')
@@ -63,11 +69,16 @@ export class CustomersController {
     return this.customersService.capture(user, customerId, addressId, dto);
   }
   @Get(':id')
+  @Requires('customers.view')
   @ApiOperation({ summary: 'Get customer details by ID' })
   @ApiResponse({ status: 200, description: 'Returns customer details, units, and history.' })
   @ApiResponse({ status: 404, description: 'Customer not found.' })
-  findOne(@CurrentUser('businessId') businessId: string, @Param('id') customerId: string) {
-    return this.customersService.findOne(businessId, customerId);
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') customerId: string) {
+    return this.customersService.findOne(
+      user.businessId,
+      customerId,
+      user.role === Role.TECHNICIAN ? user.userId : undefined,
+    );
   }
 
   @Patch(':id')

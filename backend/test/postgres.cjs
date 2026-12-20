@@ -59,7 +59,8 @@ async function main() {
     const unit = await api('ro-units', { customerId, brand: 'Water' });
     const other = await api('ro-units', { customerId, brand: 'Aqua' });
     const assignedTechnicianId = (await api('technicians', tech)).id;
-    const t = client((await login(tech)).accessToken);
+    const techAuth = await login(tech);
+    const t = client(techAuth.accessToken);
     const item=await db.inventoryItem.create({data:{businessId:customer.businessId,name:'Historical filter',quantityInStock:0}});
     const roUnitId = unit.id;
     const contract = await api('amc', {
@@ -294,8 +295,121 @@ async function main() {
     assert.equal((await api('invoices',{...later,requestId:randomUUID()})).paidAmountPaise,'0');
     await api('invoices/'+receipt.id+'/payments',{amountPaise:-50000,referencePaymentId:first.id,method:'BANK_TRANSFER'});
     await api('invoices/'+receipt.id+'/payments',{amountPaise:-1,referencePaymentId:first.id,method:'BANK_TRANSFER'},400);
+    // Task 02: Technician permissions, permitted-customer directory, second-tech & tenant isolation
+    const tech2 = account();
+    const tech2Member = await api('technicians', tech2);
+    const t2 = client((await login(tech2)).accessToken);
+    const unrelatedCustomer = await api('customers', {
+      name: 'Unrelated Customer',
+      phone: '9876500099',
+      city: 'Vadodara',
+    });
+    const unrelatedUnit = await api('ro-units', {
+      customerId: unrelatedCustomer.id,
+      brand: 'Sterling',
+    });
+    const tech2Job = await api('jobs', {
+      customerId: unrelatedCustomer.id,
+      roUnitId: unrelatedUnit.id,
+      scheduledAt,
+      assignedTechnicianId: tech2Member.id,
+      issueDescription: 'Tech 2 visit',
+    });
+    const permittedCustomers = await t('customers');
+    assert.deepEqual(
+      permittedCustomers.items.map((c) => c.id),
+      [customerId],
+    );
+    assert.equal((await t('customers?isArchived=true')).items.length, 1);
+    const permittedDetail = await t('customers/' + customerId);
+    assert.equal(permittedDetail.invoices, undefined);
+    assert.equal(permittedDetail.amcContracts, undefined);
+    assert.equal(permittedDetail.referenceSource, undefined);
+    assert.ok(permittedDetail.addresses.length >= 1);
+    assert.ok(permittedDetail.serviceJobs.some((j) => j.id === serviceJobId));
+    await t('customers/' + unrelatedCustomer.id, undefined, 404);
+    await t('customers', { name: 'Bad', phone: '9876500001' }, 403);
+    await t('customers/' + customerId, { name: 'Changed' }, 403, 'PATCH');
+    await t('customers/' + customerId, undefined, 403, 'DELETE');
+    const permittedUnits = await t('ro-units?customerId=' + customerId);
+    assert.deepEqual(
+      permittedUnits.map((u) => u.id),
+      [roUnitId],
+    );
+    const techUnitDetail = await t('ro-units/' + roUnitId);
+    assert.equal(techUnitDetail.amcContracts, undefined);
+    await t('ro-units/' + other.id, undefined, 404);
+    await t('ro-units/' + unrelatedUnit.id, undefined, 404);
+    await t('ro-units', { customerId, brand: 'Blocked' }, 403);
+    await t('ro-units/' + roUnitId, { notes: 'Blocked' }, 403, 'PATCH');
+    await t('ro-units/' + roUnitId, undefined, 403, 'DELETE');
+    assert.ok(!(await t('jobs')).items.some((j) => j.id === tech2Job.id));
+    await t('jobs/' + tech2Job.id, undefined, 404);
+    await t('jobs/' + tech2Job.id + '/status', { status: 'IN_PROGRESS' }, 404, 'PATCH');
+    await t('products/' + unrelatedUnit.id + '/photos', undefined, 404);
+    await t2('customers/' + customerId, undefined, 404);
+    await second('customers/' + unrelatedCustomer.id, undefined, 404);
+    await second('jobs/' + tech2Job.id, undefined, 404);
+    await second('ro-units/' + unrelatedUnit.id, undefined, 404);
+    for (const denied of [
+      'invoices',
+      'amc',
+      'reminders',
+      'reports/summary',
+      'reports/finance',
+      'reports/nearby?latitude=22.3&longitude=70.8&radius=2',
+      'backups',
+      'technicians',
+      'catalogue/models',
+      'catalogue/activities',
+    ]) {
+      await t(denied, undefined, 403);
+    }
+    await t('businesses/current', { name: 'Blocked' }, 403, 'PATCH');
+    await t('technicians', tech, 403);
+    await t('jobs/' + plain.id + '/assign', { technicianMembershipId: assignedTechnicianId }, 403, 'PATCH');
+    await t('jobs/' + plain.id + '/reschedule', { reason: 'Later', newScheduledAt: scheduledAt }, 403, 'PATCH');
+    // Technician GPS capture, photo upload, activity + component completion, reschedule request
+    await t('customers/' + customerId + '/addresses/' + customerId + '/location', { latitude: 22.31, longitude: 70.81, accuracyMeters: 12 }, 200, 'PATCH');
+    const techPhotoBody = new FormData();
+    techPhotoBody.append('photo', new Blob([jpeg]), 'tech.jpg');
+    const techPhotoRes = await fetch(url + '/' + photoPath + '/' + randomUUID(), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + techAuth.accessToken },
+      body: techPhotoBody,
+    });
+    assert.equal(techPhotoRes.status, 201);
+    const techAct = await api('jobs/activities', { category: 'RO', name: 'Tech check', nameGu: 'ટેક તપાસ', active: true, sortOrder: 9 });
+    const techExecJob = await api('jobs', { ...normal, roUnitId, assignedTechnicianId, issueDescription: 'Exec flow' });
+    const techReqJob = await api('jobs', { ...normal, roUnitId, assignedTechnicianId, issueDescription: 'Resched flow' });
+    const execDetail = await t('jobs/' + techExecJob.id);
+    assert.equal(execDetail.roUnit.site.id, customerId);
+    assert.equal(execDetail.roUnit.photos.length, 1);
+    assert.ok(execDetail.roUnit.serviceJobs.length >= 1);
+    await t('jobs/' + techExecJob.id + '/status', { status: 'IN_PROGRESS' }, 200, 'PATCH');
+    await t('jobs/' + techExecJob.id + '/status', {
+      status: 'COMPLETED',
+      completionNotes: 'Tech completed service',
+      activityIds: [techAct.id],
+      components: [{ type: 'TDS', identifier: '45' }],
+    }, 200, 'PATCH');
+    await t('jobs/' + techExecJob.id + '/status', { status: 'CANCELLED' }, 400, 'PATCH');
+    await t('jobs/' + techReqJob.id + '/status', { status: 'CANCELLED' }, 403, 'PATCH');
+    await t('jobs/' + techReqJob.id + '/status', { status: 'RESCHEDULE_REQUIRED', reason: 'Customer away' }, 200, 'PATCH');
+    const doneTechExec = await t('jobs/' + techExecJob.id);
+    assert.equal(doneTechExec.status, 'COMPLETED');
+    assert.equal(doneTechExec.activities[0].nameSnapshot, 'Tech check');
+    assert.equal(doneTechExec.roUnit.components[0].identifier, '45');
     await api('technicians/' + assignedTechnicianId, { status: 'INACTIVE' }, 200, 'PATCH');
     await t('jobs', undefined, 401);
+    await t('customers', undefined, 401);
+    await t('auth/me', undefined, 401);
+    await anon('auth/refresh', { refreshToken: techAuth.refreshToken }, 401);
+    await anon('auth/login', { email: tech.email, password: tech.password }, 401);
+    await db.businessMembership.update({ where: { id: assignedTechnicianId }, data: { status: 'ACTIVE', role: 'OWNER' } });
+    await t('auth/me', undefined, 401);
+    await t('jobs', undefined, 401);
+    await db.businessMembership.update({ where: { id: assignedTechnicianId }, data: { role: 'TECHNICIAN' } });
     const businessId = customer.businessId;
     await db.customer.createMany({
       data: Array.from({ length: 1000 }, (_, i) => ({
@@ -317,12 +431,12 @@ async function main() {
     });
     const start = performance.now();
     const page = await api('customers?page=11&limit=100');
-    assert.equal(page.meta.total, 1001);
-    assert.equal(page.items.length, 1);
+    assert.equal(page.meta.total, 1002);
+    assert.equal(page.items.length, 2);
     const found = await api('customers?search=9000000999');
     assert.equal(found.items[0].name, 'Customer 999');
     const summary = await api('reports/summary');
-    assert.equal(summary.overview.totalJobs, 2503);
+    assert.equal(summary.overview.totalJobs, 2506);
     assert.equal(summary.inventory,undefined);
     assert.equal(await db.inventoryItem.count({where:{businessId}}),1001);
     console.log(
@@ -342,7 +456,7 @@ async function main() {
     await api('jobs/activities',{...activity,id:action.id,name:'Changed'});
     const history=await api('jobs/'+visit.id);
     assert.equal(history.activities[0].nameSnapshot,'Cleaning');
-    assert.equal(history.roUnit.components.length,1);
+    assert.equal(history.roUnit.components.length,2);
     const settings={name:'QA',upiId:'fixture@demo',payee:'QA',address:'Test only'};
     await api('businesses/current',settings,200,'PATCH');
     await api('businesses/current',{...settings,upiId:'invalid'},400,'PATCH');

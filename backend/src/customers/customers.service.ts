@@ -103,10 +103,17 @@ export class CustomersService {
     };
   }
 
-  async findAll(businessId: string, query: CustomerQueryDto) {
+  async findAll(businessId: string, query: CustomerQueryDto, technicianUserId?: string) {
     const where: Prisma.CustomerWhereInput = {
       businessId,
-      isArchived: query.isArchived ?? false,
+      isArchived: technicianUserId ? false : (query.isArchived ?? false),
+      ...(technicianUserId
+        ? {
+            serviceJobs: {
+              some: { businessId, assignedTechnician: { userId: technicianUserId } },
+            },
+          }
+        : {}),
     };
 
     if (query.search) {
@@ -132,21 +139,46 @@ export class CustomersService {
 
     const [total, items] = await Promise.all([
       this.prisma.customer.count({ where }),
-      this.prisma.customer.findMany({
-        where,
-        skip: query.skip,
-        take: query.limit ?? 20,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        include: {
-          _count: {
+      technicianUserId
+        ? this.prisma.customer.findMany({
+            where,
+            skip: query.skip,
+            take: query.limit ?? 20,
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
             select: {
-              roUnits: true,
-              serviceJobs: true,
-              amcContracts: true,
+              id: true,
+              name: true,
+              phone: true,
+              phoneNormalized: true,
+              address: true,
+              city: true,
+              pincode: true,
+              notes: true,
+              isArchived: true,
+              createdAt: true,
+              _count: {
+                select: {
+                  roUnits: { where: { isArchived: false } },
+                  serviceJobs: { where: { assignedTechnician: { userId: technicianUserId } } },
+                },
+              },
             },
-          },
-        },
-      }),
+          })
+        : this.prisma.customer.findMany({
+            where,
+            skip: query.skip,
+            take: query.limit ?? 20,
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+            include: {
+              _count: {
+                select: {
+                  roUnits: true,
+                  serviceJobs: true,
+                  amcContracts: true,
+                },
+              },
+            },
+          }),
     ]);
 
     const limit = query.limit ?? 20;
@@ -163,35 +195,164 @@ export class CustomersService {
     };
   }
 
-  async findOne(businessId: string, customerId: string) {
-    const customer = await this.prisma.customer.findFirst({
-      where: { id: customerId, businessId },
-      include: {
-        addresses: { where: { businessId }, orderBy: { createdAt: 'asc' } },
-        invoices: { where: { businessId }, take: 10, orderBy: { createdAt: 'desc' } },
-        roUnits: {
-          where: { businessId, isArchived: false },
-          include: {
-            photos: {
-              where: { businessId, status: 'READY' },
-              select: { id: true, isPrimary: true },
-              orderBy: { isPrimary: 'desc' },
-              take: 1,
+  async findOne(businessId: string, customerId: string, technicianUserId?: string) {
+    const customer = technicianUserId
+      ? await this.prisma.customer.findFirst({
+          where: {
+            id: customerId,
+            businessId,
+            isArchived: false,
+            serviceJobs: {
+              some: { businessId, assignedTechnician: { userId: technicianUserId } },
             },
-            components: { where: { businessId, replacedAt: null } },
           },
-          orderBy: { createdAt: 'desc' },
-        },
-        serviceJobs: {
-          orderBy: { createdAt: 'desc' },
-          take: 5,
-        },
-        amcContracts: {
-          orderBy: { createdAt: 'desc' },
-          take: 5,
-        },
-      },
-    });
+          select: {
+            id: true,
+            businessId: true,
+            name: true,
+            phone: true,
+            phoneNormalized: true,
+            address: true,
+            city: true,
+            pincode: true,
+            notes: true,
+            isArchived: true,
+            createdAt: true,
+            updatedAt: true,
+            addresses: {
+              where: { businessId },
+              orderBy: { createdAt: 'asc' },
+              select: {
+                id: true,
+                label: true,
+                lines: true,
+                area: true,
+                city: true,
+                pincode: true,
+                latitude: true,
+                longitude: true,
+                accuracyMeters: true,
+              },
+            },
+            roUnits: {
+              where: { businessId, isArchived: false },
+              select: {
+                id: true,
+                customerId: true,
+                addressId: true,
+                category: true,
+                brand: true,
+                model: true,
+                color: true,
+                capacityLitres: true,
+                geyserType: true,
+                status: true,
+                serialNumber: true,
+                installationDate: true,
+                address: true,
+                notes: true,
+                isArchived: true,
+                site: {
+                  select: {
+                    id: true,
+                    label: true,
+                    lines: true,
+                    area: true,
+                    city: true,
+                    pincode: true,
+                    latitude: true,
+                    longitude: true,
+                  },
+                },
+                photos: {
+                  where: { businessId, status: 'READY' },
+                  select: { id: true, isPrimary: true },
+                  orderBy: { isPrimary: 'desc' },
+                  take: 1,
+                },
+                components: {
+                  where: { businessId, replacedAt: null },
+                  select: {
+                    id: true,
+                    type: true,
+                    identifier: true,
+                    value: true,
+                    installedAt: true,
+                  },
+                },
+              },
+              orderBy: { createdAt: 'desc' },
+            },
+            serviceJobs: {
+              where: {
+                businessId,
+                OR: [{ assignedTechnician: { userId: technicianUserId } }, { status: 'COMPLETED' }],
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 10,
+              select: {
+                id: true,
+                customerId: true,
+                roUnitId: true,
+                kind: true,
+                serviceType: true,
+                issueDescription: true,
+                completionNotes: true,
+                status: true,
+                scheduledAt: true,
+                updatedAt: true,
+                createdAt: true,
+                roUnit: {
+                  select: {
+                    id: true,
+                    brand: true,
+                    model: true,
+                    category: true,
+                    site: {
+                      select: {
+                        id: true,
+                        lines: true,
+                        area: true,
+                        city: true,
+                        pincode: true,
+                        latitude: true,
+                        longitude: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        })
+      : await this.prisma.customer.findFirst({
+          where: { id: customerId, businessId },
+          include: {
+            addresses: { where: { businessId }, orderBy: { createdAt: 'asc' } },
+            invoices: { where: { businessId }, take: 10, orderBy: { createdAt: 'desc' } },
+            roUnits: {
+              where: { businessId, isArchived: false },
+              include: {
+                photos: {
+                  where: { businessId, status: 'READY' },
+                  select: { id: true, isPrimary: true },
+                  orderBy: { isPrimary: 'desc' },
+                  take: 1,
+                },
+                components: { where: { businessId, replacedAt: null } },
+              },
+              orderBy: { createdAt: 'desc' },
+            },
+            serviceJobs: {
+              orderBy: { createdAt: 'desc' },
+              take: 5,
+            },
+            amcContracts: {
+              orderBy: { createdAt: 'desc' },
+              take: 5,
+            },
+          },
+        });
 
     if (!customer) {
       throw new NotFoundException('Customer not found');

@@ -215,6 +215,7 @@ export class JobsService {
               category: true,
               site: {
                 select: {
+                  id: true,
                   lines: true,
                   area: true,
                   city: true,
@@ -280,12 +281,32 @@ export class JobsService {
           include: {
             site: {
               select: {
+                id: true,
                 lines: true,
                 area: true,
                 city: true,
                 pincode: true,
                 latitude: true,
                 longitude: true,
+              },
+            },
+            photos: {
+              where: { businessId, status: 'READY' },
+              orderBy: { isPrimary: 'desc' },
+              take: 1,
+              select: { id: true },
+            },
+            serviceJobs: {
+              where: { businessId, status: 'COMPLETED', id: { not: jobId } },
+              orderBy: { updatedAt: 'desc' },
+              take: 3,
+              select: {
+                id: true,
+                kind: true,
+                issueDescription: true,
+                completionNotes: true,
+                scheduledAt: true,
+                updatedAt: true,
               },
             },
             components: { where: { businessId, replacedAt: null } },

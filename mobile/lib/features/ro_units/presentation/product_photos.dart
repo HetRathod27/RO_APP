@@ -112,7 +112,10 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
             return Column(
               children: [
                 for (final item in snapshot.data!)
-                  preview(item['id'] as String),
+                  preview(
+                    item['id'] as String,
+                    isPrimary: item['isPrimary'] == true,
+                  ),
               ],
             );
           },
@@ -120,7 +123,7 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
       ],
     ),
   );
-  Widget preview(String id) => Row(
+  Widget preview(String id, {bool isPrimary = false}) => Row(
     children: [
       Expanded(
         child: InkWell(
@@ -133,7 +136,28 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
           child: photo(thumbs.putIfAbsent(id, () => bytes(id, 'thumb'))),
         ),
       ),
-      if (ref.watch(authProvider).isOwner)
+      if (ref.watch(authProvider).isOwner) ...[
+        IconButton(
+          tooltip: gu ? 'મુખ્ય ફોટો' : 'Primary photo',
+          icon: Icon(
+            isPrimary ? Icons.star_rounded : Icons.star_border_rounded,
+            color: isPrimary ? Colors.amber : null,
+          ),
+          onPressed: isPrimary
+              ? null
+              : () async {
+                  try {
+                    await client.post('$path/$id/primary', data: const {});
+                    if (mounted) setState(() => images = fetch());
+                  } catch (_) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(context.tr('ui_retry'))),
+                      );
+                    }
+                  }
+                },
+        ),
         IconButton(
           icon: const Icon(Icons.delete_outline),
           onPressed: () async {
@@ -168,6 +192,7 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
             }
           },
         ),
+      ],
     ],
   );
   Widget photo(Future<Uint8List> data) => FutureBuilder<Uint8List>(

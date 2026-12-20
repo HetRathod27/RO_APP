@@ -276,6 +276,7 @@ const Map<String, String> guStrings = {
   'ui_total_paid': 'ચૂકવેલી રકમ',
   'ui_balance_due': 'બાકી રકમ',
   'ui_pdf_receipt': 'PDF રસીદ',
+  'share_whatsapp': 'WhatsApp પર શેર કરો',
   'ui_payment_ledger': 'ચુકવણીની નોંધ',
   'ui_no_payments_recorded_yet': 'હજુ સુધી કોઈ ચુકવણી નથી.',
   'ui_record_payment': 'ચુકવણી નોંધો',

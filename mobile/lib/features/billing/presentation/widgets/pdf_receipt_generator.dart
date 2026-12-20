@@ -4,11 +4,100 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/date_formatter.dart';
 import '../../models/invoice_model.dart';
 
 class PdfReceiptGenerator {
+  static String whatsappMessage({
+    required InvoiceModel invoice,
+    required String businessName,
+    bool gu = false,
+  }) {
+    final snap = invoice.snapshot;
+    final store = snap['businessName']?.toString() ?? businessName;
+    final customer = snap['customerName']?.toString() ?? invoice.customerName;
+    final money = CurrencyFormatter.formatPaise;
+    final upi = invoice.setting('upiId');
+    final review = invoice.setting('reviewUrl');
+    final lines = <String>[
+      if (customer != null && customer.trim().isNotEmpty)
+        gu ? 'નમસ્તે $customer,' : 'Hello $customer,',
+      gu
+          ? '$store — રસીદ નં. ${invoice.invoiceNumber}'
+          : '$store — Receipt ${invoice.invoiceNumber}',
+      gu
+          ? 'કુલ રકમ: ${money(invoice.totalPaise)}'
+          : 'Total: ${money(invoice.totalPaise)}',
+      if (invoice.balancePaise > 0)
+        gu
+            ? 'બાકી રકમ: ${money(invoice.balancePaise)}'
+            : 'Balance due: ${money(invoice.balancePaise)}',
+      if (invoice.balancePaise > 0 && upi.isNotEmpty)
+        gu
+            ? 'UPI ID: $upi (રકમ ${money(invoice.balancePaise)})'
+            : 'UPI ID: $upi (Amount ${money(invoice.balancePaise)})',
+      if (review.isNotEmpty)
+        gu
+            ? 'અમારી સેવા માટે અભિપ્રાય આપો: $review'
+            : 'Please review our service: $review',
+      gu ? 'આભાર.' : 'Thank you for your business.',
+    ];
+    return lines.join('\n');
+  }
+
+  static Future<void> shareReceipt({
+    required InvoiceModel invoice,
+    required String businessName,
+    bool gu = false,
+  }) async {
+    final bytes = await generate(
+      invoice: invoice,
+      businessName: businessName,
+      gu: gu,
+    );
+    final message = whatsappMessage(
+      invoice: invoice,
+      businessName: businessName,
+      gu: gu,
+    );
+    try {
+      final safe = invoice.invoiceNumber.replaceAll(
+        RegExp(r'[^a-zA-Z0-9_-]'),
+        '_',
+      );
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              bytes,
+              mimeType: 'application/pdf',
+              name: 'Receipt_$safe.pdf',
+            ),
+          ],
+          text: message,
+          subject: '${invoice.invoiceNumber} - $businessName',
+        ),
+      );
+      return;
+    } catch (_) {
+      final rawPhone =
+          (invoice.snapshot['phone'] ?? invoice.customerPhone ?? '').toString();
+      final digits = rawPhone.replaceAll(RegExp(r'\D'), '');
+      if (digits.length >= 10) {
+        final ten = digits.substring(digits.length - 10);
+        await launchUrl(
+          Uri.https('wa.me', '/91$ten', {'text': message}),
+          mode: LaunchMode.externalApplication,
+        );
+        return;
+      }
+      rethrow;
+    }
+  }
+
   static Future<void> printOrShareReceipt({
     required InvoiceModel invoice,
     required String businessName,

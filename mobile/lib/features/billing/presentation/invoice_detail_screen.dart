@@ -78,12 +78,23 @@ class InvoiceDetailScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.share_rounded, color: AppColors.primary),
             onPressed: () {
-              invoiceAsync.whenData((invoice) {
-                PdfReceiptGenerator.printOrShareReceipt(
-                  invoice: invoice,
-                  businessName: businessName,
-                  gu: Localizations.localeOf(context).languageCode == 'gu',
-                );
+              invoiceAsync.whenData((invoice) async {
+                try {
+                  await PdfReceiptGenerator.shareReceipt(
+                    invoice: invoice,
+                    businessName: businessName,
+                    gu: Localizations.localeOf(context).languageCode == 'gu',
+                  );
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Error: $e'),
+                        backgroundColor: AppColors.error,
+                      ),
+                    );
+                  }
+                }
               });
             },
           ),
@@ -275,6 +286,32 @@ class InvoiceDetailScreen extends ConsumerWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                AppButton(
+                  text: context.tr('share_whatsapp'),
+                  icon: Icons.share_outlined,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () async {
+                    try {
+                      await PdfReceiptGenerator.shareReceipt(
+                        invoice: invoice,
+                        businessName: businessName,
+                        gu:
+                            Localizations.localeOf(context).languageCode ==
+                            'gu',
+                      );
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Error: $e'),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                      }
+                    }
+                  },
                 ),
                 const SizedBox(height: 24),
 

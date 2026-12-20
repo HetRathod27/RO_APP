@@ -277,6 +277,7 @@ const Map<String, String> enStrings = {
   'ui_total_paid': 'Total Paid',
   'ui_balance_due': 'Balance Due',
   'ui_pdf_receipt': 'PDF Receipt',
+  'share_whatsapp': 'Share on WhatsApp',
   'ui_payment_ledger': 'Payment Ledger',
   'ui_no_payments_recorded_yet': 'No payments recorded yet.',
   'ui_record_payment': 'Record Payment',

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'pending_io.dart' if (dart.library.js_interop) 'pending_web.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
@@ -27,7 +28,36 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
       )).data!;
   XFile? retry;
   String? uploadId;
-  bool busy = false;
+  late final PendingUpload pending;
+  bool busy = true;
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(authProvider).user!;
+    pending = PendingUpload('${user.businessId}:${user.id}:${widget.product}');
+    restore();
+  }
+
+  Future<void> restore() async {
+    try {
+      final file = await pending.read();
+      if (file != null) {
+        uploadId = file.$1;
+        retry = XFile.fromData(file.$2);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(gu ? 'ફોટો ફરી પસંદ કરો' : 'Select the photo again'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   bool get gu => Localizations.localeOf(context).languageCode == 'gu';
   Future<void> upload(ImageSource? source) async {
     if (busy) return;
@@ -43,8 +73,9 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
         );
         uploadId = newRequestId();
       }
-      if (retry == null || !mounted) return;
+      if (retry == null) return;
       final data = await retry!.readAsBytes();
+      await pending.save(uploadId!, data);
       if (!mounted) return;
       await client.post(
         '$path/$uploadId',
@@ -52,6 +83,7 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
           'photo': MultipartFile.fromBytes(data, filename: 'product.jpg'),
         }),
       );
+      await pending.clear(uploadId!);
       retry = null;
       if (mounted) images = fetch();
     } catch (_) {

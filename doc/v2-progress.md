@@ -4,9 +4,9 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 
 |ID|Priority|Affected files or area|Verification|Status|Notes|
 |---|---|---|---|---|---|
-|R-PERM-1|P0|roles.guard.ts, roles.decorator.ts, controllers|postgres.cjs and app.e2e-spec.ts|Tested|403 capability and 404/403 tenant isolation asserted|
-|R-PERM-2|P0|app_shell.dart, more_menu_screen.dart, app_router.dart|postgres.cjs and business_test.dart|Tested|Role UI hiding, deactivated tech 401, session expiry redirect|
-|R-PERM-3|P1|jobs.service.ts, photos.controller.ts|postgres.cjs|Tested|Technicians see only assigned jobs and unassigned returns 404|
+|R-PERM-1|P0|roles.guard.ts, roles.decorator.ts, customers.controller.ts, ro-units.controller.ts, controllers|postgres.cjs and app.e2e-spec.ts|Tested|403 capability and 404/403 cross-tech/cross-tenant isolation verified across customer, product, job, invoice/income, AMC, reminder, report/nearby, backup, tech, business, catalogue endpoints|
+|R-PERM-2|P0|app_shell.dart, app_router.dart, technician_dashboard_screen.dart, customer/ro-unit/job screens|postgres.cjs, business_test.dart and web_qa.cjs|Tested|GoRouter role guard + UI hiding + deactivated tech 401 (API, /auth/refresh, /auth/login) + role-change 401 + session expiry redirect|
+|R-PERM-3|P1|jobs.service.ts, customers.service.ts, ro-units.service.ts, photos.controller.ts|postgres.cjs and web_qa.cjs|Tested|Technicians see only assigned jobs, permitted customers, scoped product specs/photos, and no financial/AMC/other-tech fields|
 |R-DATA-1|P0|All backend services and Prisma queries|postgres.cjs|Tested|businessId scoping verified across all V2 endpoints|
 |R-DATA-2|P0|prisma/migrations/202612200001_v2|S1 migration check|Tested|Backfilled 2002 sites, 4/4 product links, 6/6 payment customer links|
 |R-DATA-3|P0|customers.service.ts, customer forms|postgres.cjs and isolated_api_test.dart|Tested|Shared phone allowed with duplicatePhoneWarning|
@@ -18,14 +18,14 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-BRAND-1|P0|AndroidManifest.xml, web/, strings, PDF|flutter analyze and web build|Implemented|Renamed to Sterling Water Solutions; fixture names remain in tests|
 |R-BRAND-2|P0|splash_screen.dart, login_screen.dart|Inspection|Implemented|Provisional water-drop mark kept; real business logo asset pending|
 |R-DS-1|P0|app_colors.dart, app_theme.dart, core/widgets|business_test.dart|Implemented|Tokens and core widgets used; some V2 subviews use standard Material widgets|
-|R-DS-2|P0|business-audit.md and business_test.dart|business_test.dart|Tested|29 screens / 167 callbacks inventoried; 28 owner + 3 tech routes rendered|
+|R-DS-2|P0|business-audit.md and business_test.dart|business_test.dart|Tested|29 screens / 167 callbacks inventoried; 28 owner + 7 tech routes rendered in EN/GU at 360x740|
 |R-DS-3|P0|pubspec.yaml, assets/fonts/NotoSansGujarati.ttf|business_test.dart|Tested|Gujarati shaping rendered via Flutter paragraph rasterization|
 |R-NAV-1|P0|app_shell.dart and app_router.dart|business_test.dart|Tested|5 owner tabs (Home, Customers, Services, Billing, More); no Inventory tab|
 |R-NAV-2|P0|more_menu_screen.dart|web_qa.cjs|Tested|Model and service activity editors, reports, backup and settings opened in Chrome. Logout under Settings|
-|R-NAV-3|P0|app_shell.dart, technician_dashboard_screen.dart|business_test.dart|Tested|Technician sees Home, Services, and Settings only|
+|R-NAV-3|P0|app_shell.dart, app_router.dart, technician_dashboard_screen.dart|business_test.dart and web_qa.cjs|Tested|Technician sees Home, Services, Permitted Customers, and Settings only; owner routes redirect to /dashboard|
 |R-NAV-4|P0|app_shell.dart, app_router.dart|business_test.dart|Tested|IndexedStack preserves tabs; session expiry redirects to /login; physical back blocked (no device)|
-|R-DASH-1|P0|owner_dashboard_screen.dart and reports.service.ts|postgres.cjs, business_test.dart and web_qa.cjs|Implemented|Live metrics, overdue and today filters, stale verified backup banner linking to Backup. Separate installations and service visits today plus 3 active recent visits. Exact per-metric filter routes & Record Income shortcut remain (Task 02)|
-|R-DASH-2|P0|technician_dashboard_screen.dart, jobs.service.ts|postgres.cjs, business_test.dart and web_qa.cjs|Tested|Open work sorted scheduled-first, installation site, thumbnail guarded on roUnitId, prior service summary, work description, sanitized Call and external Directions. Execution in job detail|
+|R-DASH-1|P0|owner_dashboard_screen.dart and reports.service.ts|postgres.cjs, business_test.dart and web_qa.cjs|Implemented|Live metrics, overdue and today filters, stale verified backup banner linking to Backup. Separate installations and service visits today plus 3 active recent visits. Exact per-metric filter routes & Record Income shortcut remain (Task 03 / followup)|
+|R-DASH-2|P0|technician_dashboard_screen.dart, job_detail_screen.dart, customer_list_screen.dart, jobs.service.ts|postgres.cjs, business_test.dart and web_qa.cjs|Tested|Open work sorted scheduled-first, permitted customers directory, installation site/directions/GPS capture, product specs/photos, prior service history, Start -> WorkSheet activities & components -> Complete, Request Reschedule|
 |R-DASH-3|P0|reports.service.ts|postgres.cjs and benchmark|Tested|RepeatableRead DB-side aggregation|
 |R-CUST-1|P0|customers.service.ts, customer_list_screen.dart|postgres.cjs and isolated_api_test.dart|Tested|Debounced paginated server search with Gujarati support|
 |R-CUST-2|P0|phone_validator.dart, customers.service.ts|unit_test.dart and postgres.cjs|Tested|Indian 10-digit normalization and duplicate warning|
@@ -204,11 +204,26 @@ See commit history `7b73a28..b5ed319`:
   - Flutter: `dart format` across all 10 modified Dart files (`0 changed`), `flutter analyze --no-pub` (0 issues), 25/25 tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`), `isolated_api_test.dart` (`All tests passed!`), `flutter build web --debug --no-pub --no-web-resources-cdn`, and `node tool/web_qa.cjs` (`Technician Chrome QA passed` + `Chrome QA passed`).
 - Committed verified backend (`be0a114`) and mobile (`9420d2c`) batches separately while preserving all 6 original untracked files and `doc/v2-task-rules.md`.
 
+## Task 02 — Technician Workflows & Access Permissions
+
+- **Backend (`19fa6aa`):**
+  - Added `customers.view` and `products.view` capabilities for `OWNER` + `TECHNICIAN`, while keeping `customers.manage`, `products.manage`, `jobs.create/assign/reschedule/cancel`, `billing.create`, `finance.record`, `reports.view`, `location.nearby`, `backup.manage`, `amc.manage`, `reminders.manage`, `photos.delete`, and `settings.manage` owner-only.
+  - Scoped `CustomersService.findAll/findOne` and `ROUnitsService.findAll/findOne` for technicians to active records tied to their assigned jobs, stripping financial/AMC/referrer/unauthorized active job fields; unrelated customers/units/jobs return `404`.
+  - Updated `JobsService.findAll/findOne` to include `site.id`, primary photo thumbnail ID, unit category/color/capacity/geyserType/serialNumber, and recent completed `serviceJobs` on the unit.
+  - Updated `TechniciansService.update` to revoke active refresh tokens when setting a membership `INACTIVE`, alongside `JwtAuthGuard` live active-membership & role verification (`401`).
+- **Mobile (`6ac4d65`):**
+  - Updated `AppShell` technician navigation to 3 tabs (`Home`, `Services`, `Customers`) and enforced role route guards in `app_router.dart` redirecting technician access to owner routes back to `/dashboard`.
+  - Scoped `CustomerListScreen`, `CustomerDetailScreen`, `ROUnitDetailScreen`, and `JobDetailScreen` so all owner-only billing/AMC/nearby/edit/archive/create/cancel/assign controls are hidden from technicians.
+  - Enhanced `JobDetailScreen` & `ROUnitDetailScreen` with installation-site `Directions`, authorized `Save GPS` capture (`PATCH /customers/:id/addresses/:siteId/location`), product specs & components display, `Photos` (`ProductPhotos`) shortcut, previous service history, recorded activities/completion notes, `JobListScreen` unscheduled date label, and `WorkSheet` numeric keyboard for TDS.
+- **Verified (isolated loopback `127.0.0.1:55483` PostgreSQL 16, `127.0.0.1:35483` API, `127.0.0.1:35484` Chrome):**
+  - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, `node test/postgres.cjs` (separate owner, tech1, tech2, second-business fixtures, 403/404/200 boundaries, GPS & photo upload, WorkSheet completion, reschedule request, deactivation 401 on API/refresh/login, role change 401 — `PostgreSQL workflow passed`).
+  - Flutter & Chrome: `dart format` (`0 changed`), `flutter analyze --no-pub` (0 issues), 26/26 unit/widget tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`), `isolated_api_test.dart` (`All tests passed!`), debug web build, and expanded `node tool/web_qa.cjs` (`Technician Chrome QA passed` & `Chrome QA passed` covering technician Home/Customers/Services/Job execution/Complete/Request Reschedule/blocked `#/invoices` redirect).
+
 ## Remaining Requirements Checklist (Tasks 02–12)
 
 |Task|Scope & Requirement IDs|Status / Work Remaining|
 |---|---|---|
-|Task 02|Technician shell & scoped customers (`R-PERM-1`, `R-PERM-3`, `R-NAV-3`, `R-DASH-2`) + Owner metric filters & Record Income shortcut (`R-DASH-1`)|Add technician Permitted Customers view scoped strictly to assigned jobs; enforce/verify backend boundaries; map every Owner Home metric tap to its exact filtered list and add direct Record Income shortcut|
+|Task 02|Technician shell, permitted customers, job workflows & RBAC (`R-PERM-1..3`, `R-NAV-3`, `R-DASH-2`)|**Tested** (commits `19fa6aa`, `6ac4d65`). Owner Home exact metric filter links & Record Income shortcut (`R-DASH-1`) remain pending|
 |Task 03|Localization, Design System & Accessibility (`R-DS-1`, `R-DS-2`, `R-L10N-1`, `R-L10N-2`, `R-L10N-4`, `R-BRAND-1`, `R-BRAND-2`)|Translate remaining legacy strings, validation messages, dialogs and enum labels; migrate legacy dialogs/subviews to shared DS tokens; verify EN/GU at 1.3× font scale & `360x640`; `R-BRAND-2` awaits owner logo asset|
 |Task 04|Durable Photo Retry, Billing PDF Edge Cases & Legacy Completion (`R-PHOTO-4`, `R-CUST-4`, `R-BILL-2`, `R-BILL-3`, `R-LEDGER-3`)|Verify browser reload persistence/retry of queued failed uploads; verify multi-page PDF receipts with long names/multi-line addresses/repeated headers in EN/GU; verify legacy "Complete missing details" flow|
 |Task 05|Finance Analytics Query Optimization & Benchmark (`R-PERF-1`, `R-PERF-3`)|Optimize `analytics.ts` finance CTE (eliminate `4046.52 / 5427.22 ms` p50/p95 regression under 8,000 jobs), add justified indexes if needed, re-run `EXPLAIN ANALYZE` and `postgres.cjs --benchmark`|

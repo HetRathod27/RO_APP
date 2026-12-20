@@ -2,18 +2,26 @@
 
 Read AGENTS.md, doc/v2-spec.md, doc/v2-sessions.md, doc/v2-progress.md, doc/v2-decisions.md and this file. Use the local branch improvement/sterling-v2 from c3fe61c. Check git status -sb, git diff, git diff --cached and git log -8 --oneline before editing. Preserve both uncommitted work and the six original untracked files. Never pull, reset, clean, push or deploy. No physical device testing in this pass. Use Chrome on loopback.
 
-## Current checkpoint — Task 01 completed (start Task 02 next)
+## Current checkpoint — Task 02 completed (start Task 03 next)
 
-- **Branch:** `improvement/sterling-v2` (from `c3fe61c`, recovered from `f668ba5` handoff). Preserve the six original untracked files (`AGENTS.md`, `doc/v2-spec.md`, `doc/v2-sessions.md`, `mobile/test/build_full_inventory.js`, `mobile/test/build_ui_inventory.js`, `mobile/test/live_backend_integration_test.dart`) and `doc/v2-task-rules.md`.
-- **Commits added in Task 01:**
-  - `be0a114` — `jobs: expose open schedule, site details, previous summary and daily visit counts` (backend DTO, jobs/reports services, `test/postgres.cjs`)
-  - `9420d2c` — `mobile: update owner and technician dashboards, site directions and browser QA` (dashboard/jobs UI, null-safe recent visits, scheduled-before-unscheduled sort, `roUnitId` thumbnail guard, sanitized external dial/directions links, explicit `Unscheduled` job detail text, `business_test.dart`, `tool/web_qa.cjs`)
-- **Benchmark verification (`$env:TEMP/sterling-qa-current-benchmark.log`):** Confirmed the prior benchmark run completed (`PostgreSQL workflow passed`, `Last customer page, phone search, summary in ms: 774`; `search p50 26.46 / p95 36.59`, `profile p50 10.47 / p95 14.22`, `dashboard p50 26.10 / p95 32.49`, `nearby p50 30.40 / p95 42.89`, **`finance p50 4046.52 / p95 5427.22 ms`**). The `analytics.ts` 4s+ finance latency regression is logged for Task 05.
-- **Task 01 checks verified against isolated PostgreSQL (`127.0.0.1:55483`), API (`127.0.0.1:35483`), and Chrome (`127.0.0.1:35484`):**
-  - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, and `node test/postgres.cjs` (`Last customer page, phone search, summary in ms: 67`, `PostgreSQL workflow passed`).
-  - Flutter & Chrome: `dart format` across all 10 modified Dart files (`0 changed`), `flutter analyze --no-pub` (0 issues), 25/25 unit/widget tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`), `isolated_api_test.dart` (`All tests passed!`), `flutter build web --debug --no-pub --no-web-resources-cdn`, and `node tool/web_qa.cjs` (`Technician Chrome QA passed` and `Chrome QA passed`).
-- **Remaining requirements audit:** Grouped into **Tasks 02–12** in `doc/v2-progress.md`. Physical Android checks (`R-NAV-4`, `R-PHOTO-2`, `R-GPS-1/2`, `R-WA-1`, `R-BILL-2` print), Google Drive OAuth (`R-BAK-6`), release keystore/HTTPS (`R-SIZE-1`), and real business logo/settings (`R-BRAND-2`, `R-QR-1`) remain `Blocked` or `Waiting for external setup`.
-- **Next action (start of Task 02):** Inspect `git status -sb`, start isolated servers if needed (or reuse healthy loopback ports `55483`/`35483`/`35484` after verifying `psql`), and begin **Task 02**: add technician **Permitted Customers** view scoped strictly to assigned work (`R-NAV-3`, `R-PERM-1`, `R-PERM-3`, `R-DASH-2`), verify exact Owner Home metric filter links (`R-DASH-1`), and add the direct **Record Income** shortcut.
+- **Branch:** `improvement/sterling-v2` (from `c3fe61c`). Preserve the six original untracked files (`AGENTS.md`, `doc/v2-spec.md`, `doc/v2-sessions.md`, `mobile/test/build_full_inventory.js`, `mobile/test/build_ui_inventory.js`, `mobile/test/live_backend_integration_test.dart`) and `doc/v2-task-rules.md`.
+- **Commits added in Task 02:**
+  - `19fa6aa` — `permissions: scope technician customers, products, site photos, GPS and token revocation` (`backend/src/common/decorators/roles.decorator.ts`, `backend/src/customers/customers.controller.ts`, `customers.service.ts`, `backend/src/jobs/jobs.service.ts`, `backend/src/ro-units/ro-units.controller.ts`, `ro-units.service.ts`, `backend/src/technicians/technicians.service.ts`, `backend/test/postgres.cjs`)
+  - `6ac4d65` — `mobile: complete technician permitted customers, job execution actions and UI route guards` (`app_router.dart`, `app_shell.dart`, `technician_dashboard_screen.dart`, `job_model.dart`, `job_list_screen.dart`, `job_detail_screen.dart`, `work_sheet.dart`, `customer_list_screen.dart`, `customer_detail_screen.dart`, `ro_unit_model.dart`, `ro_unit_detail_screen.dart`, `business_test.dart`, `tool/web_qa.cjs`)
+- **Tests verified in Task 02 (isolated loopback `127.0.0.1:55483` PostgreSQL 16, `127.0.0.1:35483` API, `127.0.0.1:35484` Chrome):**
+  - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, and `node test/postgres.cjs` (`Last customer page, phone search, summary in ms: 86`, `PostgreSQL workflow passed` — covering owner + tech1 + tech2 + second-business fixtures, permitted customer & product scoping, 403/404 boundaries, GPS & photo upload, WorkSheet completion, reschedule request, deactivation 401 on API/refresh/login, and role-change 401).
+  - Flutter & Chrome: `dart format` (`0 changed`), `flutter analyze --no-pub` (0 issues), 26/26 unit/widget tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`), `isolated_api_test.dart` (`All tests passed!`), debug web build, and `node tool/web_qa.cjs` (`Technician Chrome QA passed` & `Chrome QA passed` — verifying technician Home, Services, Permitted Customers tabs, Job Detail Directions/Previous History/Start/WorkSheet/Complete/Request Reschedule, and `#/invoices` redirect back to `/dashboard`).
+- **Known remaining items & blockers:**
+  - Owner Home metric taps -> exact filtered lists & direct Record Income quick action (`R-DASH-1`) remain pending (address with Task 03 or next owner dashboard pass).
+  - `analytics.ts` `finance` query 4.05s p50 / 5.43s p95 regression on 8,000 jobs (`R-PERF-3`, Task 05).
+  - Physical Android device checks (`R-NAV-4` back, camera, GPS denial prompts, share/print, UPI scan), Google Drive OAuth (`R-BAK-6`), release keystore/HTTPS (`R-SIZE-1`), and real business logo/settings (`R-BRAND-2`, `R-QR-1`) remain `Blocked` or `Waiting for external setup`.
+- **Next action (start of Task 03):** Inspect `git status -sb`, check `doc/v2-progress.md` Task 03 checklist (`R-L10N-1`, `R-L10N-2`, `R-L10N-4`, `R-DS-1`, `R-DS-2`, plus remaining `R-DASH-1` owner shortcuts if assigned), and proceed using isolated PostgreSQL + loopback Chrome. Note `node test/postgres.cjs --serve` (`35483`) and `python -m http.server 35484` were left running; close `35483` before any future `prisma generate` on Windows.
+
+## Historical checkpoint — Task 01 completed
+
+- **Branch:** `improvement/sterling-v2` (from `c3fe61c`, recovered from `f668ba5` handoff).
+- **Commits added in Task 01:** `be0a114`, `9420d2c`, `72b6edc`.
+- **Benchmark verification (`$env:TEMP/sterling-qa-current-benchmark.log`):** `PostgreSQL workflow passed`, `Last customer page, phone search, summary in ms: 774`; `search p50 26.46 / p95 36.59`, `profile p50 10.47 / p95 14.22`, `dashboard p50 26.10 / p95 32.49`, `nearby p50 30.40 / p95 42.89`, **`finance p50 4046.52 / p95 5427.22 ms`**.
 
 ## Historical handoff before Task 01
 

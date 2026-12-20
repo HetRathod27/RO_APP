@@ -131,7 +131,9 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return TextButton(
-                onPressed: () => setState(() => images = fetch()),
+                onPressed: () => setState(() {
+                  images = fetch();
+                }),
                 child: Text(context.tr('ui_retry')),
               );
             }
@@ -180,7 +182,11 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
               : () async {
                   try {
                     await client.post('$path/$id/primary', data: const {});
-                    if (mounted) setState(() => images = fetch());
+                    if (mounted) {
+                      setState(() {
+                        images = fetch();
+                      });
+                    }
                   } catch (_) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -214,7 +220,11 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
             if (!mounted || yes != true) return;
             try {
               await client.delete('$path/$id');
-              if (mounted) setState(() => images = fetch());
+              if (mounted) {
+                setState(() {
+                  images = fetch();
+                });
+              }
             } catch (_) {
               if (mounted) {
                 ScaffoldMessenger.of(

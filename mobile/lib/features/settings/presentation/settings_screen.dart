@@ -401,7 +401,9 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
           if (snapshot.hasError) {
             return Center(
               child: TextButton(
-                onPressed: () => setState(() => request = load()),
+                onPressed: () => setState(() {
+                  request = load();
+                }),
                 child: Text(context.tr('ui_retry')),
               ),
             );

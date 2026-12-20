@@ -57,6 +57,7 @@ class JobListScreen extends ConsumerWidget {
       floatingActionButton: !owner
           ? null
           : FloatingActionButton.extended(
+              heroTag: null,
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
               icon: const Icon(Icons.add_task_rounded),

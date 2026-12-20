@@ -48,7 +48,8 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
         setState(() {
           failed = true;
           busy = false;
-        });}
+        });
+      }
     }
   }
 
@@ -100,6 +101,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add_rounded),
@@ -196,7 +198,8 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                           return TextButton(
                             onPressed: more,
                             child: Text(context.tr('ui_retry')),
-                          );}
+                          );
+                        }
                         final token = generation;
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted && generation == token && !failed) more();

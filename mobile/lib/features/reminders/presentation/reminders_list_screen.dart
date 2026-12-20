@@ -24,6 +24,7 @@ class RemindersListScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(loc.translate('reminders_title'))),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: () => context.push('/reminders/new'),
         child: const Icon(Icons.add),
       ),

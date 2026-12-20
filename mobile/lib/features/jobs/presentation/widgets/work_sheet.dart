@@ -46,7 +46,9 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return TextButton(
-                  onPressed: () => setState(() => catalogue = load()),
+                  onPressed: () => setState(() {
+                    catalogue = load();
+                  }),
                   child: Text(context.tr('ui_retry')),
                 );
               }

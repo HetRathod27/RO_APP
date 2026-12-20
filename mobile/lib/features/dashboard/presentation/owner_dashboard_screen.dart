@@ -131,7 +131,9 @@ class OwnerDashboardScreen extends ConsumerWidget {
                             builder: (_) => const BackupScreen(),
                           ),
                         );
-                        if(context.mounted) {ref.invalidate(dashboardSummaryProvider);}
+                        if (context.mounted) {
+                          ref.invalidate(dashboardSummaryProvider);
+                        }
                       },
                     ),
                   // Quick Action Buttons

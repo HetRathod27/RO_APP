@@ -304,14 +304,15 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                           builder: (context, snapshot) {
                             if (snapshot.hasError) {
                               return TextButton(
-                                onPressed: () =>
-                                    setState(() => catalogue = loadCatalogue()),
+                                onPressed: () => setState(() {
+                                  catalogue = loadCatalogue();
+                                }),
                                 child: Text(context.tr('ui_retry')),
                               );
                             }
                             if (!snapshot.hasData) {
                               return const LinearProgressIndicator();
-}
+                            }
                             final models = snapshot.data!
                                 .where((m) => m['active'] == true)
                                 .toList();

@@ -74,6 +74,16 @@ flutter:
   assets:
     - assets/fonts/NotoSansGujarati.ttf
     - assets/fonts/OFL.txt
+    - assets/fonts/roboto_license.txt
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/roboto-regular.ttf
+        - asset: assets/fonts/roboto-bold.ttf
+          weight: 700
+    - family: NotoSansGujarati
+      fonts:
+        - asset: assets/fonts/NotoSansGujarati.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

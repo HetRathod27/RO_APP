@@ -5,6 +5,7 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      fontFamilyFallback: const ['NotoSansGujarati'],
       brightness: Brightness.light,
       primaryColor: AppColors.primary,
       scaffoldBackgroundColor: AppColors.background,
@@ -30,6 +31,7 @@ class AppTheme {
         centerTitle: false,
         iconTheme: IconThemeData(color: AppColors.textPrimary),
         titleTextStyle: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontFamily: 'Roboto',
           color: AppColors.textPrimary,
           fontSize: 18,
@@ -77,8 +79,13 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.error, width: 2),
         ),
-        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+        hintStyle: const TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
+          color: AppColors.textMuted,
+          fontSize: 14,
+        ),
         labelStyle: const TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           color: AppColors.textSecondary,
           fontSize: 14,
         ),
@@ -95,6 +102,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(
+            fontFamilyFallback: ['NotoSansGujarati'],
             fontFamily: 'Roboto',
             fontSize: 15,
             fontWeight: FontWeight.w600,
@@ -114,6 +122,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(12),
           ),
           textStyle: const TextStyle(
+            fontFamilyFallback: ['NotoSansGujarati'],
             fontFamily: 'Roboto',
             fontSize: 15,
             fontWeight: FontWeight.w600,
@@ -124,58 +133,69 @@ class AppTheme {
       // Text Theme
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 28,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           letterSpacing: -0.5,
         ),
         headlineMedium: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           letterSpacing: -0.3,
         ),
         titleLarge: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
         titleMedium: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
         titleSmall: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
         bodyLarge: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 16,
           fontWeight: FontWeight.w400,
           color: AppColors.textPrimary,
         ),
         bodyMedium: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 14,
           fontWeight: FontWeight.w400,
           color: AppColors.textPrimary,
         ),
         bodySmall: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 12,
           fontWeight: FontWeight.w400,
           color: AppColors.textSecondary,
         ),
         labelLarge: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
         labelMedium: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 12,
           fontWeight: FontWeight.w500,
           color: AppColors.textSecondary,
         ),
         labelSmall: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 11,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.5,
@@ -196,10 +216,12 @@ class AppTheme {
         unselectedItemColor: AppColors.textSecondary,
         type: BottomNavigationBarType.fixed,
         selectedLabelStyle: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
         unselectedLabelStyle: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ),

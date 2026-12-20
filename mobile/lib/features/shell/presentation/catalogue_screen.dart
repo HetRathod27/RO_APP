@@ -19,7 +19,9 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   late Future<List> rows = load();
   Future<List> load() async =>
       await ref.read(apiClientProvider).get(path) as List;
-  void refresh() => setState(() => rows = load());
+  void refresh() => setState(() {
+    rows = load();
+  });
   Future<void> save(Map<String, dynamic> body, {bool defaults = false}) async {
     if (busy) return;
     setState(() => busy = true);
@@ -141,6 +143,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
         onPressed: busy ? null : () => editRow(),
         icon: const Icon(Icons.add),
         label: Text(gu ? 'ઉમેરો' : 'Add'),
@@ -177,7 +180,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
-}
+                }
                 final items = snapshot.data!
                     .where((a) => widget.models || a['category'] == category)
                     .toList();

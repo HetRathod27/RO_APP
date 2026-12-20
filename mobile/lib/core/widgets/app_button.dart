@@ -31,6 +31,7 @@ class AppButton extends StatelessWidget {
         child: Text(
           text,
           style: const TextStyle(
+            fontFamilyFallback: ['NotoSansGujarati'],
             color: AppColors.primary,
             fontWeight: FontWeight.w600,
           ),
@@ -44,20 +45,20 @@ class AppButton extends StatelessWidget {
     final bgColor = isDestructive
         ? AppColors.errorBg
         : isSecondary
-            ? Colors.transparent
-            : AppColors.primary;
+        ? Colors.transparent
+        : AppColors.primary;
 
     final fgColor = isDestructive
         ? AppColors.error
         : isSecondary
-            ? AppColors.primary
-            : AppColors.textOnPrimary;
+        ? AppColors.primary
+        : AppColors.textOnPrimary;
 
     final borderColor = isDestructive
         ? AppColors.errorBorder
         : isSecondary
-            ? AppColors.primary
-            : Colors.transparent;
+        ? AppColors.primary
+        : Colors.transparent;
 
     return SizedBox(
       width: width ?? double.infinity,
@@ -97,6 +98,7 @@ class AppButton extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
+                        fontFamilyFallback: const ['NotoSansGujarati'],
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: fgColor,
@@ -109,4 +111,3 @@ class AppButton extends StatelessWidget {
     );
   }
 }
-

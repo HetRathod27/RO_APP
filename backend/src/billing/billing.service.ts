@@ -1,3 +1,4 @@
+import { IncomeDto } from './dto/income.dto';
 import { claim } from '../common/mutation';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -10,7 +11,31 @@ import { InvoiceStatus, Prisma } from '@prisma/client';
 export class BillingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async createInvoice(businessId: string, _actingUserId: string, dto: CreateInvoiceDto) {
+  private async lockJob(
+    tx: Prisma.TransactionClient,
+    businessId: string,
+    customerId: string,
+    jobId: string,
+  ) {
+    const jobs = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM service_jobs WHERE id=${jobId} AND business_id=${businessId} AND customer_id=${customerId} FOR UPDATE`;
+    if (!jobs.length) throw new NotFoundException('Job not found');
+  }
+
+  async income(businessId: string, recordedByUserId: string, dto: IncomeDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockJob(tx, businessId, dto.customerId, dto.jobId);
+      await claim(tx, businessId, 'record-payment', dto.requestId);
+      if (await tx.invoice.findFirst({ where: { businessId, serviceJobId: dto.jobId } }))
+        throw new BadRequestException('Record payment against existing invoice');
+      return tx.payment.create({
+        data: { ...dto, businessId, recordedByUserId, amountPaise: BigInt(dto.amountPaise) },
+      });
+    });
+  }
+
+  async createInvoice(businessId: string, actingUserId: string, dto: CreateInvoiceDto) {
     // 1. Verify customer belongs to this business
     const customer = await this.prisma.customer.findFirst({
       where: { id: dto.customerId, businessId },
@@ -37,6 +62,7 @@ export class BillingService {
       const lineTotal = qty * rate;
       subtotalPaise += lineTotal;
       return {
+        businessId,
         description: item.description.trim(),
         quantity: item.quantity,
         unitRatePaise: rate,
@@ -46,11 +72,28 @@ export class BillingService {
     });
 
     const taxAmountPaise = BigInt(dto.taxAmountPaise ?? 0);
-    const totalPaise = subtotalPaise + taxAmountPaise;
+    const discountPaise = BigInt(dto.discountPaise ?? 0);
+    if (discountPaise > subtotalPaise) throw new BadRequestException('Excess discount');
+    const totalPaise = subtotalPaise - discountPaise + taxAmountPaise;
 
     // 4. Sequential receipt number generation and invoice creation in transaction (D-019)
     return this.prisma.$transaction(async (tx) => {
       await claim(tx, businessId, 'create-invoice', dto.requestId);
+      if (dto.serviceJobId) await this.lockJob(tx, businessId, dto.customerId, dto.serviceJobId);
+      const payments = dto.serviceJobId
+        ? await tx.payment.findMany({
+            where: {
+              businessId,
+              jobId: dto.serviceJobId,
+              customerId: dto.customerId,
+              invoiceId: null,
+              allocation: null,
+            },
+          })
+        : [];
+      const paidAmountPaise = payments.reduce((sum, p) => sum + p.amountPaise, 0n);
+      if (paidAmountPaise > totalPaise)
+        throw new BadRequestException('Existing income exceeds receipt total');
       const updatedBusiness = await tx.business.update({
         where: { id: businessId },
         data: { invoiceSequence: { increment: 1 } },
@@ -70,8 +113,11 @@ export class BillingService {
           subtotalPaise,
           taxAmountPaise,
           totalPaise,
-          paidAmountPaise: BigInt(0),
-          status: InvoiceStatus.UNPAID,
+          paidAmountPaise,
+          discountPaise,
+          createdBy: actingUserId,
+          status:
+            paidAmountPaise === totalPaise ? 'PAID' : paidAmountPaise ? 'PARTIALLY_PAID' : 'UNPAID',
           gstin: dto.gstin?.trim() ?? null,
           lineItems: {
             create: preparedLineItems,
@@ -83,6 +129,16 @@ export class BillingService {
         },
       });
 
+      if (payments.length)
+        await tx.paymentAllocation.createMany({
+          data: payments.map((p) => ({
+            businessId,
+            paymentId: p.id,
+            invoiceId: invoice.id,
+            amountPaise: p.amountPaise,
+            allocatedBy: actingUserId,
+          })),
+        });
       return invoice;
     });
   }
@@ -131,7 +187,7 @@ export class BillingService {
         const originalPayment = await tx.payment.findFirst({
           where: {
             id: dto.referencePaymentId,
-            invoiceId,
+            OR: [{ invoiceId }, { allocation: { businessId, invoiceId } }],
             businessId,
           },
         });
@@ -171,6 +227,12 @@ export class BillingService {
           businessId,
           invoiceId,
           amountPaise,
+          customerId: invoice.customerId,
+          jobId: invoice.serviceJobId,
+          requestId: dto.requestId,
+          type: amountPaise < 0n ? 'REFUND' : 'RECEIPT',
+          balanceBefore: invoice.totalPaise - invoice.paidAmountPaise,
+          balanceAfter: invoice.totalPaise - invoice.paidAmountPaise - amountPaise,
           method: dto.method,
           referenceNumber: dto.referenceNumber?.trim() ?? null,
           referencePaymentId: dto.referencePaymentId ?? null,
@@ -263,6 +325,12 @@ export class BillingService {
           },
         },
         lineItems: true,
+        allocations: {
+          where: { businessId },
+          include: {
+            payment: { include: { recordedByUser: { select: { id: true, name: true } } } },
+          },
+        },
         payments: {
           orderBy: { paidAt: 'desc' },
           include: {
@@ -277,14 +345,20 @@ export class BillingService {
       throw new NotFoundException('Invoice not found');
     }
 
-    return invoice;
+    const { allocations, ...detail } = invoice;
+    return {
+      ...detail,
+      payments: [...invoice.payments, ...allocations.map((a) => a.payment)].sort(
+        (a, b) => b.paidAt.getTime() - a.paidAt.getTime(),
+      ),
+    };
   }
 
   async findPayments(businessId: string, invoiceId: string) {
     await this.findOneInvoice(businessId, invoiceId);
 
     return this.prisma.payment.findMany({
-      where: { businessId, invoiceId },
+      where: { businessId, OR: [{ invoiceId }, { allocation: { businessId, invoiceId } }] },
       orderBy: { paidAt: 'desc' },
       include: {
         recordedByUser: { select: { id: true, name: true } },

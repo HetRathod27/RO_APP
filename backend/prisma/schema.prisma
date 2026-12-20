@@ -57,6 +57,9 @@ enum PaymentMethod {
   CASH
   UPI
   BANK_TRANSFER
+  CARD
+  BANK
+  OTHER
   CHEQUE
 }
 
@@ -71,13 +74,13 @@ enum ReminderStatus {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model User {
-  id                   String                 @id @default(uuid())
-  email                String                 @unique
-  passwordHash         String                 @map("password_hash")
-  name                 String
-  phone                String?
-  createdAt            DateTime               @default(now()) @map("created_at")
-  updatedAt            DateTime               @updatedAt @map("updated_at")
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String
+  phone        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
   memberships          BusinessMembership[]
   refreshTokens        RefreshToken[]
@@ -91,11 +94,15 @@ model User {
 }
 
 model Business {
-  id                   String                 @id @default(uuid())
-  name                 String
-  invoiceSequence      Int                    @default(0) @map("invoice_sequence")
-  createdAt            DateTime               @default(now()) @map("created_at")
-  updatedAt            DateTime               @updatedAt @map("updated_at")
+  defaultBrand    String @default("Sterling")
+  timezone        String @default("Asia/Kolkata")
+  receiptSettings Json?
+
+  id              String   @id @default(uuid())
+  name            String
+  invoiceSequence Int      @default(0) @map("invoice_sequence")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   memberships          BusinessMembership[]
   customers            Customer[]
@@ -121,10 +128,10 @@ model BusinessMembership {
   createdAt  DateTime         @default(now()) @map("created_at")
   updatedAt  DateTime         @updatedAt @map("updated_at")
 
-  business   Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  assignedJobs ServiceJob[]   @relation("AssignedTechnician")
+  assignedJobs ServiceJob[] @relation("AssignedTechnician")
 
   @@unique([businessId, userId])
   @@index([businessId, role])
@@ -132,15 +139,15 @@ model BusinessMembership {
 }
 
 model RefreshToken {
-  id         String   @id @default(uuid())
-  userId     String   @map("user_id")
-  tokenHash  String   @unique @map("token_hash")
-  revoked    Boolean  @default(false)
-  expiresAt  DateTime @map("expires_at")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  revoked   Boolean  @default(false)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("refresh_tokens")
@@ -151,52 +158,74 @@ model RefreshToken {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Customer {
-  city String?
-  email String?
+  phoneNormalized String?
+  referenceSource String?
+  referrerName    String?
+  referenceNotes  String?
+  archivedAt      DateTime?
+  addresses       CustomerAddress[]
+
+  city    String?
+  email   String?
   pincode String?
 
-  id          String        @id @default(uuid())
-  businessId  String        @map("business_id")
-  name        String
-  phone       String
-  address     String?
-  notes       String?
-  isArchived  Boolean       @default(false) @map("is_archived")
-  createdAt   DateTime      @default(now()) @map("created_at")
-  updatedAt   DateTime      @updatedAt @map("updated_at")
+  id         String   @id @default(uuid())
+  businessId String   @map("business_id")
+  name       String
+  phone      String
+  address    String?
+  notes      String?
+  isArchived Boolean  @default(false) @map("is_archived")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
-  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  roUnits     ROUnit[]
-  serviceJobs ServiceJob[]
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  roUnits      ROUnit[]
+  serviceJobs  ServiceJob[]
   amcContracts AMCContract[]
-  invoices    Invoice[]
+  invoices     Invoice[]
 
+  @@index([businessId, phoneNormalized])
   @@index([businessId, phone])
   @@index([businessId, isArchived])
   @@map("customers")
 }
 
 model ROUnit {
+  addressId           String?
+  site                CustomerAddress?   @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  category            ProductCategory    @default(RO)
+  roModelId           String?
+  color               String?
+  capacityLitres      Int?
+  geyserType          String?
+  status              ProductStatus      @default(ACTIVE)
+  replacedByProductId String?
+  replacedAt          DateTime?
+  photos              ProductPhoto[]
+  components          ProductComponent[]
+
   address String?
 
-  id               String        @id @default(uuid())
-  businessId       String        @map("business_id")
-  customerId       String        @map("customer_id")
+  id               String    @id @default(uuid())
+  businessId       String    @map("business_id")
+  customerId       String    @map("customer_id")
   brand            String?
   model            String?
-  serialNumber     String?       @map("serial_number")
-  installationDate DateTime?     @map("installation_date")
+  serialNumber     String?   @map("serial_number")
+  installationDate DateTime? @map("installation_date")
   notes            String?
-  isArchived       Boolean       @default(false) @map("is_archived")
-  createdAt        DateTime      @default(now()) @map("created_at")
-  updatedAt        DateTime      @updatedAt @map("updated_at")
+  isArchived       Boolean   @default(false) @map("is_archived")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  business         Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  customer         Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  serviceJobs      ServiceJob[]
-  amcContracts     AMCContract[]
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  serviceJobs  ServiceJob[]
+  amcContracts AMCContract[]
 
   @@unique([businessId, serialNumber])
+  @@index([businessId, addressId])
   @@index([businessId, customerId])
   @@map("ro_units")
 }
@@ -206,32 +235,36 @@ model ROUnit {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model ServiceJob {
-  id                   String                @id @default(uuid())
-  businessId           String                @map("business_id")
-  customerId           String                @map("customer_id")
-  roUnitId             String?               @map("ro_unit_id")
-  serviceType          String                @default("SERVICE") @map("service_type")
-  issueDescription     String                @map("issue_description")
-  scheduledAt          DateTime?             @map("scheduled_at")
-  status               JobStatus             @default(SCHEDULED)
-  assignedTechnicianId String?               @map("assigned_technician_id")
-  amcCovered           Boolean               @default(false) @map("amc_covered")
-  amcContractId        String?               @map("amc_contract_id")
-  completionNotes      String?               @map("completion_notes")
-  createdAt            DateTime              @default(now()) @map("created_at")
-  updatedAt            DateTime              @updatedAt @map("updated_at")
+  kind       String?
+  activities JobActivity[]
 
-  business             Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  customer             Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  roUnit               ROUnit?               @relation(fields: [roUnitId], references: [id], onDelete: SetNull)
-  assignedTechnician   BusinessMembership?   @relation("AssignedTechnician", fields: [assignedTechnicianId], references: [id], onDelete: SetNull)
-  amcContract          AMCContract?          @relation(fields: [amcContractId], references: [id], onDelete: SetNull)
+  id                   String    @id @default(uuid())
+  businessId           String    @map("business_id")
+  customerId           String    @map("customer_id")
+  roUnitId             String?   @map("ro_unit_id")
+  serviceType          String    @default("SERVICE") @map("service_type")
+  issueDescription     String    @map("issue_description")
+  scheduledAt          DateTime? @map("scheduled_at")
+  status               JobStatus @default(SCHEDULED)
+  assignedTechnicianId String?   @map("assigned_technician_id")
+  amcCovered           Boolean   @default(false) @map("amc_covered")
+  amcContractId        String?   @map("amc_contract_id")
+  completionNotes      String?   @map("completion_notes")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
 
-  statusHistory        JobStatusHistory[]
-  scheduleHistory      JobScheduleHistory[]
-  partUsages           JobPartUsage[]
-  invoices             Invoice[]
+  business           Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer           Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  roUnit             ROUnit?             @relation(fields: [roUnitId], references: [id], onDelete: SetNull)
+  assignedTechnician BusinessMembership? @relation("AssignedTechnician", fields: [assignedTechnicianId], references: [id], onDelete: SetNull)
+  amcContract        AMCContract?        @relation(fields: [amcContractId], references: [id], onDelete: SetNull)
 
+  statusHistory   JobStatusHistory[]
+  scheduleHistory JobScheduleHistory[]
+  partUsages      JobPartUsage[]
+  invoices        Invoice[]
+
+  @@index([businessId, status, scheduledAt])
   @@index([businessId, status])
   @@index([businessId, scheduledAt])
   @@index([businessId, customerId])
@@ -240,32 +273,32 @@ model ServiceJob {
 }
 
 model JobStatusHistory {
-  id              String      @id @default(uuid())
-  serviceJobId    String      @map("service_job_id")
-  previousStatus  JobStatus   @map("previous_status")
-  newStatus       JobStatus   @map("new_status")
+  id              String    @id @default(uuid())
+  serviceJobId    String    @map("service_job_id")
+  previousStatus  JobStatus @map("previous_status")
+  newStatus       JobStatus @map("new_status")
   reason          String?
-  changedByUserId String      @map("changed_by_user_id")
-  changedAt       DateTime    @default(now()) @map("changed_at")
+  changedByUserId String    @map("changed_by_user_id")
+  changedAt       DateTime  @default(now()) @map("changed_at")
 
-  serviceJob      ServiceJob  @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
-  changedByUser   User        @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
+  serviceJob    ServiceJob @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
+  changedByUser User       @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
 
   @@index([serviceJobId, changedAt])
   @@map("job_status_history")
 }
 
 model JobScheduleHistory {
-  id                   String      @id @default(uuid())
-  serviceJobId         String      @map("service_job_id")
-  previousScheduledAt  DateTime?   @map("previous_scheduled_at")
-  newScheduledAt       DateTime?   @map("new_scheduled_at")
-  reason               String
-  changedByUserId      String      @map("changed_by_user_id")
-  changedAt            DateTime    @default(now()) @map("changed_at")
+  id                  String    @id @default(uuid())
+  serviceJobId        String    @map("service_job_id")
+  previousScheduledAt DateTime? @map("previous_scheduled_at")
+  newScheduledAt      DateTime? @map("new_scheduled_at")
+  reason              String
+  changedByUserId     String    @map("changed_by_user_id")
+  changedAt           DateTime  @default(now()) @map("changed_at")
 
-  serviceJob           ServiceJob  @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
-  changedByUser        User        @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
+  serviceJob    ServiceJob @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
+  changedByUser User       @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
 
   @@index([serviceJobId, changedAt])
   @@map("job_schedule_history")
@@ -276,40 +309,40 @@ model JobScheduleHistory {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model InventoryItem {
-  unitPricePaise BigInt? @map("unit_price_paise")
-  id               String                @id @default(uuid())
-  businessId       String                @map("business_id")
+  unitPricePaise   BigInt?  @map("unit_price_paise")
+  id               String   @id @default(uuid())
+  businessId       String   @map("business_id")
   name             String
   sku              String?
   category         String?
-  quantityInStock  Int                   @default(0) @map("quantity_in_stock")
-  unit             String                @default("piece")
-  reorderThreshold Int                   @default(0) @map("reorder_threshold")
-  createdAt        DateTime              @default(now()) @map("created_at")
-  updatedAt        DateTime              @updatedAt @map("updated_at")
+  quantityInStock  Int      @default(0) @map("quantity_in_stock")
+  unit             String   @default("piece")
+  reorderThreshold Int      @default(0) @map("reorder_threshold")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
-  business         Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  adjustments      InventoryAdjustment[]
-  partUsages       JobPartUsage[]
+  business    Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  adjustments InventoryAdjustment[]
+  partUsages  JobPartUsage[]
 
   @@index([businessId, name])
   @@map("inventory_items")
 }
 
 model InventoryAdjustment {
-  id                String               @id @default(uuid())
-  businessId        String               @map("business_id")
-  inventoryItemId   String               @map("inventory_item_id")
-  delta             Int
-  reasonCode        InventoryReasonCode  @map("reason_code")
-  referenceJobId    String?              @map("reference_job_id")
-  notes             String?
-  adjustedByUserId  String               @map("adjusted_by_user_id")
-  adjustedAt        DateTime             @default(now()) @map("adjusted_at")
+  id               String              @id @default(uuid())
+  businessId       String              @map("business_id")
+  inventoryItemId  String              @map("inventory_item_id")
+  delta            Int
+  reasonCode       InventoryReasonCode @map("reason_code")
+  referenceJobId   String?             @map("reference_job_id")
+  notes            String?
+  adjustedByUserId String              @map("adjusted_by_user_id")
+  adjustedAt       DateTime            @default(now()) @map("adjusted_at")
 
-  business          Business             @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  inventoryItem     InventoryItem        @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
-  adjustedByUser    User                 @relation(fields: [adjustedByUserId], references: [id], onDelete: Restrict)
+  business       Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  inventoryItem  InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  adjustedByUser User          @relation(fields: [adjustedByUserId], references: [id], onDelete: Restrict)
 
   @@index([businessId, inventoryItemId])
   @@index([businessId, adjustedAt])
@@ -317,18 +350,18 @@ model InventoryAdjustment {
 }
 
 model JobPartUsage {
-  id               String         @id @default(uuid())
-  businessId       String         @map("business_id")
-  serviceJobId     String         @map("service_job_id")
-  inventoryItemId  String         @map("inventory_item_id")
-  quantityUsed     Int            @map("quantity_used")
-  recordedByUserId String         @map("recorded_by_user_id")
-  createdAt        DateTime       @default(now()) @map("created_at")
+  id               String   @id @default(uuid())
+  businessId       String   @map("business_id")
+  serviceJobId     String   @map("service_job_id")
+  inventoryItemId  String   @map("inventory_item_id")
+  quantityUsed     Int      @map("quantity_used")
+  recordedByUserId String   @map("recorded_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
 
-  business         Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  serviceJob       ServiceJob     @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
-  inventoryItem    InventoryItem  @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
-  recordedByUser   User           @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  business       Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  serviceJob     ServiceJob    @relation(fields: [serviceJobId], references: [id], onDelete: Cascade)
+  inventoryItem  InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  recordedByUser User          @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
 
   @@index([businessId, serviceJobId])
   @@map("job_part_usages")
@@ -339,24 +372,24 @@ model JobPartUsage {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model AMCContract {
-  amountPaise BigInt? @map("amount_paise")
-  id                 String             @id @default(uuid())
-  businessId         String             @map("business_id")
-  customerId         String             @map("customer_id")
-  roUnitId           String?            @map("ro_unit_id")
-  startDate          DateTime           @map("start_date")
-  endDate            DateTime           @map("end_date")
-  totalVisitsAllowed Int                @map("total_visits_allowed")
-  visitsUsed         Int                @default(0) @map("visits_used")
-  status             AMCContractStatus  @default(ACTIVE)
+  amountPaise        BigInt?           @map("amount_paise")
+  id                 String            @id @default(uuid())
+  businessId         String            @map("business_id")
+  customerId         String            @map("customer_id")
+  roUnitId           String?           @map("ro_unit_id")
+  startDate          DateTime          @map("start_date")
+  endDate            DateTime          @map("end_date")
+  totalVisitsAllowed Int               @map("total_visits_allowed")
+  visitsUsed         Int               @default(0) @map("visits_used")
+  status             AMCContractStatus @default(ACTIVE)
   notes              String?
-  createdAt          DateTime           @default(now()) @map("created_at")
-  updatedAt          DateTime           @updatedAt @map("updated_at")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
 
-  business           Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  customer           Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  roUnit             ROUnit?            @relation(fields: [roUnitId], references: [id], onDelete: SetNull)
-  serviceJobs        ServiceJob[]
+  business    Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  roUnit      ROUnit?      @relation(fields: [roUnitId], references: [id], onDelete: SetNull)
+  serviceJobs ServiceJob[]
 
   @@index([businessId, customerId])
   @@index([businessId, status])
@@ -368,69 +401,89 @@ model AMCContract {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Invoice {
-  id             String            @id @default(uuid())
-  businessId     String            @map("business_id")
-  customerId     String            @map("customer_id")
-  serviceJobId   String?           @map("service_job_id")
-  receiptNumber  String            @map("receipt_number")
-  issueDate      DateTime          @default(now()) @map("issue_date")
-  subtotalPaise  BigInt            @map("subtotal_paise")
-  taxAmountPaise BigInt            @default(0) @map("tax_amount_paise")
-  totalPaise     BigInt            @map("total_paise")
-  paidAmountPaise BigInt           @default(0) @map("paid_amount_paise")
-  status         InvoiceStatus     @default(UNPAID)
-  gstin          String?           // Reserved for future GST implementation
-  createdAt      DateTime          @default(now()) @map("created_at")
-  updatedAt      DateTime          @updatedAt @map("updated_at")
+  discountPaise BigInt              @default(0)
+  createdBy     String?
+  allocations   PaymentAllocation[]
 
-  business       Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  customer       Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  serviceJob     ServiceJob?       @relation(fields: [serviceJobId], references: [id], onDelete: SetNull)
+  id              String        @id @default(uuid())
+  businessId      String        @map("business_id")
+  customerId      String        @map("customer_id")
+  serviceJobId    String?       @map("service_job_id")
+  receiptNumber   String        @map("receipt_number")
+  issueDate       DateTime      @default(now()) @map("issue_date")
+  subtotalPaise   BigInt        @map("subtotal_paise")
+  taxAmountPaise  BigInt        @default(0) @map("tax_amount_paise")
+  totalPaise      BigInt        @map("total_paise")
+  paidAmountPaise BigInt        @default(0) @map("paid_amount_paise")
+  status          InvoiceStatus @default(UNPAID)
+  gstin           String? // Reserved for future GST implementation
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
 
-  lineItems      InvoiceLineItem[]
-  payments       Payment[]
+  business   Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  serviceJob ServiceJob? @relation(fields: [serviceJobId], references: [id], onDelete: SetNull)
+
+  lineItems InvoiceLineItem[]
+  payments  Payment[]
 
   @@unique([businessId, receiptNumber])
+  @@index([businessId, createdAt])
+  @@index([businessId, serviceJobId])
   @@index([businessId, customerId])
   @@index([businessId, status])
   @@map("invoices")
 }
 
 model InvoiceLineItem {
-  id             String   @id @default(uuid())
-  invoiceId      String   @map("invoice_id")
+  businessId String?
+
+  id             String  @id @default(uuid())
+  invoiceId      String  @map("invoice_id")
   description    String
   quantity       Int
-  unitRatePaise  BigInt   @map("unit_rate_paise")
-  lineTotalPaise BigInt   @map("line_total_paise")
-  hsnSacCode     String?  @map("hsn_sac_code") // Reserved for future GST
+  unitRatePaise  BigInt  @map("unit_rate_paise")
+  lineTotalPaise BigInt  @map("line_total_paise")
+  hsnSacCode     String? @map("hsn_sac_code") // Reserved for future GST
 
-  invoice        Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId])
   @@map("invoice_line_items")
 }
 
 model Payment {
-  id                 String         @id @default(uuid())
-  businessId         String         @map("business_id")
-  invoiceId          String         @map("invoice_id")
-  amountPaise        BigInt         @map("amount_paise")
+  customerId    String?
+  jobId         String?
+  type          PaymentType        @default(RECEIPT)
+  requestId     String?
+  allocation    PaymentAllocation?
+  balanceBefore BigInt?
+  balanceAfter  BigInt?
+
+  id                 String        @id @default(uuid())
+  businessId         String        @map("business_id")
+  invoiceId          String?       @map("invoice_id")
+  amountPaise        BigInt        @map("amount_paise")
   method             PaymentMethod
-  referenceNumber    String?        @map("reference_number")
-  referencePaymentId String?        @map("reference_payment_id")
+  referenceNumber    String?       @map("reference_number")
+  referencePaymentId String?       @map("reference_payment_id")
   notes              String?
-  paidAt             DateTime       @default(now()) @map("paid_at")
-  recordedByUserId   String         @map("recorded_by_user_id")
-  createdAt          DateTime       @default(now()) @map("created_at")
+  paidAt             DateTime      @default(now()) @map("paid_at")
+  recordedByUserId   String        @map("recorded_by_user_id")
+  createdAt          DateTime      @default(now()) @map("created_at")
 
-  business           Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  invoice            Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  recordedByUser     User           @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  invoice        Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  recordedByUser User     @relation(fields: [recordedByUserId], references: [id], onDelete: Restrict)
 
-  originalPayment    Payment?       @relation("PaymentCorrections", fields: [referencePaymentId], references: [id], onDelete: Restrict)
-  correctionPayments Payment[]      @relation("PaymentCorrections")
+  originalPayment    Payment?  @relation("PaymentCorrections", fields: [referencePaymentId], references: [id], onDelete: Restrict)
+  correctionPayments Payment[] @relation("PaymentCorrections")
 
+  @@unique([businessId, requestId])
+  @@index([businessId, customerId])
+  @@index([businessId, createdAt])
+  @@index([businessId, jobId])
   @@index([businessId, invoiceId])
   @@index([businessId, paidAt])
   @@map("payments")
@@ -452,7 +505,7 @@ model Reminder {
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
 
-  business     Business       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@index([businessId, status, dueDate])
   @@map("reminders")
@@ -470,10 +523,160 @@ model SystemCheck {
 }
 
 model MutationKey {
-  businessId String @map("business_id")
-  operation String
-  requestId String @map("request_id")
-  createdAt DateTime @default(now()) @map("created_at")
+  businessId String   @map("business_id")
+  operation  String
+  requestId  String   @map("request_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
   @@id([businessId, operation, requestId])
   @@map("mutation_keys")
+}
+
+enum ProductCategory {
+  RO
+  SOLAR
+  GEYSER
+}
+
+enum ProductStatus {
+  ACTIVE
+  REPLACED
+  INACTIVE
+  ARCHIVED
+}
+
+enum PaymentType {
+  ADVANCE
+  RECEIPT
+  SERVICE_INCOME
+  REFUND
+  CORRECTION
+}
+
+model CustomerAddress {
+  id                 String    @id @default(uuid())
+  businessId         String    @map("business_id")
+  createdAt          DateTime  @default(now())
+  customerId         String
+  customer           Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  products           ROUnit[]
+  label              String?
+  lines              String?
+  area               String?
+  city               String?
+  pincode            String?
+  latitude           Float?
+  longitude          Float?
+  accuracyMeters     Float?
+  locationCapturedAt DateTime?
+  locationCapturedBy String?
+
+  @@index([businessId, customerId])
+  @@index([businessId, latitude, longitude])
+}
+
+model PaymentAllocation {
+  id          String   @id @default(uuid())
+  businessId  String   @map("business_id")
+  createdAt   DateTime @default(now())
+  paymentId   String   @unique
+  invoiceId   String
+  payment     Payment  @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amountPaise BigInt
+  allocatedBy String
+
+  @@index([businessId, invoiceId])
+}
+
+model ProductPhoto {
+  id         String   @id @default(uuid())
+  businessId String   @map("business_id")
+  createdAt  DateTime @default(now())
+  productId  String
+  product    ROUnit   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  storageKey String
+  thumbKey   String
+  isPrimary  Boolean  @default(false)
+  checksum   String
+  sizeBytes  Int
+  uploadedBy String
+  status     String
+
+  @@unique([businessId, productId, checksum])
+}
+
+model ProductComponent {
+  id          String    @id @default(uuid())
+  businessId  String    @map("business_id")
+  createdAt   DateTime  @default(now())
+  productId   String
+  product     ROUnit    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  type        String
+  identifier  String?
+  value       Boolean?
+  installedAt DateTime
+  replacedAt  DateTime?
+  visitId     String
+  actedBy     String
+
+  @@index([businessId, productId, type])
+}
+
+model JobActivity {
+  id             String     @id @default(uuid())
+  businessId     String     @map("business_id")
+  createdAt      DateTime   @default(now())
+  jobId          String
+  job            ServiceJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  activityId     String?
+  nameSnapshot   String
+  nameGuSnapshot String?
+
+  @@index([businessId, jobId])
+}
+
+model RoModel {
+  id         String   @id @default(uuid())
+  businessId String   @map("business_id")
+  createdAt  DateTime @default(now())
+  name       String
+  active     Boolean  @default(true)
+
+  @@unique([businessId, name])
+}
+
+model ServiceActivity {
+  id         String          @id @default(uuid())
+  businessId String          @map("business_id")
+  createdAt  DateTime        @default(now())
+  category   ProductCategory
+  name       String
+  nameGu     String?
+  sortOrder  Int             @default(0)
+  active     Boolean         @default(true)
+
+  @@unique([businessId, category, name])
+}
+
+model BackupSettings {
+  id               String   @id @default(uuid())
+  businessId       String   @map("business_id")
+  createdAt        DateTime @default(now())
+  enabled          Boolean  @default(false)
+  wrappedKey       String?
+  recoveryEnvelope String?
+
+  @@unique([businessId])
+}
+
+model BackupRun {
+  id         String    @id @default(uuid())
+  businessId String    @map("business_id")
+  createdAt  DateTime  @default(now())
+  status     String
+  storageKey String?
+  finishedAt DateTime?
+
+  @@index([businessId, createdAt])
 }

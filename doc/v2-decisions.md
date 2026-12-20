@@ -18,3 +18,5 @@ S0 · Defaults confirmed for compatibility with the specified stack and local op
 Receipt photograph, logo, contact details, terms, signature, UPI and review link absent. Use written fields and leave personal settings empty. Offsite restore required before pilot.
 
 D7 test with Noto Sans Gujarati and Gujarati conjuncts including શ્રી and કૃષ્ણ showed separate viramas. Choose Flutter rasterized receipt for correctly shaped text. PDF text will not be searchable. D9 uses separate immutable allocations. Continue using Business.invoiceSequence for D8.
+
+Reuse ro_units for all product categories to preserve V1 IDs and all job and AMC references. Only full positive payments can be allocated. Reject invoices below already collected income.

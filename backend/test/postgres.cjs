@@ -147,6 +147,20 @@ async function main() {
       (await anon('auth/register', { ...account(), businessName: 'Other' })).accessToken,
     );
     await second('customers/' + customerId, undefined, 404);
+    const income={customerId,jobId:plain.id,type:'SERVICE_INCOME',amountPaise:50000,method:'CHEQUE',requestId:randomUUID()};
+    await t('invoices/income',income,403);
+    await second('invoices/income',income,404);
+    const first=await api('invoices/income',income);
+    await api('invoices/income',income,409);
+    const later={customerId,serviceJobId:plain.id,discountPaise:100,lineItems:[{description:'Service',quantity:1,unitRatePaise:50100}]};
+    const receipt=await api('invoices',later);
+    assert.equal(receipt.paidAmountPaise,'50000');
+    assert.equal(receipt.status,'PAID');
+    assert.equal((await api('invoices/'+receipt.id)).payments[0].id,first.id);
+    assert.equal((await db.payment.findUniqueOrThrow({where:{id:first.id}})).invoiceId,null);
+    assert.equal((await api('invoices',later)).paidAmountPaise,'0');
+    await api('invoices/'+receipt.id+'/payments',{amountPaise:-50000,referencePaymentId:first.id,method:'BANK_TRANSFER'});
+    await api('invoices/'+receipt.id+'/payments',{amountPaise:-1,referencePaymentId:first.id,method:'BANK_TRANSFER'},400);
     await api('technicians/' + assignedTechnicianId, { status: 'INACTIVE' }, 200, 'PATCH');
     await t('jobs', undefined, 401);
     const businessId = customer.businessId;

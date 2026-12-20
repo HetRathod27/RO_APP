@@ -1,3 +1,4 @@
+import { IncomeDto } from './dto/income.dto';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import {
@@ -30,6 +31,10 @@ import { BigIntInterceptor } from '../common/interceptors/bigint.interceptor';
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}
 
+  @Post('income')
+  income(@CurrentUser() user: AuthenticatedUser, @Body() dto: IncomeDto) {
+    return this.billingService.income(user.businessId, user.userId, dto);
+  }
   @Post()
   @ApiOperation({ summary: 'Create a new service receipt / invoice (D-019, D-020)' })
   @ApiResponse({ status: 201, description: 'Invoice created with sequential receipt number.' })

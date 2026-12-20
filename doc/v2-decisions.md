@@ -42,3 +42,5 @@ Treat debug startup and Android gfxinfo as diagnostics. Production targets requi
 ## Continuation after Antigravity
 
 Training and QA use loopback Chrome only in this pass. Owners explicitly add preset activities, preserving custom names. Registration snapshots a selected active RO model. Historical units retain free text. Solar capacity choices are 150, 200, 250, 300 and 500 litres. Geysers use only the energy type. Revenue follows the invoice job link. Receipts without a link appear in an unspecified group. Use Flutter CustomPainter for small report charts, with exact values always visible in the labels.
+
+Store one unconfirmed upload per user, tenant and product using private app storage or browser Cache Storage. Keep the original request ID across restarts. A missing verified backup counts as overdue. Debug web QA uses loopback HTTP and bundled fonts. Release HTTPS enforcement remains unchanged.

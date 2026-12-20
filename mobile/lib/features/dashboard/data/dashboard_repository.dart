@@ -12,4 +12,3 @@ class DashboardRepository {
     return DashboardSummaryModel.fromJson(response);
   }
 }
-

@@ -214,7 +214,10 @@ async function main() {
     assert.equal( thumbnail.headers.get('content-type'),'image/jpeg');
     const {recoveryKey}=await api('backups/setup',{});
     await api('backups/setup',{},409);
+    assert.equal((await api('reports/summary')).overview.backupDue,true);
     const run=await api('backups',{});
+    assert.equal((await api('reports/summary')).overview.backupDue,false);
+    assert.equal((await second('reports/summary')).overview.backupDue,true);
     const delivered=await fetch(url+'/backups/'+run.id+'/download',{headers:authHeader});
     assert.equal(delivered.status,200);
     assert.ok((await delivered.arrayBuffer()).byteLength>1000);

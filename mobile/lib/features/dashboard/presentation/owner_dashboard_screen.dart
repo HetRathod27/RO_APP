@@ -1,3 +1,4 @@
+import '../../shell/presentation/backup_screen.dart';
 import '../../reports/field_reports.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,6 +113,27 @@ class OwnerDashboardScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (summary.backupDue)
+                    ListTile(
+                      leading: const Icon(
+                        Icons.backup_outlined,
+                        color: AppColors.primary,
+                      ),
+                      title: Text(
+                        gu
+                            ? 'છેલ્લા ૩૬ કલાકમાં બૅકઅપ ચકાસાયું નથી'
+                            : 'No verified backup in the last 36 hours',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const BackupScreen(),
+                          ),
+                        );
+                        if(context.mounted) {ref.invalidate(dashboardSummaryProvider);}
+                      },
+                    ),
                   // Quick Action Buttons
                   Row(
                     children: [

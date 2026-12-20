@@ -104,6 +104,7 @@ export class ReportsService {
       _count: { id: true },
     });
     const [
+      recentBackup,
       todayVisits,
       overdueVisits,
       followUps,
@@ -120,6 +121,14 @@ export class ReportsService {
       amcContracts,
     ] = await this.prisma.$transaction(
       [
+        this.prisma.backupRun.findFirst({
+          where: {
+            businessId,
+            status: 'VERIFIED',
+            finishedAt: { gte: new Date(Date.now() - 36 * 3600000) },
+          },
+          select: { id: true },
+        }),
         this.prisma.serviceJob.count({
           where: { ...open, scheduledAt: { gte: start, lt: tomorrow } },
         }),
@@ -190,6 +199,7 @@ export class ReportsService {
     const totalUsedVisits = amcContracts._sum.visitsUsed ?? 0;
     return {
       overview: {
+        backupDue: !recentBackup,
         todayVisits,
         overdueVisits,
         followUps,

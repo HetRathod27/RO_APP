@@ -179,3 +179,9 @@ See commit history `7b73a28..b5ed319`:
 - `a5af57c`: Wired primary photo selection (`ProductPhotos`) and WhatsApp PDF + bilingual message sharing (`share_plus` `XFile.fromData` + `wa.me` fallback) in `PdfReceiptGenerator` and `InvoiceDetailScreen`.
 - `ee31a3c`: Added `GoRouter` auth-state `refreshListenable` + `redirect` in `app_router.dart` so expired/cleared sessions return to `/login`, plus regression tests for session redirect, WhatsApp share text (EN/GU), and 263-key localization parity (`business_test.dart`).
 - Verified: Backend `prisma validate`, `tsc --noEmit`, `eslint` (0 warnings), `prettier --check`, 37 unit tests, 6 E2E tests, `nest build`, and `node test/postgres.cjs` (`Last customer page, phone search, summary in ms: 53`, `PostgreSQL workflow passed`). Flutter `flutter analyze` (0 issues), 23 unit/widget tests, `isolated_api_test.dart` against `postgres.cjs --serve` (all passed), `flutter build web`, and `STERLING_QA=true flutter build apk --debug` (202,324,702 bytes). `assembleRelease` blocked as expected on absent `android/key.properties`. No physical Android phone connected during S10 (`ZD2229X3YQ` disconnected).
+
+## Continuation from the Antigravity audit
+
+- R-PHOTO-4 Implemented — one durable pending photo per business, account and product on Android and Web. Tested — file queue recreation, isolation and deletion. Browser persistence and Android camera interruption still need checks.
+- R-DASH-1 Implemented — warning links to backup history if no verified backup within 36 hours. Tested — PostgreSQL integration checks before and after a backup and from a second tenant.
+- Tested — Nest build, Prisma validation, type checking, lint, formatting, 37 unit and 6 E2E tests, generated PostgreSQL workflow, 25 Flutter tests including API. Browser owner login, ₹250 outstanding amount and five tabs passed. No physical phone in this pass. No new migrations.

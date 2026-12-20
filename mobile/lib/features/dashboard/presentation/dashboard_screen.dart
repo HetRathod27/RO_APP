@@ -18,4 +18,3 @@ class DashboardScreen extends ConsumerWidget {
     return const OwnerDashboardScreen();
   }
 }
-

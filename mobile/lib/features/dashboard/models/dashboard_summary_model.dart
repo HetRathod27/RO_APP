@@ -1,4 +1,5 @@
 class DashboardSummaryModel {
+  final bool backupDue;
   final int todayVisits;
   final int overdueVisits;
   final int followUps;
@@ -18,6 +19,7 @@ class DashboardSummaryModel {
     this.overdueVisits = 0,
     this.followUps = 0,
     this.expiring = 0,
+    this.backupDue = false,
     required this.totalCustomers,
     required this.totalRoUnits,
     required this.totalJobs,
@@ -41,6 +43,7 @@ class DashboardSummaryModel {
     );
 
     return DashboardSummaryModel(
+      backupDue: overview['backupDue'] == true,
       expiring: overview['expiring'] ?? 0,
       followUps: overview['followUps'] ?? 0,
       overdueVisits: overview['overdueVisits'] ?? 0,

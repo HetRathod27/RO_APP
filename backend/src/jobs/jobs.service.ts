@@ -1,3 +1,4 @@
+import { allowed } from '../common/decorators/roles.decorator';
 import {
   BadRequestException,
   ForbiddenException,
@@ -208,7 +209,9 @@ export class JobsService {
         ...(technician ? { assignedTechnician: { userId: technician } } : {}),
       },
       include: {
-        customer: true,
+        customer: technician
+          ? { select: { id: true, name: true, address: true, phone: true } }
+          : true,
         roUnit: true,
         assignedTechnician: {
           include: {
@@ -271,7 +274,7 @@ export class JobsService {
       throw new BadRequestException('Use assign or reschedule');
     // 3. Authority checks (D-016)
     if (dto.status === JobStatus.CANCELLED) {
-      if (actingRole !== Role.OWNER) {
+      if (!allowed(actingRole, 'jobs.cancel')) {
         throw new ForbiddenException(
           'Only business owners have the authority to cancel jobs (D-016).',
         );
@@ -356,7 +359,7 @@ export class JobsService {
     dto: RescheduleJobDto,
   ) {
     // Only owners can finalize rescheduled appointments (D-016)
-    if (actingRole !== Role.OWNER) {
+    if (!allowed(actingRole, 'jobs.reschedule')) {
       throw new ForbiddenException(
         'Only business owners have the authority to set new schedule dates (D-016).',
       );
@@ -425,7 +428,7 @@ export class JobsService {
     actingRole: Role,
     dto: AssignTechnicianDto,
   ) {
-    if (actingRole !== Role.OWNER) {
+    if (!allowed(actingRole, 'jobs.assign')) {
       throw new ForbiddenException('Only business owners can assign technicians to jobs.');
     }
 

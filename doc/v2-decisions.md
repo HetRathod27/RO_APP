@@ -20,3 +20,5 @@ Receipt photograph, logo, contact details, terms, signature, UPI and review link
 D7 test with Noto Sans Gujarati and Gujarati conjuncts including શ્રી and કૃષ્ણ showed separate viramas. Choose Flutter rasterized receipt for correctly shaped text. PDF text will not be searchable. D9 uses separate immutable allocations. Continue using Business.invoiceSequence for D8.
 
 Reuse ro_units for all product categories to preserve V1 IDs and all job and AMC references. Only full positive payments can be allocated. Reject invoices below already collected income.
+
+InventoryModule detached. Historical tables, part display and isolated legacy service tests retained. Received paper memo and payment image after S0. Use its component section, line columns, discount, advance and separate balance. Keep payee configurable. No customer transcription.

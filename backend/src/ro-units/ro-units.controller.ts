@@ -1,5 +1,5 @@
-import { Roles } from '../common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { Requires } from '../common/decorators/roles.decorator';
+
 import {
   Body,
   Controller,
@@ -23,7 +23,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 @ApiTags('ro-units')
 @Controller('ro-units')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
-@Roles(Role.OWNER)
+@Requires('products.manage')
 @ApiBearerAuth()
 export class ROUnitsController {
   constructor(private readonly roUnitsService: ROUnitsService) {}

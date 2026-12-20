@@ -63,10 +63,10 @@ async function bootstrap() {
       .addTag('ro-units', 'RO purifier units and serial number tracking')
       .addTag('jobs', 'Service job lifecycle, assignment, and rescheduling')
       .addTag('technicians', 'Technician staff management (Owner only)')
-      .addTag('inventory', 'Parts inventory, stock adjustments, and job usage')
+
       .addTag('amc', 'Annual Maintenance Contracts and visit allowances')
       .addTag('billing', 'Service receipts, invoices, and payment ledger')
-      .addTag('reports', 'Business summaries, financial and inventory metrics')
+      .addTag('reports', 'Business summaries, financial metrics')
       .addTag('reminders', 'Operational follow-ups and service reminders')
       .build();
 

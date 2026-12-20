@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 assert.equal(process.env.DATABASE_URL, 'postgresql://roqa@127.0.0.1:55483/postgres');
+process.env.STERLING_STORAGE=require('node:path').join(require('node:os').tmpdir(),'sterling-v2-photos');
 process.env.JWT_ACCESS_SECRET = randomUUID();
 const { NestFactory } = require('@nestjs/core');
 const { ValidationPipe } = require('@nestjs/common');
@@ -57,7 +58,7 @@ async function main() {
     const other = await api('ro-units', { customerId, brand: 'Aqua' });
     const assignedTechnicianId = (await api('technicians', tech)).id;
     const t = client((await login(tech)).accessToken);
-    const item = await api('inventory', { name: 'Filter', initialStock: 2, unitPricePaise: 12500 });
+    const item=await db.inventoryItem.create({data:{businessId:customer.businessId,name:'Historical filter',quantityInStock:0}});
     const roUnitId = unit.id;
     const contract = await api('amc', {
       customerId,
@@ -94,18 +95,9 @@ async function main() {
       assert.match(results.find((r) => r.status === 'rejected').reason.message, / 400 /);
       return ok[0].value;
     }
-    const adjustment = { requestId: randomUUID(), delta: 1, reasonCode: 'PURCHASE_RECEIPT' };
-    await api('inventory/' + item.id + '/adjust', adjustment);
-    await api('inventory/' + item.id + '/adjust', adjustment, 409);
-    await api('inventory/' + item.id + '/adjust', {
-      ...adjustment,
-      requestId: randomUUID(),
-      delta: -1,
-      reasonCode: 'PHYSICAL_AUDIT_CORRECTION',
-    });
-    const use = () =>
-      t('inventory/jobs/' + jobs[0].id + '/use', { inventoryItemId: item.id, quantityUsed: 2 });
-    await race([use(), use()]);
+    await api('inventory',undefined,404);
+    await api('inventory/'+item.id+'/adjust',{delta:1},404);
+    await t('inventory/jobs/'+jobs[0].id+'/use',{inventoryItemId:item.id,quantityUsed:2},404);
     assert.equal(
       (await db.inventoryItem.findUniqueOrThrow({ where: { id: item.id } })).quantityInStock,
       0,
@@ -147,6 +139,24 @@ async function main() {
       (await anon('auth/register', { ...account(), businessName: 'Other' })).accessToken,
     );
     await second('customers/' + customerId, undefined, 404);
+    const photoPath='products/'+roUnitId+'/photos';
+    await second(photoPath,undefined,404);
+    const photoId=randomUUID();
+    const jpeg=await require('sharp')({create:{width:33,height:32,channels:3,background:'#00788c'}}).jpeg().toBuffer();
+    const authHeader={Authorization:'Bearer '+auth.accessToken};
+    for(let attempt=0;attempt<2;attempt++){
+      const body=new FormData();
+      body.append('photo',new Blob([jpeg]),'test.jpg');
+      const res=await fetch(url+'/'+photoPath+'/'+photoId,{method:'POST',headers:authHeader,body});
+      assert.equal((await res.json()).id,photoId);
+    }
+    assert.equal((await t(photoPath)).length,1);
+    await t(photoPath+'/'+photoId,undefined,403,'DELETE');
+    await second(photoPath+'/'+photoId+'/full',undefined,404);
+    const thumbnail=await fetch(url+'/'+photoPath+'/'+photoId+'/thumb',{headers:authHeader});
+    assert.equal( thumbnail.headers.get('content-type'),'image/jpeg');
+    await api(photoPath+'/'+photoId,undefined,200,'DELETE');
+    assert.equal((await api(photoPath)).length,0);
     const income={customerId,jobId:plain.id,type:'SERVICE_INCOME',amountPaise:50000,method:'CHEQUE',requestId:randomUUID()};
     await t('invoices/income',income,403);
     await second('invoices/income',income,404);
@@ -190,7 +200,8 @@ async function main() {
     assert.equal(found.items[0].name, 'Customer 999');
     const summary = await api('reports/summary');
     assert.equal(summary.overview.totalJobs, 2503);
-    assert.equal(summary.inventory.totalItemTypes, 1001);
+    assert.equal(summary.inventory,undefined);
+    assert.equal(await db.inventoryItem.count({where:{businessId}}),1001);
     console.log(
       'Last customer page, phone search, summary in ms:',
       Math.round(performance.now() - start),

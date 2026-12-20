@@ -1,5 +1,5 @@
-import { Roles } from '../common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { Requires } from '../common/decorators/roles.decorator';
+
 import { Controller, Get, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ReportsService } from './reports.service';
@@ -13,13 +13,13 @@ import { BigIntInterceptor } from '../common/interceptors/bigint.interceptor';
 @Controller('reports')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @UseInterceptors(BigIntInterceptor)
-@Roles(Role.OWNER)
+@Requires('reports.view')
 @ApiBearerAuth()
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get('summary')
-  @ApiOperation({ summary: 'Get business operations, jobs, financial, inventory, and AMC summary' })
+  @ApiOperation({ summary: 'Get business operations, jobs, financial, and AMC summary' })
   @ApiResponse({ status: 200, description: 'Returns tenant-isolated business summary metrics.' })
   getBusinessSummary(@CurrentUser('businessId') businessId: string) {
     return this.reportsService.getBusinessSummary(businessId);

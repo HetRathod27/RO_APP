@@ -31,7 +31,6 @@ export class ReportsService {
       overdueVisits,
       followUps,
       expiring,
-      lowStockCount,
       // 1. Job counts by status
       jobCounts,
       // 2. Customer and unit counts
@@ -40,8 +39,6 @@ export class ReportsService {
       // 3. Financial aggregates
       invoices,
       payments,
-      // 4. Inventory counts
-      inventoryItems,
       // 5. AMC contract counts
       amcContracts,
     ] = await this.prisma.$transaction(
@@ -60,12 +57,6 @@ export class ReportsService {
             endDate: { gte: today, lt: new Date(today.getTime() + 31 * 86400000) },
           },
         }),
-        this.prisma.inventoryItem.count({
-          where: {
-            businessId,
-            quantityInStock: { lte: this.prisma.inventoryItem.fields.reorderThreshold },
-          },
-        }),
         serviceJobGroups,
         this.prisma.customer.count({
           where: { businessId, isArchived: false },
@@ -75,11 +66,6 @@ export class ReportsService {
         }),
         invoiceGroups,
         this.prisma.payment.aggregate({ where: { businessId }, _sum: { amountPaise: true } }),
-        this.prisma.inventoryItem.aggregate({
-          where: { businessId },
-          _count: true,
-          _sum: { quantityInStock: true },
-        }),
         this.prisma.aMCContract.aggregate({
           where: {
             businessId,
@@ -145,11 +131,6 @@ export class ReportsService {
         totalOutstandingPaise: totalInvoicedPaise - totalPaidPaise,
         invoicesCount: invoices.reduce((sum, row) => sum + row._count, 0),
         invoicesByStatus: invoiceStatusCounts,
-      },
-      inventory: {
-        totalItemTypes: inventoryItems._count,
-        totalStockUnits: inventoryItems._sum.quantityInStock ?? 0,
-        lowStockCount,
       },
       amc: {
         activeContractsCount: amcContracts._count,

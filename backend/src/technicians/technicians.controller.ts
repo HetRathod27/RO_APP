@@ -6,14 +6,14 @@ import { UpdateTechnicianDto } from './dto/update-technician.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { Roles } from '../common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { Requires } from '../common/decorators/roles.decorator';
+
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('technicians')
 @Controller('technicians')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
-@Roles(Role.OWNER)
+@Requires('settings.manage')
 @ApiBearerAuth()
 export class TechniciansController {
   constructor(private readonly techniciansService: TechniciansService) {}

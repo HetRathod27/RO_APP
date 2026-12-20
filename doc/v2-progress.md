@@ -4,17 +4,17 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 
 |ID|Priority|Affected files or area|Verification|Status|Notes|
 |---|---|---|---|---|---|
-|R-PERM-1|P0|PERM|HTTP and PostgreSQL|Deferred|S0 baseline · Backend guards and tests prove every "no" above returns 403 and t…|
+|R-PERM-1|P0|roles.guard.ts and jobs.service.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-PERM-2|P0|PERM|HTTP and PostgreSQL|Deferred|S0 baseline · Flutter hides what a role cannot use. Deactivating a technician i…|
-|R-PERM-3|P1|PERM|HTTP and PostgreSQL|Deferred|S0 baseline · Technician job lists return only assigned jobs and only the custo…|
+|R-PERM-3|P1|roles.guard.ts and jobs.service.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-DATA-1|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Every table carries `businessId` and every query filters by it.…|
-|R-DATA-2|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Existing RO units, customers and jobs are migrated into the new C…|
+|R-DATA-2|P0|prisma/migrations/202612200001_v2|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-DATA-3|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Shared phone numbers are allowed; duplicate-phone creation shows …|
 |R-DATA-4|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Replacing a product creates a new Product row, sets the old one t…|
 |R-DATA-5|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Legacy-friendly: photos, GPS, installation date, model, color and…|
-|R-DATA-6|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Indexes (justify each in the migration comment): trigram or norma…|
+|R-DATA-6|P0|prisma/migrations/202612200001_v2|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-DATA-7|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Migration tests: apply all migrations to an empty DB, and apply t…|
-|R-DATA-8|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Inventory tables and historical rows stay in the database. Only c…|
+|R-DATA-8|P0|prisma/migrations/202612200001_v2|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-BRAND-1|P0|BRAND|Widget and device|Deferred|S0 baseline · Rename to **STERLING WATER SOLUTIONS** in: Android label, web tit…|
 |R-BRAND-2|P0|BRAND|Widget and device|Deferred|S0 baseline · Use the client's logo if one exists in the project. If not, creat…|
 |R-DS-1|P0|DS|Widget and device|Deferred|S0 baseline · Create tokens (colors, spacing, radius, typography, elevation) an…|
@@ -40,7 +40,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-PROD-3|P0|PROD|HTTP and PostgreSQL|Deferred|S0 baseline · In the product detail area, replace the old RO-specific location …|
 |R-PHOTO-1|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · New installation requires at least one real photo before the job …|
 |R-PHOTO-2|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Multiple photos per product: camera, gallery, preview, choose pri…|
-|R-PHOTO-3|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Pipeline: client resizes (longest edge about 1600 px, JPEG about …|
+|R-PHOTO-3|P0|photos.controller.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-PHOTO-4|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Lists use thumbnails only. Full images load on open. No bulk load…|
 |R-PHOTO-5|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Photos are included in backups (§13).…|
 |R-PHOTO-6|P2|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Before/after service photos are a future extension. Do not add ma…|
@@ -63,8 +63,8 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-BILL-3|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Say "Receipt" or "Cash/Debit Memo" style wording only. No claim o…|
 |R-BILL-4|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Unique, sequential, per-business receipt numbers (D8). Duplicate …|
 |R-BILL-5|P0|BILL|HTTP and PostgreSQL|Deferred|S0 baseline · Historical invoice amounts never change silently. Corrections are…|
-|R-LEDGER-1|P0|LEDGER|HTTP and PostgreSQL|Deferred|S0 baseline · Implement exactly the above with tests: advance not double-counte…|
-|R-LEDGER-2|P0|LEDGER|HTTP and PostgreSQL|Deferred|S0 baseline · Only owner can record payments, apply discounts, refund. Backend …|
+|R-LEDGER-1|P0|billing.service.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
+|R-LEDGER-2|P0|billing.service.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-LEDGER-3|P0|LEDGER|HTTP and PostgreSQL|Deferred|S0 baseline · Audit trail: who, when, before/after for payments, refunds, disco…|
 |R-QR-1|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Settings: UPI ID, payee name, Google Business review URL. Never h…|
 |R-QR-2|P0|QR|HTTP and PostgreSQL|Deferred|S0 baseline · Payment QR encodes `upi://pay?pa=<VPA>&pn=<name>&am=<amount>&cu=I…|
@@ -213,3 +213,7 @@ Flutter offline pub get, analyze, 22 named-suite tests passed. Format dry run re
 ## S1 database and billing
 
 202612200001_v2 applied on PostgreSQL 16 emptyv2 and seeded postgres. Checked 2002 sites, 4/4 product links and 6/6 payment customer links. Reused ro_units and invoiceSequence. Prisma validate, typecheck, ESLint, Prettier, unit 37, HTTP 6, build passed. test/postgres.cjs passed including new service income, retry, technician denial, cross-business rejection, full allocation, discount, repeat invoice and refund checks. The first denial test used an already revoked token and returned 401. Moved it before deactivation to exercise 403 independently.
+
+## S1 permissions and storage
+
+Prisma validation, TypeScript, lint and Prettier passed after formatting the HTTP spec. 37 unit tests, 6 HTTP tests, Nest build and isolated PostgreSQL passed, including thumbnail content type after fixing StreamableFile serialization, repeated upload, tenant isolation, deletion and inventory 404. Further photo client work and broader denial coverage remain.

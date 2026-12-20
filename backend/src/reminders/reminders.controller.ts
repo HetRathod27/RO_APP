@@ -1,5 +1,5 @@
-import { Roles } from '../common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { Requires } from '../common/decorators/roles.decorator';
+
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { RemindersService } from './reminders.service';
@@ -14,7 +14,7 @@ import { ReminderStatus } from '@prisma/client';
 @ApiTags('reminders')
 @Controller('reminders')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
-@Roles(Role.OWNER)
+@Requires('reminders.manage')
 @ApiBearerAuth()
 export class RemindersController {
   constructor(private readonly remindersService: RemindersService) {}

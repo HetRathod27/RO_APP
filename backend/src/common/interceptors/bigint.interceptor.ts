@@ -1,8 +1,15 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import {
+  StreamableFile,
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 function serializeBigInt(obj: unknown): unknown {
+  if (obj instanceof StreamableFile) return obj;
   if (obj === null || obj === undefined) {
     return obj;
   }

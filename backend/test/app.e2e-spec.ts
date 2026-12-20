@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { HttpExceptionFilter } from './../src/common/filters/http-exception.filter';
@@ -85,13 +85,13 @@ describe('RO Service Backend (e2e)', () => {
         });
     });
 
-    it('/api/v1/inventory (GET) should reject unauthenticated requests with 401', () => {
+    it('/api/v1/inventory retired returns 404', () => {
       return request(app.getHttpServer())
         .get('/api/v1/inventory')
-        .expect(401)
+        .expect(404)
         .expect((res) => {
-          expect(res.body.statusCode).toBe(401);
-          expect(res.body.code).toBe('UNAUTHORIZED');
+          expect(res.body.statusCode).toBe(404);
+          expect(res.body.code).toBe('NOT_FOUND');
         });
     });
 

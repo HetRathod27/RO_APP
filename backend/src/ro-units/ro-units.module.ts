@@ -1,10 +1,12 @@
+import { StorageService } from './storage.service';
+import { PhotosController } from './photos.controller';
 import { Module } from '@nestjs/common';
 import { ROUnitsService } from './ro-units.service';
 import { ROUnitsController } from './ro-units.controller';
 
 @Module({
-  controllers: [ROUnitsController],
-  providers: [ROUnitsService],
+  controllers: [ROUnitsController, PhotosController],
+  providers: [ROUnitsService, StorageService],
   exports: [ROUnitsService],
 })
 export class ROUnitsModule {}

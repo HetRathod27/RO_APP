@@ -5,8 +5,8 @@ import { UpdateBusinessDto } from './dto/update-business.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
-import { Roles } from '../common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { Requires } from '../common/decorators/roles.decorator';
+
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('businesses')
@@ -24,7 +24,7 @@ export class TenancyController {
   }
 
   @Patch('current')
-  @Roles(Role.OWNER)
+  @Requires('settings.manage')
   @ApiOperation({ summary: 'Update active business details (Owner only)' })
   @ApiResponse({ status: 200, description: 'Business details updated.' })
   @ApiResponse({ status: 403, description: 'Forbidden: Requires OWNER role.' })

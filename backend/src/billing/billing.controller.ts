@@ -1,6 +1,6 @@
 import { IncomeDto } from './dto/income.dto';
-import { Roles } from '../common/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { Requires } from '../common/decorators/roles.decorator';
+
 import {
   Body,
   Controller,
@@ -26,11 +26,12 @@ import { BigIntInterceptor } from '../common/interceptors/bigint.interceptor';
 @Controller('invoices')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @UseInterceptors(BigIntInterceptor)
-@Roles(Role.OWNER)
+@Requires('billing.create')
 @ApiBearerAuth()
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}
 
+  @Requires('finance.record')
   @Post('income')
   income(@CurrentUser() user: AuthenticatedUser, @Body() dto: IncomeDto) {
     return this.billingService.income(user.businessId, user.userId, dto);
@@ -57,6 +58,7 @@ export class BillingController {
     return this.billingService.findOneInvoice(businessId, invoiceId);
   }
 
+  @Requires('finance.record')
   @Post(':id/payments')
   @ApiOperation({ summary: 'Record a payment or refund/correction on an invoice (D-021)' })
   @ApiResponse({ status: 201, description: 'Payment recorded and invoice status updated.' })

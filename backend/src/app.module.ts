@@ -7,7 +7,7 @@ import { CustomersModule } from './customers/customers.module';
 import { ROUnitsModule } from './ro-units/ro-units.module';
 import { JobsModule } from './jobs/jobs.module';
 import { TechniciansModule } from './technicians/technicians.module';
-import { InventoryModule } from './inventory/inventory.module';
+
 import { AMCModule } from './amc/amc.module';
 import { BillingModule } from './billing/billing.module';
 import { ReportsModule } from './reports/reports.module';
@@ -26,7 +26,7 @@ import { RemindersModule } from './reminders/reminders.module';
     ROUnitsModule,
     JobsModule,
     TechniciansModule,
-    InventoryModule,
+
     AMCModule,
     BillingModule,
     ReportsModule,

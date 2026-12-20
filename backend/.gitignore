@@ -34,3 +34,5 @@ Thumbs.db
 
 # Jest
 jest_html_reporters.html
+
+/storage/

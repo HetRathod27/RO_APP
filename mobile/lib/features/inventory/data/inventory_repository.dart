@@ -1,8 +1,9 @@
-import '../../../core/constants/api_endpoints.dart';
+// V1 contract used exclusively by the existing external integration test.
 import '../../../core/network/api_client.dart';
 import '../models/inventory_item_model.dart';
 
 class InventoryRepository {
+  static const _path = '/inventory';
   final ApiClient apiClient;
 
   InventoryRepository({required this.apiClient});
@@ -12,7 +13,7 @@ class InventoryRepository {
     bool lowStockOnly = false,
   }) async {
     final rawList = await apiClient.pages(
-      ApiEndpoints.inventory,
+      _path,
       queryParameters: {
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
         'lowStockOnly': lowStockOnly,
@@ -28,7 +29,7 @@ class InventoryRepository {
   }
 
   Future<InventoryItemModel> getItemById(String id) async {
-    final response = await apiClient.get('${ApiEndpoints.inventory}/$id');
+    final response = await apiClient.get('${_path}/$id');
     return InventoryItemModel.fromJson(
       Map<String, dynamic>.from(response as Map),
     );
@@ -36,7 +37,7 @@ class InventoryRepository {
 
   Future<InventoryItemModel> createItem(InventoryItemModel item) async {
     final response = await apiClient.post(
-      ApiEndpoints.inventory,
+      _path,
       data: item.toJson(),
     );
     return InventoryItemModel.fromJson(
@@ -51,7 +52,7 @@ class InventoryRepository {
     String? notes,
   }) async {
     await apiClient.post(
-      ApiEndpoints.inventoryAdjust(id),
+      '/inventory/$id/adjust',
       data: {
         'delta': quantityDelta,
         'reasonCode': reasonCode,

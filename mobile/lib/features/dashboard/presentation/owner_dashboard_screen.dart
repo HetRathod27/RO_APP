@@ -26,7 +26,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              user?.businessName ?? 'Sterling RO',
+              user?.businessName ?? 'Sterling Water Solutions',
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -192,12 +192,6 @@ class OwnerDashboardScreen extends ConsumerWidget {
                                 (summary.jobsByStatus['COMPLETED'] ?? 0) -
                                 (summary.jobsByStatus['CANCELLED'] ?? 0),
                             '/jobs',
-                          ),
-                          (
-                            Icons.inventory_2_outlined,
-                            gu ? 'ઓછો સ્ટોક' : 'Low stock',
-                            summary.lowStockCount,
-                            '/inventory',
                           ),
                           (
                             Icons.verified_outlined,

@@ -84,15 +84,4 @@ class JobsRepository {
     );
     return JobModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
-
-  Future<void> usePartOnJob(
-    String jobId, {
-    required String inventoryItemId,
-    required int quantityUsed,
-  }) async {
-    await apiClient.post(
-      ApiEndpoints.jobPartUse(jobId),
-      data: {'inventoryItemId': inventoryItemId, 'quantityUsed': quantityUsed},
-    );
-  }
 }

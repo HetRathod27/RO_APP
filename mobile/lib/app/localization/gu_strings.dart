@@ -1,6 +1,6 @@
 const Map<String, String> guStrings = {
   // App
-  'app_title': 'સ્ટર્લિંગ આર.ઓ. મેનેજમેન્ટ',
+  'app_title': 'સ્ટર્લિંગ વોટર સોલ્યુશન્સ',
   'tagline': 'એન્ટરપ્રાઇઝ ફિલ્ડ સર્વિસ પ્લેટફોર્મ',
 
   // Common
@@ -43,10 +43,10 @@ const Map<String, String> guStrings = {
   'logout_confirm': 'શું તમે ખરેખર લોગ આઉટ કરવા માંગો છો?',
 
   // Navigation
-  'nav_dashboard': 'ડેશબોર્ડ',
-  'nav_jobs': 'સર્વિસ કામો',
+  'nav_dashboard': 'હોમ',
+  'nav_jobs': 'સર્વિસ',
   'nav_customers': 'ગ્રાહકો',
-  'nav_inventory': 'ઇન્વેન્ટરી',
+  'nav_billing': 'બિલિંગ',
   'nav_more': 'વધુ',
 
   // Dashboard

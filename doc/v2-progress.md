@@ -20,10 +20,10 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-DS-1|P0|DS|Widget and device|Deferred|S0 baseline · Create tokens (colors, spacing, radius, typography, elevation) an…|
 |R-DS-2|P0|DS|Widget and device|Deferred|S0 baseline · Inventory every screen, dialog, sheet, dropdown and form (expecte…|
 |R-DS-3|P0|DS|Widget and device|Deferred|S0 baseline · Fonts support English and Gujarati; bundle only the weights actua…|
-|R-NAV-1|P0|NAV|Widget and device|Deferred|S0 baseline · Owner bottom navigation: **Home, Customers, Services, Billing, Mo…|
+|R-NAV-1|P0|app_shell.dart and app_router.dart|OWNER-gu-dashboard.png|Implemented|Indexed branches|
 |R-NAV-2|P0|NAV|Widget and device|Deferred|S0 baseline · More (owner): Nearby Customers, Reports, Reminders, AMC, Technici…|
 |R-NAV-3|P0|NAV|Widget and device|Deferred|S0 baseline · Technician navigation: Assigned Work, Permitted Customers, Servic…|
-|R-NAV-4|P0|NAV|Widget and device|Deferred|S0 baseline · Use GoRouter `StatefulShellRoute.indexedStack` (or equivalent) so…|
+|R-NAV-4|P0|app_shell.dart|Flutter tests|Implemented|Physical back pending|
 |R-DASH-1|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · Owner Home, in this priority: today's installations, today's serv…|
 |R-DASH-2|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · Technician Home: today's and upcoming assigned visits with time, …|
 |R-DASH-3|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · One summary endpoint per dashboard that returns counts and short …|
@@ -217,3 +217,7 @@ Flutter offline pub get, analyze, 22 named-suite tests passed. Format dry run re
 ## S1 permissions and storage
 
 Prisma validation, TypeScript, lint and Prettier passed after formatting the HTTP spec. 37 unit tests, 6 HTTP tests, Nest build and isolated PostgreSQL passed, including thumbnail content type after fixing StreamableFile serialization, repeated upload, tenant isolation, deletion and inventory 404. Further photo client work and broader denial coverage remain.
+
+## S2 shell
+
+22 Flutter tests passed with CAPTURE=true. Inspected OWNER-gu-dashboard.png. Initial analyzer found five unresolved references in pre-existing untracked live test. Kept V1 model and client isolated from runtime to preserve it. More dashboard and technician navigation work pending.

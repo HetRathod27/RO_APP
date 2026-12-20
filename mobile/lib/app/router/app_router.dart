@@ -16,8 +16,6 @@ import '../../features/customers/presentation/add_edit_customer_screen.dart';
 import '../../features/customers/presentation/customer_detail_screen.dart';
 import '../../features/customers/presentation/customer_list_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
-import '../../features/inventory/presentation/add_item_screen.dart';
-import '../../features/inventory/presentation/inventory_list_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/job_detail_screen.dart';
 import '../../features/jobs/presentation/job_list_screen.dart';
@@ -122,12 +120,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
 
-          // Branch 3: Inventory
+          // Branch 3: Billing
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/inventory',
-                builder: (context, state) => const InventoryListScreen(),
+                path: '/invoices',
+                builder: (context, state) => const InvoiceListScreen(),
               ),
             ],
           ),
@@ -196,13 +194,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // Inventory Sub-routes
-      GoRoute(
-        path: '/inventory/create',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const AddItemScreen(),
-      ),
-
       // RO Units
       GoRoute(
         path: '/ro-units/create',
@@ -266,11 +257,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Invoices & Billing
-      GoRoute(
-        path: '/invoices',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const InvoiceListScreen(),
-      ),
       GoRoute(
         path: '/invoices/create',
         parentNavigatorKey: _rootNavigatorKey,

@@ -10,7 +10,6 @@ class DashboardSummaryModel {
   final String totalInvoicedPaise;
   final String totalCollectedPaise;
   final String totalOutstandingPaise;
-  final int lowStockCount;
   final int activeAmcCount;
   final int remainingVisits;
 
@@ -26,7 +25,6 @@ class DashboardSummaryModel {
     required this.totalInvoicedPaise,
     required this.totalCollectedPaise,
     required this.totalOutstandingPaise,
-    required this.lowStockCount,
     required this.activeAmcCount,
     required this.remainingVisits,
   });
@@ -35,7 +33,6 @@ class DashboardSummaryModel {
     final overview = json['overview'] as Map<String, dynamic>? ?? {};
     final jobs = json['jobs'] as Map<String, dynamic>? ?? {};
     final financial = json['financial'] as Map<String, dynamic>? ?? {};
-    final inventory = json['inventory'] as Map<String, dynamic>? ?? {};
     final amc = json['amc'] as Map<String, dynamic>? ?? {};
 
     final rawJobsByStatus = jobs['byStatus'] as Map<String, dynamic>? ?? {};
@@ -58,8 +55,6 @@ class DashboardSummaryModel {
       totalCollectedPaise: financial['totalCollectedPaise']?.toString() ?? '0',
       totalOutstandingPaise:
           financial['totalOutstandingPaise']?.toString() ?? '0',
-      lowStockCount:
-          int.tryParse(inventory['lowStockCount']?.toString() ?? '0') ?? 0,
       activeAmcCount:
           int.tryParse(amc['activeContractsCount']?.toString() ?? '0') ?? 0,
       remainingVisits:

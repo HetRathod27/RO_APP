@@ -1,11 +1,11 @@
 {
-    "name": "sterling_ro",
-    "short_name": "sterling_ro",
+    "name": "Sterling Water Solutions",
+    "short_name": "Sterling Water Solutions",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#00646F",
+    "theme_color": "#00646F",
+    "description": "Water treatment and heating services.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

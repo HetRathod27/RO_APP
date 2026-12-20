@@ -24,7 +24,7 @@ class SterlingROApp extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
 
     return MaterialApp.router(
-      title: 'Sterling RO Management',
+      title: 'Sterling Water Solutions',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: router,

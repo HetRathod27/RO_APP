@@ -68,7 +68,7 @@ class InvoiceDetailScreen extends ConsumerWidget {
     final invoiceAsync = ref.watch(invoiceDetailProvider(invoiceId));
     final authState = ref.watch(authProvider);
     final businessName =
-        authState.user?.businessName ?? 'Sterling RO Management';
+        authState.user?.businessName ?? 'Sterling Water Solutions';
 
     return Scaffold(
       backgroundColor: AppColors.background,

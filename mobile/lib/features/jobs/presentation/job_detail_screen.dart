@@ -1,6 +1,5 @@
 import '../../../app/localization/app_localization.dart';
 import '../../customers/providers/customers_provider.dart';
-import '../../inventory/providers/inventory_provider.dart';
 import '../../ro_units/providers/ro_units_provider.dart';
 import '../../amc/providers/amc_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -19,7 +18,6 @@ import '../providers/jobs_provider.dart';
 import 'widgets/transition_reason_dialog.dart';
 import 'widgets/reschedule_dialog.dart';
 import 'widgets/assign_technician_dialog.dart';
-import 'widgets/add_job_part_dialog.dart';
 
 class JobDetailScreen extends ConsumerStatefulWidget {
   final String jobId;
@@ -163,37 +161,6 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Assignment failed: $e'),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) setState(() => _isActionLoading = false);
-      }
-    }
-  }
-
-  Future<void> _handleAddPart() async {
-    final result = await AddJobPartDialog.show(context: context);
-    if (result != null) {
-      setState(() => _isActionLoading = true);
-      try {
-        await ref
-            .read(jobsRepositoryProvider)
-            .usePartOnJob(
-              widget.jobId,
-              inventoryItemId: result['inventoryItemId'] as String,
-              quantityUsed: result['quantityUsed'] as int,
-            );
-        if (!mounted) return;
-        ref.invalidate(inventoryListProvider);
-        ref.invalidate(jobDetailProvider(widget.jobId));
-        ref.invalidate(dashboardSummaryProvider);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Part usage failed: $e'),
               backgroundColor: AppColors.error,
             ),
           );
@@ -419,14 +386,6 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       onPressed: _handleCompleteJob,
                     ),
                     const SizedBox(height: 10),
-                    AppButton(
-                      text: context.tr('ui_record_parts_consumed'),
-                      variant: AppButtonVariant.secondary,
-                      icon: Icons.add_circle_outline,
-                      isLoading: _isActionLoading,
-                      onPressed: _handleAddPart,
-                    ),
-                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
@@ -544,11 +503,6 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (job.status == 'IN_PROGRESS')
-                      TextButton(
-                        onPressed: _handleAddPart,
-                        child: Text(context.tr('ui_add_part')),
-                      ),
                   ],
                 ),
                 const SizedBox(height: 8),

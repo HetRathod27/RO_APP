@@ -22,3 +22,5 @@ D7 test with Noto Sans Gujarati and Gujarati conjuncts including શ્રી an
 Reuse ro_units for all product categories to preserve V1 IDs and all job and AMC references. Only full positive payments can be allocated. Reject invoices below already collected income.
 
 InventoryModule detached. Historical tables, part display and isolated legacy service tests retained. Received paper memo and payment image after S0. Use its component section, line columns, discount, advance and separate balance. Keep payee configurable. No customer transcription.
+
+Keep the V1 inventory client only for compatibility with the untracked user test. No runtime imports or server routes.

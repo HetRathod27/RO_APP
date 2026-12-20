@@ -59,7 +59,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             ),
             const SizedBox(height: 24),
             const Text(
-              'Sterling RO Management',
+              'Sterling Water Solutions',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 24,

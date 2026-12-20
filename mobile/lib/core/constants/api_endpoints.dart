@@ -45,11 +45,6 @@ class ApiEndpoints {
   static String jobReschedule(String jobId) => '/jobs/$jobId/reschedule';
   static String jobAssign(String jobId) => '/jobs/$jobId/assign';
 
-  // Inventory
-  static const String inventory = '/inventory';
-  static String inventoryAdjust(String itemId) => '/inventory/$itemId/adjust';
-  static String jobPartUse(String jobId) => '/inventory/jobs/$jobId/use';
-
   // AMC
   static const String amc = '/amc';
 

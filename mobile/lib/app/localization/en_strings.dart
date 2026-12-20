@@ -1,6 +1,6 @@
 const Map<String, String> enStrings = {
   // App
-  'app_title': 'Sterling RO Management',
+  'app_title': 'Sterling Water Solutions',
   'tagline': 'Enterprise Field Service Platform',
 
   // Common
@@ -43,10 +43,10 @@ const Map<String, String> enStrings = {
   'logout_confirm': 'Are you sure you want to log out?',
 
   // Navigation
-  'nav_dashboard': 'Dashboard',
-  'nav_jobs': 'Jobs',
+  'nav_dashboard': 'Home',
+  'nav_jobs': 'Services',
   'nav_customers': 'Customers',
-  'nav_inventory': 'Inventory',
+  'nav_billing': 'Billing',
   'nav_more': 'More',
 
   // Dashboard

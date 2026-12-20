@@ -20,6 +20,10 @@ class JobModel {
   final String? customerName;
   final String? customerPhone;
   final String? customerAddress;
+  final String? destination;
+  final String? thumbnailId;
+  final String? previousVisit;
+  final bool hasSchedule;
   final String? unitBrand;
   final String? unitModel;
   final String? technicianName;
@@ -47,6 +51,10 @@ class JobModel {
     this.customerName,
     this.customerPhone,
     this.customerAddress,
+    this.destination,
+    this.previousVisit,
+    this.thumbnailId,
+    this.hasSchedule = true,
     this.unitBrand,
     this.unitModel,
     this.technicianName,
@@ -73,6 +81,17 @@ class JobModel {
       cAddress = json['customer']['address']?.toString();
     }
 
+    final site = json['roUnit']?['site'] as Map?;
+    final address = [
+      site?['lines'],
+      site?['area'],
+      site?['city'],
+      site?['pincode'],
+    ].whereType<String>().where((x) => x.trim().isNotEmpty).join(', ');
+    if (address.isNotEmpty) cAddress = address;
+    final history = json['roUnit']?['serviceJobs'] as List?;
+    final previous = history?.firstOrNull;
+    final photos = json['roUnit']?['photos'] as List?;
     String? uBrand;
     String? uModel;
     if (json['roUnit'] is Map) {
@@ -146,6 +165,13 @@ class JobModel {
       customerName: cName,
       customerPhone: cPhone,
       customerAddress: cAddress,
+      hasSchedule: json['scheduledAt'] != null || json['scheduledDate'] != null,
+      destination: site?['latitude'] != null && site?['longitude'] != null
+          ? "${site!['latitude']},${site['longitude']}"
+          : cAddress,
+      previousVisit:
+          previous?['completionNotes'] ?? previous?['issueDescription'],
+      thumbnailId: photos?.firstOrNull?['id'],
       unitBrand: uBrand,
       unitModel: uModel,
       technicianName: tName,

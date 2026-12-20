@@ -129,7 +129,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                             error = gu
                                 ? 'રસીદ તપાસો'
                                 : 'Check existing receipt';
-                          });}
+                          });
+                        }
                       }
                     },
               child: Text(gu ? 'નોંધો' : 'Record'),
@@ -392,7 +393,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         ),
                       _DetailItem(
                         label: context.tr('ui_scheduled_time'),
-                        value: DateFormatter.formatDateTime(job.scheduledAt),
+                        value: job.hasSchedule
+                            ? DateFormatter.formatDateTime(job.scheduledAt)
+                            : (Localizations.localeOf(context).languageCode ==
+                                      'gu'
+                                  ? 'સમય નક્કી નથી'
+                                  : 'Unscheduled'),
                       ),
                       _DetailItem(
                         label: context.tr('ui_technician_assigned'),
@@ -736,7 +742,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${StatusBadge.fromJobStatus(sh.previousStatus).display(context)} → ${StatusBadge.fromJobStatus(sh.newStatus).display(context)}',
+                                      '${StatusBadge.fromJobStatus(sh.previousStatus).display(context)} – ${StatusBadge.fromJobStatus(sh.newStatus).display(context)}',
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 13,
@@ -788,7 +794,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${DateFormatter.formatDateTime(sch.previousScheduledAt)} → ${DateFormatter.formatDateTime(sch.newScheduledAt)}',
+                                '${DateFormatter.formatDateTime(sch.previousScheduledAt)} – ${DateFormatter.formatDateTime(sch.newScheduledAt)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,

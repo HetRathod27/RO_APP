@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +39,12 @@ class TechnicianDashboardScreen extends ConsumerWidget {
         ),
         data: (jobs) {
           final visits = jobs.where((j) => !j.isTerminal).toList()
-            ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+            ..sort((a, b) {
+              if (a.hasSchedule != b.hasSchedule) {
+                return a.hasSchedule ? -1 : 1;
+              }
+              return a.scheduledAt.compareTo(b.scheduledAt);
+            });
           return RefreshIndicator(
             onRefresh: () => ref.refresh(assignedVisitsProvider.future),
             child: ListView.builder(
@@ -56,10 +63,33 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                   );
                 }
                 final j = visits[i - 1];
+                final product = [
+                  j.unitBrand,
+                  j.unitModel,
+                ].whereType<String>().join(' ');
                 return ListTile(
+                  key: ValueKey(j.id),
+                  leading: j.roUnitId == null || j.thumbnailId == null
+                      ? null
+                      : _Thumbnail(
+                          path:
+                              '/products/${j.roUnitId}/photos/${j.thumbnailId}/thumb',
+                        ),
                   title: Text(j.customerName ?? j.description),
                   subtitle: Text(
-                    '${DateFormatter.formatDateTime(j.scheduledAt)}\n${j.customerAddress ?? j.description}',
+                    [
+                      if (j.hasSchedule)
+                        DateFormatter.formatDateTime(j.scheduledAt)
+                      else
+                        (gu ? 'સમય નક્કી નથી' : 'Unscheduled'),
+                      if (j.customerAddress != null) j.customerAddress!,
+                      if (product.isNotEmpty) product,
+                      if (j.description.isNotEmpty) j.description,
+                      if (j.previousVisit != null)
+                        gu
+                            ? 'છેલ્લી મુલાકાત: ${j.previousVisit}'
+                            : 'Last visit: ${j.previousVisit}',
+                    ].join('\n'),
                   ),
                   isThreeLine: true,
                   onTap: () => context.push('/jobs/${j.id}'),
@@ -70,17 +100,25 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                         IconButton(
                           icon: const Icon(Icons.call_outlined),
                           onPressed: () => launchUrl(
-                            Uri(scheme: 'tel', path: j.customerPhone),
+                            Uri(
+                              scheme: 'tel',
+                              path: j.customerPhone!.replaceAll(
+                                RegExp(r'[^\d+]'),
+                                '',
+                              ),
+                            ),
+                            mode: LaunchMode.externalApplication,
                           ),
                         ),
-                      if (j.customerAddress != null)
+                      if (j.destination != null)
                         IconButton(
                           icon: const Icon(Icons.directions_outlined),
                           onPressed: () => launchUrl(
-                            Uri.https('www.google.com', '/maps/search/', {
+                            Uri.https('www.google.com', '/maps/dir/', {
                               'api': '1',
-                              'query': j.customerAddress!,
+                              'destination': j.destination!,
                             }),
+                            mode: LaunchMode.externalApplication,
                           ),
                         ),
                     ],
@@ -93,4 +131,42 @@ class TechnicianDashboardScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _Thumbnail extends ConsumerStatefulWidget {
+  final String path;
+  const _Thumbnail({required this.path});
+  @override
+  ConsumerState<_Thumbnail> createState() => _ThumbnailState();
+}
+
+class _ThumbnailState extends ConsumerState<_Thumbnail> {
+  late Future<Response<Uint8List>> image = load();
+  Future<Response<Uint8List>> load() => ref
+      .read(apiClientProvider)
+      .dio
+      .get<Uint8List>(
+        widget.path,
+        options: Options(responseType: ResponseType.bytes),
+      );
+  @override
+  void didUpdateWidget(_Thumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.path != oldWidget.path) image = load();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 44,
+    child: FutureBuilder<Response<Uint8List>>(
+      future: image,
+      builder: (context, snapshot) => snapshot.hasData
+          ? Image.memory(
+              snapshot.data!.data!,
+              fit: BoxFit.cover,
+              cacheWidth: 132,
+            )
+          : const Icon(Icons.image_outlined),
+    ),
+  );
 }

@@ -130,6 +130,35 @@ class SignedIn extends AuthNotifier {
 }
 
 void main() {
+  test(
+    'Assigned work uses the installation site and previous visit, and distinguishes unscheduled jobs',
+    () {
+      final job = JobModel.fromJson({
+        'id': 'j',
+        'customerId': 'c',
+        'customer': {'address': 'Office'},
+        'roUnit': {
+          'site': {
+            'lines': 'Workshop',
+            'city': 'Rajkot',
+            'latitude': 22.3,
+            'longitude': 70.8,
+          },
+          'photos': [
+            {'id': 'primary'},
+          ],
+          'serviceJobs': [
+            {'issueDescription': 'Filter'},
+          ],
+        },
+      });
+      expect(job.customerAddress, 'Workshop, Rajkot');
+      expect(job.destination, '22.3,70.8');
+      expect(job.thumbnailId, 'primary');
+      expect(job.previousVisit, 'Filter');
+      expect(job.hasSchedule, isFalse);
+    },
+  );
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues({});

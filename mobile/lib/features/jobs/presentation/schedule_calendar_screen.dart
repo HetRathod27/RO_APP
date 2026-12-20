@@ -15,41 +15,61 @@ class ScheduleCalendarScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
     final jobsAsync = ref.watch(assignedVisitsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
-          filter == 'today'
-              ? 'Today’s visits'
+          filter == 'installations'
+              ? (gu ? 'આજનાં ઇન્સ્ટોલેશન' : 'Installations today')
+              : filter == 'services'
+              ? (gu ? 'આજની સેવા' : 'Service visits today')
+              : filter == 'today'
+              ? (gu ? 'આજની મુલાકાતો' : 'Today’s visits')
               : filter == 'overdue'
-              ? 'Overdue visits'
-              : 'Service schedule',
+              ? (gu ? 'બાકી મુલાકાતો' : 'Overdue visits')
+              : (gu ? 'સેવા સમયપત્રક' : 'Service schedule'),
         ),
       ),
       body: jobsAsync.when(
-        loading: () =>
-            const LoadingIndicator(message: 'Loading appointment schedule...'),
-        error: (err, _) => Center(child: Text('Error: $err')),
+        loading: () => const LoadingIndicator(),
+        error: (_, __) => Center(
+          child: TextButton(
+            onPressed: () => ref.invalidate(assignedVisitsProvider),
+            child: Text(gu ? 'ફરી પ્રયાસ કરો' : 'Retry'),
+          ),
+        ),
         data: (all) {
-          final today = DateUtils.dateOnly(DateTime.now());
+          DateTime indiaDay(DateTime value) {
+            final d = value.toUtc().add(const Duration(minutes: 330));
+            return DateTime.utc(d.year, d.month, d.day);
+          }
+
+          final today = indiaDay(DateTime.now());
           final jobs = all
               .where(
                 (j) =>
+                    j.hasSchedule &&
                     !j.isTerminal &&
                     !j.isRescheduleRequired &&
                     (filter == null ||
-                        (filter == 'today'
-                            ? DateUtils.isSameDay(j.scheduledAt, today)
-                            : j.scheduledAt.isBefore(today))),
+                        (filter == 'overdue'
+                            ? indiaDay(j.scheduledAt).isBefore(today)
+                            : indiaDay(j.scheduledAt) == today &&
+                                  (filter == 'today' ||
+                                      (filter == 'installations') ==
+                                          (j.kind == 'INSTALLATION')))),
               )
               .toList();
           if (jobs.isEmpty) {
-            return const EmptyStateView(
+            return EmptyStateView(
               icon: Icons.calendar_month_outlined,
-              title: 'No Scheduled Appointments',
-              subtitle: 'All service jobs are up to date.',
+              title: gu ? 'મુલાકાતો નથી' : 'No scheduled visits',
+              subtitle: gu
+                  ? 'આ યાદીમાં કોઈ મુલાકાત નથી'
+                  : 'No visits match this schedule.',
             );
           }
 

@@ -7,7 +7,7 @@ const origin = "http://127.0.0.1:35484";
 const base = "http://127.0.0.1:35483/api/v1/";
 const out = "build/browser-qa";
 mkdirSync(out, { recursive: true });
-async function main() {
+async function main(technician = false) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const page = await browser.newPage({
@@ -19,7 +19,8 @@ async function main() {
     page.on("console", (m) => {
       if (["error", "warning"].includes(m.type())) {
         failures.push(m.type());
-        console.log(m.text().split("\n")[0].slice(0, 90));
+        if (failures.length < 4)
+          console.log(m.text().split("\n")[0].slice(0, 90));
       }
     });
     page.on("pageerror", (e) => {
@@ -68,11 +69,29 @@ async function main() {
       address: "Test Street",
       referenceSource: "Walk-in",
     });
-    await api("ro-units", {
+    const site = await api("customers/" + customer.id + "/addresses", {
+      lines: "Installation Avenue",
+      city: "Rajkot",
+    });
+    const unit = await api("ro-units", {
+      addressId: site.id,
       customerId: customer.id,
       model: "Demo RO",
       color: "Blue",
       installationDate: "2026-08-01",
+    });
+    const workEmail = randomUUID() + "@example.org";
+    const member = await api("technicians", {
+      email: workEmail,
+      password,
+      name: "Field Tech",
+    });
+    await api("jobs", {
+      customerId: customer.id,
+      roUnitId: unit.id,
+      issueDescription: "Check inlet",
+      scheduledAt: new Date().toISOString(),
+      assignedTechnicianId: member.id,
     });
     await api("invoices", {
       customerId: customer.id,
@@ -97,7 +116,7 @@ async function main() {
     await pause(600);
     const tree = () => page.locator("body").ariaSnapshot();
     await page.getByRole("textbox").first().click();
-    await page.keyboard.insertText(email);
+    await page.keyboard.insertText(technician ? workEmail : email);
     await page.keyboard.press("Tab");
     await page.keyboard.insertText(password);
     await page.keyboard.press("Enter");
@@ -105,6 +124,16 @@ async function main() {
     if (await page.getByRole("button", { name: "Login", exact: true }).count())
       await page.getByRole("button", { name: "Login", exact: true }).click();
     await pause(1500);
+    if (technician) {
+      await snap("technician");
+      const work = await tree();
+      assert.match(work, /Installation Avenue/);
+      assert.match(work, /Check inlet/);
+      assert.doesNotMatch(work, /Billing|Outstanding|Backup and recovery/);
+      assert.equal(failures.length, 0);
+      console.log("Technician Chrome QA passed");
+      return;
+    }
     await snap("home");
     const check = async (name) =>
       page.getByRole("button", { name }).first().waitFor();
@@ -113,6 +142,8 @@ async function main() {
       await pause(650);
     };
     await check(/Home Tab/);
+    await check(/Service visits today 1/);
+    assert.match(await tree(), /Recent visit activity/);
     assert.match(await page.locator("body").ariaSnapshot(), /Outstanding.*250/);
     for (const tab of ["Customers", "Services", "Billing", "More"]) {
       await go(new RegExp(tab + " Tab"));
@@ -165,7 +196,9 @@ async function main() {
     await browser.close();
   }
 }
-main().catch((err) => {
-  console.error(err.message.slice(0, 380));
-  process.exitCode = 1;
-});
+main(true)
+  .then(() => main())
+  .catch((err) => {
+    console.error(err.message.slice(0, 380));
+    process.exitCode = 1;
+  });

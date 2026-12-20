@@ -9,6 +9,7 @@ class JobsRepository {
 
   Future<List<JobModel>> getJobs({
     String? status,
+    bool openVisits = false,
     String? priority,
     String? technicianId,
     int? page,
@@ -17,6 +18,7 @@ class JobsRepository {
     final rawList = await apiClient.pages(
       ApiEndpoints.jobs,
       queryParameters: {
+        if (openVisits) 'schedule': 'open',
         if (status != null && status.isNotEmpty) 'status': status,
 
         if (priority != null && priority.isNotEmpty) 'priority': priority,

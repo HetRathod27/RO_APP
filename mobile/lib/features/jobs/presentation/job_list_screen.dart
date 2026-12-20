@@ -276,9 +276,14 @@ class JobListScreen extends ConsumerWidget {
                                   )
                                 else
                                   const SizedBox.shrink(),
-                                const Text(
-                                  'View Details →',
-                                  style: TextStyle(
+                                Text(
+                                  Localizations.localeOf(
+                                            context,
+                                          ).languageCode ==
+                                          'gu'
+                                      ? 'વિગતો જુઓ'
+                                      : 'View details',
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.textSecondary,

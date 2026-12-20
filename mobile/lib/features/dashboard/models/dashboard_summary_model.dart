@@ -1,5 +1,7 @@
 class DashboardSummaryModel {
   final bool backupDue;
+  final int installations, todayServices;
+  final List<Map> recentVisits;
   final int todayVisits;
   final int overdueVisits;
   final int followUps;
@@ -20,6 +22,9 @@ class DashboardSummaryModel {
     this.followUps = 0,
     this.expiring = 0,
     this.backupDue = false,
+    this.installations = 0,
+    this.todayServices = 0,
+    this.recentVisits = const [],
     required this.totalCustomers,
     required this.totalRoUnits,
     required this.totalJobs,
@@ -43,6 +48,11 @@ class DashboardSummaryModel {
     );
 
     return DashboardSummaryModel(
+      recentVisits: (overview['recentVisits'] as List? ?? [])
+          .whereType<Map>()
+          .toList(),
+      installations: overview['installations'] ?? 0,
+      todayServices: overview['todayServices'] ?? overview['todayVisits'] ?? 0,
       backupDue: overview['backupDue'] == true,
       expiring: overview['expiring'] ?? 0,
       followUps: overview['followUps'] ?? 0,

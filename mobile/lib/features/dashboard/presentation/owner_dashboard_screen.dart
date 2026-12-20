@@ -173,23 +173,26 @@ class OwnerDashboardScreen extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: _MetricCard(
-                          title: gu ? 'આજની મુલાકાત' : 'Today’s visits',
-                          value: '${summary.todayVisits}',
+                          title: gu
+                              ? 'આજનાં ઇન્સ્ટોલેશન'
+                              : 'Installations today',
+                          value: '${summary.installations}',
                           icon: Icons.today,
                           color: AppColors.primary,
-                          onTap: () =>
-                              context.push('/jobs/calendar?filter=today'),
+                          onTap: () => context.push(
+                            '/jobs/calendar?filter=installations',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: _MetricCard(
-                          title: gu ? 'બાકી મુલાકાત' : 'Overdue visits',
-                          value: '${summary.overdueVisits}',
-                          icon: Icons.schedule,
-                          color: AppColors.error,
+                          title: gu ? 'આજની સેવા' : 'Service visits today',
+                          value: '${summary.todayServices}',
+                          icon: Icons.build_outlined,
+                          color: AppColors.primary,
                           onTap: () =>
-                              context.push('/jobs/calendar?filter=overdue'),
+                              context.push('/jobs/calendar?filter=services'),
                         ),
                       ),
                     ],
@@ -216,6 +219,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
                           ),
                         ),
                         for (final row in [
+                          (
+                            Icons.schedule,
+                            gu ? 'બાકી મુલાકાતો' : 'Overdue visits',
+                            summary.overdueVisits,
+                            '/jobs/calendar?filter=overdue',
+                          ),
                           (
                             Icons.notifications_outlined,
                             gu ? 'આજ સુધીનાં રિમાઇન્ડર' : 'Reminders due',
@@ -255,6 +264,27 @@ class OwnerDashboardScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
+                  if (summary.recentVisits.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      gu ? 'તાજેતરની પ્રવૃત્તિ' : 'Recent visit activity',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    for (final visit in summary.recentVisits)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          (visit['customer']?['name'] ?? '').toString(),
+                        ),
+                        subtitle: Text(
+                          (visit['issueDescription'] ?? '').toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/jobs/${visit['id']}'),
+                      ),
+                  ],
                   const SizedBox(height: 24),
                 ],
               ),

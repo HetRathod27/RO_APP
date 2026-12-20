@@ -42,7 +42,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-PHOTO-2|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Multiple photos per product: camera, gallery, preview, choose pri…|
 |R-PHOTO-3|P0|photos.controller.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-PHOTO-4|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Lists use thumbnails only. Full images load on open. No bulk load…|
-|R-PHOTO-5|P0|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Photos are included in backups (§13).…|
+|R-PHOTO-5|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Tested|Partial coverage, see S7|
 |R-PHOTO-6|P2|PHOTO|HTTP and PostgreSQL|Deferred|S0 baseline · Before/after service photos are a future extension. Do not add ma…|
 |R-GPS-1|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · "Save Current Location" on an address: request foreground permiss…|
 |R-GPS-2|P0|GPS|HTTP and PostgreSQL|Deferred|S0 baseline · Handle: GPS off (offer to open location settings), denied, perman…|
@@ -89,14 +89,14 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-REP-4|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Customers: new vs returning, acquisition sources, area-wise count…|
 |R-REP-5|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Charts: line for trends, bars for monthly comparison, horizontal …|
 |R-REP-6|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Tests: seeded dataset with known totals; every report number is a…|
-|R-BAK-1|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Local encrypted backup first (works with no Google account): per-…|
-|R-BAK-2|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Verify after creation (decrypt in memory, check hashes and counts…|
-|R-BAK-3|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Restore tooling for operators: restore a backup into an **empty i…|
-|R-BAK-4|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Retention (configurable, default 7 daily + 4 weekly + 6 monthly),…|
-|R-BAK-5|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Owner-only UI: last successful backup time, status, history, Back…|
+|R-BAK-1|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Implemented|Partial coverage, see S7|
+|R-BAK-2|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Implemented|Partial coverage, see S7|
+|R-BAK-3|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Tested|Partial coverage, see S7|
+|R-BAK-4|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Implemented|Partial coverage, see S7|
+|R-BAK-5|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Implemented|Partial coverage, see S7|
 |R-BAK-6|P1|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Google Drive upload for a personal Google account: OAuth with min…|
-|R-BAK-7|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Document in `doc/`: recovery procedure after phone loss (log in a…|
-|R-BAK-8|P0|BAK|HTTP and PostgreSQL|Deferred|S0 baseline · Tests on an isolated DB with sample records and photos: create, v…|
+|R-BAK-7|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Implemented|Partial coverage, see S7|
+|R-BAK-8|P0|src/backup, test/restore.cjs, v2-recovery.md|PostgreSQL recovery drill|Implemented|Partial coverage, see S7|
 |R-L10N-1|P0|L10N|Widget and device|Deferred|S0 baseline · Everything user-facing is localized: titles, navigation, buttons,…|
 |R-L10N-2|P0|L10N|Widget and device|Deferred|S0 baseline · Natural Gujarati for local business users; keep familiar technica…|
 |R-L10N-3|P0|L10N|Widget and device|Deferred|S0 baseline · Runtime language switching without restart; choice persists; corr…|
@@ -237,3 +237,7 @@ Backend checks passed (37 + 6 and PostgreSQL workflow). 22 Flutter tests passed 
 ## S6 field and finance reports
 
 Backend quality checks and PostgreSQL passed. Scoped endpoint tests include 0.111195 km ±0.0001, 110/120 m radius edges, cross-business and technician denials, collection invariance on allocation. Flutter 22 passed and analyzer clean after fixes. Device GPS and camera not verified. Windows plugin registration requested symlink support.
+
+## S7 local recovery
+
+Backend checks passed, 37 unit and 6 HTTP tests. PostgreSQL recovery test used distinct empty migrated DB. Both photo files, table counts, owner download, wrong key, truncated export, overwrite refusal and authorization tested. 22 Flutter tests passed. No cloud drill, manual device exercise or simulation of a missed schedule.

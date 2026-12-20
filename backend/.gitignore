@@ -36,3 +36,6 @@ Thumbs.db
 jest_html_reporters.html
 
 /storage/
+
+/backups/
+*.swb

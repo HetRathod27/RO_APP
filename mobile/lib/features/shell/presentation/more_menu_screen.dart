@@ -1,4 +1,5 @@
 import '../../reports/field_reports.dart';
+import 'backup_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,16 @@ class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (isOwner) ...[
+            ListTile(
+              leading: const Icon(Icons.backup_outlined),
+              title: Text(
+                gu ? 'બેકઅપ અને પુનઃપ્રાપ્તિ' : 'Backup and recovery',
+              ),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+              ),
+            ),
             for (final nearby in [true, false])
               ListTile(
                 leading: Icon(

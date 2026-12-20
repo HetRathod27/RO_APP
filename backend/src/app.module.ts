@@ -1,3 +1,4 @@
+import { BackupController } from './backup/backup.controller';
 import { Module } from '@nestjs/common';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -17,6 +18,7 @@ import { RemindersModule } from './reminders/reminders.module';
  * Root application module uniting all modular monolith domains.
  */
 @Module({
+  controllers: [BackupController],
   imports: [
     PrismaModule,
     HealthModule,

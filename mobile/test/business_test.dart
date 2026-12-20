@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sterling_ro/app/app.dart';
+import 'package:sterling_ro/app/localization/en_strings.dart';
+import 'package:sterling_ro/app/localization/gu_strings.dart';
 import 'package:sterling_ro/app/router/app_router.dart';
 import 'package:sterling_ro/app/localization/locale_provider.dart';
 import 'package:sterling_ro/core/network/api_client.dart';
@@ -195,6 +197,23 @@ void main() {
       businessName: 'Sterling Water Solutions',
       gu: true,
     );
+    expect(String.fromCharCodes(local.take(4)), '%PDF');
+    final waEn = PdfReceiptGenerator.whatsappMessage(
+      invoice: memo,
+      businessName: 'Sterling Water Solutions',
+      gu: false,
+    );
+    expect(waEn, contains('REC-00001'));
+    expect(waEn, contains('fixture@demo'));
+    expect(waEn, contains('9,000'));
+    final waGu = PdfReceiptGenerator.whatsappMessage(
+      invoice: memo,
+      businessName: 'Sterling Water Solutions',
+      gu: true,
+    );
+    expect(waGu, contains('રસીદ'));
+    expect(waGu, contains('fixture@demo'));
+    expect(enStrings.keys.toSet(), equals(guStrings.keys.toSet()));
     if (const bool.fromEnvironment('CAPTURE')) {
       File('build/gujarati.pdf').writeAsBytesSync(local);
     }
@@ -232,6 +251,31 @@ void main() {
       await StorageService.clearSession();
     },
   );
+  testWidgets('session expiry redirects from dashboard to login', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        apiClientProvider.overrideWithValue(FixtureClient()),
+        authProvider.overrideWith(() => SignedIn('OWNER')),
+      ],
+    );
+    addTearDown(container.dispose);
+    final router = container.read(routerProvider);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const SterlingROApp(),
+      ),
+    );
+    router.go('/dashboard');
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/dashboard');
+    container.read(authProvider.notifier).handleSessionExpired();
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/login');
+    expect(find.text('Session expired. Please log in again.'), findsOneWidget);
+  });
   const capture = bool.fromEnvironment('CAPTURE');
   if (Platform.isWindows && File('C:/Windows/Fonts/Nirmala.ttc').existsSync()) {
     setUpAll(() async {

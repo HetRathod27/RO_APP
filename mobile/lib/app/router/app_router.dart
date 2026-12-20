@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 
+import '../../features/auth/providers/auth_provider.dart';
 import '../../features/amc/presentation/amc_detail_screen.dart';
 import '../../features/amc/presentation/amc_list_screen.dart';
 import '../../features/amc/presentation/create_amc_screen.dart';
@@ -33,9 +34,30 @@ import '../../features/technicians/presentation/technician_list_screen.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final authNotifier = ValueNotifier<int>(0);
+  ref.onDispose(authNotifier.dispose);
+  ref.listen<bool>(
+    authProvider.select((s) => s.isAuthenticated),
+    (_, _) => authNotifier.value++,
+  );
+
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
+    refreshListenable: authNotifier,
+    redirect: (context, state) {
+      final location = state.matchedLocation;
+      if (location == '/splash' ||
+          location == '/login' ||
+          location == '/register') {
+        return null;
+      }
+      final auth = ref.read(authProvider);
+      if (!auth.isLoading && !auth.isAuthenticated) {
+        return '/login';
+      }
+      return null;
+    },
     errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: const Text('Navigation Error')),
       body: Center(

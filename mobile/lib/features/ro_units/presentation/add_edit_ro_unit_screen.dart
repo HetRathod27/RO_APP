@@ -16,8 +16,14 @@ import '../providers/ro_units_provider.dart';
 class AddEditROUnitScreen extends ConsumerStatefulWidget {
   final String customerId;
   final String? unitId;
+  final String? replacesId;
 
-  const AddEditROUnitScreen({super.key, required this.customerId, this.unitId});
+  const AddEditROUnitScreen({
+    super.key,
+    required this.customerId,
+    this.unitId,
+    this.replacesId,
+  });
 
   bool get isEdit => unitId != null;
 
@@ -29,6 +35,7 @@ class AddEditROUnitScreen extends ConsumerStatefulWidget {
 class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
   bool get gu => Localizations.localeOf(context).languageCode == 'gu';
   String? siteId, modelId, replaceId;
+  String status = 'ACTIVE';
   late Future<List> catalogue = loadCatalogue();
   Future<List> loadCatalogue() async =>
       await ref.read(apiClientProvider).get('/catalogue/models') as List;
@@ -47,6 +54,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
   @override
   void initState() {
     super.initState();
+    replaceId = widget.replacesId;
     if (widget.isEdit) _loadUnit();
   }
 
@@ -57,8 +65,13 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
           .read(roUnitsRepositoryProvider)
           .getROUnitById(widget.unitId!);
       if (!mounted) return;
+      siteId = u.addressId;
       category = u.category;
+      status = u.status;
       modelId = u.roModelId;
+      colour.text = u.color ?? '';
+      capacity.text = u.capacityLitres?.toString() ?? '';
+      type = u.geyserType ?? 'ELECTRIC';
       _brandController.text = u.brand;
       _modelController.text = u.model ?? '';
       _serialNumberController.text = u.serialNumber ?? '';
@@ -106,15 +119,23 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final sites =
+          ref.read(customerDetailProvider(widget.customerId)).value?.sites ??
+          const <Map>[];
+      final chosenSite =
+          siteId ?? (sites.isNotEmpty ? sites.first['id']?.toString() : null);
       final unit = ROUnitModel(
         id: widget.unitId ?? '',
         customerId: widget.customerId,
         brand: _brandController.text.trim(),
         category: category,
-        addressId: siteId,
+        status: status,
+        addressId: chosenSite,
         roModelId: category == 'RO' ? modelId : null,
         replacesId: replaceId,
-        color: category == 'RO' ? colour.text.trim() : null,
+        color: category == 'RO' && colour.text.trim().isNotEmpty
+            ? colour.text.trim()
+            : null,
         geyserType: category == 'GEYSER' ? type : null,
         capacityLitres: category == 'SOLAR'
             ? int.tryParse(capacity.text)
@@ -186,69 +207,71 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (widget.unitId == null) ...[
-                      if (sites.isNotEmpty) ...[
-                        DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue: siteId ?? sites.first['id'],
-                          decoration: InputDecoration(
-                            labelText: gu ? 'સરનામું' : 'Installation address',
-                          ),
-                          items: [
-                            for (final a in sites)
-                              DropdownMenuItem(
-                                value: a['id'].toString(),
-                                child: Text(
-                                  [
+                    if (sites.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: sites.any((a) => a['id'] == siteId)
+                            ? siteId
+                            : sites.first['id']?.toString(),
+                        decoration: InputDecoration(
+                          labelText: gu ? 'સરનામું' : 'Installation address',
+                        ),
+                        items: [
+                          for (final a in sites)
+                            DropdownMenuItem(
+                              value: a['id'].toString(),
+                              child: Text(
+                                [
+                                      a['label'],
+                                      a['lines'],
+                                      a['city'],
+                                    ].whereType<String>().join(' · ').isEmpty
+                                    ? (gu ? 'મુખ્ય સરનામું' : 'Primary address')
+                                    : [
                                         a['label'],
                                         a['lines'],
                                         a['city'],
-                                      ].whereType<String>().join(' · ').isEmpty
-                                      ? (gu
-                                            ? 'મુખ્ય સરનામું'
-                                            : 'Primary address')
-                                      : [
-                                          a['label'],
-                                          a['lines'],
-                                          a['city'],
-                                        ].whereType<String>().join(' · '),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) => siteId = v,
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      if (previous.isNotEmpty) ...[
-                        DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue: '',
-                          decoration: InputDecoration(
-                            labelText: gu
-                                ? 'જૂનું મશીન બદલવું'
-                                : 'Replacing a machine',
-                          ),
-                          items: [
-                            DropdownMenuItem(
-                              value: '',
-                              child: Text(
-                                gu ? 'વધારાનું મશીન' : 'Additional machine',
+                                      ].whereType<String>().join(' · '),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            for (final u in previous)
-                              DropdownMenuItem(
-                                value: u.id,
-                                child: Text(
-                                  u.displayName,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) => replaceId = v == '' ? null : v,
+                        ],
+                        onChanged: (v) => siteId = v,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (widget.unitId == null && previous.isNotEmpty) ...[
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: previous.any((u) => u.id == replaceId)
+                            ? replaceId
+                            : '',
+                        decoration: InputDecoration(
+                          labelText: gu
+                              ? 'જૂનું મશીન બદલવું'
+                              : 'Replacing a machine',
                         ),
-                        const SizedBox(height: 16),
-                      ],
+                        items: [
+                          DropdownMenuItem(
+                            value: '',
+                            child: Text(
+                              gu ? 'વધારાનું મશીન' : 'Additional machine',
+                            ),
+                          ),
+                          for (final u in previous)
+                            DropdownMenuItem(
+                              value: u.id,
+                              child: Text(
+                                u.displayName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) => replaceId = v == '' ? null : v,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (widget.unitId == null) ...[
                       DropdownButtonFormField<String>(
                         initialValue: category,
                         decoration: InputDecoration(
@@ -265,98 +288,148 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                         ],
                         onChanged: (v) => setState(() => category = v!),
                       ),
-                      if (category == 'GEYSER')
-                        DropdownButtonFormField<String>(
-                          initialValue: type,
-                          items: [
-                            for (final v in ['ELECTRIC', 'GAS'])
-                              DropdownMenuItem(
-                                value: v,
-                                child: Text(context.tr(v.toLowerCase())),
-                              ),
-                          ],
-                          onChanged: (v) => setState(() => type = v!),
+                    ] else if (status == 'ACTIVE' || status == 'INACTIVE') ...[
+                      DropdownButtonFormField<String>(
+                        initialValue: status,
+                        decoration: InputDecoration(
+                          labelText: context.tr('status'),
                         ),
-                      const SizedBox(height: 16),
-                      if (category == 'RO')
-                        AppTextField(
-                          controller: colour,
-                          label: context.tr('colour'),
-                        )
-                      else if (category == 'SOLAR')
-                        DropdownButtonFormField<int>(
-                          initialValue: int.tryParse(capacity.text),
-                          decoration: InputDecoration(
-                            labelText: context.tr('capacity'),
+                        items: [
+                          DropdownMenuItem(
+                            value: 'ACTIVE',
+                            child: Text(gu ? 'સક્રિય' : 'Active'),
                           ),
-                          items: [
-                            for (final n in [150, 200, 250, 300, 500])
-                              DropdownMenuItem(value: n, child: Text('$n L')),
-                          ],
-                          onChanged: (v) => capacity.text = v.toString(),
-                          validator: (v) =>
-                              v == null ? context.tr('capacity') : null,
+                          DropdownMenuItem(
+                            value: 'INACTIVE',
+                            child: Text(gu ? 'નિષ્ક્રિય' : 'Inactive'),
+                          ),
+                        ],
+                        onChanged: (v) => setState(() => status = v!),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    if (category == 'GEYSER')
+                      DropdownButtonFormField<String>(
+                        initialValue: type,
+                        decoration: InputDecoration(
+                          labelText: gu ? 'ગીઝર પ્રકાર' : 'Geyser type',
                         ),
-                      if (category == 'RO') ...[
-                        const SizedBox(height: 16),
-                        FutureBuilder<List>(
-                          future: catalogue,
-                          builder: (context, snapshot) {
-                            if (snapshot.hasError) {
-                              return TextButton(
-                                onPressed: () => setState(() {
-                                  catalogue = loadCatalogue();
-                                }),
-                                child: Text(context.tr('ui_retry')),
-                              );
-                            }
-                            if (!snapshot.hasData) {
-                              return const LinearProgressIndicator();
-                            }
-                            final models = snapshot.data!
-                                .where((m) => m['active'] == true)
-                                .toList();
-                            return DropdownButtonFormField<String>(
-                              key: ValueKey(modelId),
-                              isExpanded: true,
-                              initialValue:
-                                  models.any((m) => m['id'] == modelId)
-                                  ? modelId
-                                  : null,
-                              decoration: InputDecoration(
-                                labelText: gu ? 'આરઓ મોડલ' : 'RO model',
-                              ),
-                              items: [
-                                for (final m in models)
-                                  DropdownMenuItem(
-                                    value: m['id'].toString(),
-                                    child: Text(m['name']),
-                                  ),
-                              ],
-                              onChanged: (v) => modelId = v,
-                            );
-                          },
+                        items: [
+                          for (final v in ['ELECTRIC', 'GAS'])
+                            DropdownMenuItem(
+                              value: v,
+                              child: Text(context.tr(v.toLowerCase())),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => type = v!),
+                      ),
+                    if (category == 'RO') ...[
+                      AppTextField(
+                        controller: colour,
+                        label: context.tr('colour'),
+                        hint: 'White, Black, Blue...',
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final c in ['Black', 'White', 'Blue', 'Grey'])
+                            ChoiceChip(
+                              label: Text(c),
+                              selected: colour.text.trim() == c,
+                              onSelected: (_) =>
+                                  setState(() => colour.text = c),
+                            ),
+                        ],
+                      ),
+                    ] else if (category == 'SOLAR')
+                      DropdownButtonFormField<int>(
+                        initialValue:
+                            [
+                              150,
+                              200,
+                              250,
+                              300,
+                              500,
+                            ].contains(int.tryParse(capacity.text))
+                            ? int.tryParse(capacity.text)
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: context.tr('capacity'),
                         ),
-                        TextButton.icon(
-                          onPressed: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    const CatalogueScreen(models: true),
-                              ),
-                            );
-                            if (mounted) {
-                              setState(() {
-                                modelId = null;
+                        items: [
+                          for (final n in [150, 200, 250, 300, 500])
+                            DropdownMenuItem(value: n, child: Text('$n L')),
+                        ],
+                        onChanged: (v) => capacity.text = v.toString(),
+                        validator: (v) =>
+                            v == null ? context.tr('capacity') : null,
+                      ),
+                    if (category == 'RO') ...[
+                      const SizedBox(height: 16),
+                      FutureBuilder<List>(
+                        future: catalogue,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return TextButton(
+                              onPressed: () => setState(() {
                                 catalogue = loadCatalogue();
-                              });
-                            }
-                          },
-                          icon: const Icon(Icons.edit_outlined),
-                          label: Text(gu ? 'મોડલ સૂચિ' : 'Manage models'),
-                        ),
-                      ],
+                              }),
+                              child: Text(context.tr('ui_retry')),
+                            );
+                          }
+                          if (!snapshot.hasData) {
+                            return const LinearProgressIndicator();
+                          }
+                          final models = snapshot.data!
+                              .where((m) => m['active'] == true)
+                              .toList();
+                          if (models.isEmpty) {
+                            return AppTextField(
+                              controller: _modelController,
+                              label: context.tr('ui_model_name_specifications'),
+                            );
+                          }
+                          return DropdownButtonFormField<String>(
+                            key: ValueKey(modelId),
+                            isExpanded: true,
+                            initialValue: models.any((m) => m['id'] == modelId)
+                                ? modelId
+                                : null,
+                            decoration: InputDecoration(
+                              labelText: gu ? 'આરઓ મોડલ' : 'RO model',
+                            ),
+                            items: [
+                              for (final m in models)
+                                DropdownMenuItem(
+                                  value: m['id'].toString(),
+                                  child: Text(m['name']),
+                                ),
+                            ],
+                            onChanged: (v) => modelId = v,
+                          );
+                        },
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const CatalogueScreen(models: true),
+                            ),
+                          );
+                          if (mounted) {
+                            setState(() {
+                              modelId = null;
+                              catalogue = loadCatalogue();
+                            });
+                          }
+                        },
+                        icon: const Icon(Icons.edit_outlined),
+                        label: Text(gu ? 'મોડલ સૂચિ' : 'Manage models'),
+                      ),
                     ],
                     if (widget.isEdit && category == 'RO' && modelId == null)
                       AppTextField(

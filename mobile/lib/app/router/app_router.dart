@@ -24,6 +24,7 @@ import '../../features/jobs/presentation/schedule_calendar_screen.dart';
 import '../../features/reminders/presentation/create_reminder_screen.dart';
 import '../../features/reminders/presentation/reminders_list_screen.dart';
 import '../../features/ro_units/presentation/add_edit_ro_unit_screen.dart';
+import '../../features/ro_units/presentation/product_photos.dart';
 import '../../features/ro_units/presentation/ro_unit_detail_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/shell/presentation/app_shell.dart';
@@ -242,7 +243,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) {
           final customerId = state.uri.queryParameters['customerId'] ?? '';
-          return AddEditROUnitScreen(customerId: customerId);
+          final replacesId = state.uri.queryParameters['replacesId'];
+          return AddEditROUnitScreen(
+            customerId: customerId,
+            replacesId: replacesId,
+          );
         },
       ),
       GoRoute(
@@ -251,6 +256,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final unitId = state.pathParameters['id'] ?? '';
           return ROUnitDetailScreen(unitId: unitId);
+        },
+      ),
+      GoRoute(
+        path: '/ro-units/:id/photos',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) {
+          final unitId = state.pathParameters['id'] ?? '';
+          return ProductPhotos(product: unitId);
         },
       ),
       GoRoute(

@@ -105,12 +105,60 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
       children: [
         if (busy)
           const LinearProgressIndicator()
-        else if (retry != null)
-          FilledButton(
-            onPressed: () => upload(null),
-            child: Text(context.tr('ui_retry')),
-          )
-        else
+        else if (retry != null) ...[
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    gu
+                        ? 'અધૂરો ફોટો અપલોડ બાકી છે'
+                        : 'Pending photo ready to retry',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 160),
+                    child: FutureBuilder<Uint8List>(
+                      future: retry!.readAsBytes(),
+                      builder: (context, snap) => snap.hasData
+                          ? Image.memory(snap.data!, fit: BoxFit.contain)
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () => upload(null),
+                          child: Text(context.tr('ui_retry')),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () async {
+                          final id = uploadId;
+                          if (id != null) await pending.clear(id);
+                          if (mounted) {
+                            setState(() {
+                              retry = null;
+                              uploadId = null;
+                            });
+                          }
+                        },
+                        child: Text(gu ? 'રદ કરો' : 'Discard'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ] else
           Wrap(
             spacing: 12,
             children: [

@@ -6,7 +6,10 @@ class ROUnitModel {
   final String customerId;
   final String? addressId, roModelId, replacesId;
   final String status;
+  final String? replacedByProductId;
+  final DateTime? replacedAt;
   final String? primaryPhotoId;
+  final List<String> photoIds;
   final String? siteAddress;
   final Map<String, String> components;
   String get displayName => [
@@ -40,7 +43,10 @@ class ROUnitModel {
     this.roModelId,
     this.replacesId,
     this.status = 'ACTIVE',
+    this.replacedByProductId,
+    this.replacedAt,
     this.primaryPhotoId,
+    this.photoIds = const [],
     this.siteAddress,
     this.components = const {},
     this.color,
@@ -84,7 +90,15 @@ class ROUnitModel {
       addressId: json['addressId']?.toString(),
       roModelId: json['roModelId']?.toString(),
       status: json['status']?.toString() ?? 'ACTIVE',
+      replacedByProductId: json['replacedByProductId']?.toString(),
+      replacedAt: json['replacedAt'] != null
+          ? DateTime.tryParse(json['replacedAt'].toString())
+          : null,
       primaryPhotoId: photos?.firstOrNull?['id']?.toString(),
+      photoIds: [
+        for (final row in photos ?? const [])
+          if (row is Map && row['id'] != null) row['id'].toString(),
+      ],
       siteAddress: siteText.isEmpty ? null : siteText,
       components: {
         for (final row in (json['components'] as List? ?? const []))
@@ -113,14 +127,17 @@ class ROUnitModel {
   Map<String, dynamic> toJson() {
     return {
       'customerId': customerId,
+      if (addressId != null) 'addressId': addressId,
+      if (roModelId != null) 'roModelId': roModelId,
+      if (category == 'RO' && color != null) 'color': color,
+      if (category == 'GEYSER' && geyserType != null) 'geyserType': geyserType,
+      if (category == 'SOLAR' && capacityLitres != null)
+        'capacityLitres': capacityLitres,
       if (id.isEmpty) ...{
-        if (addressId != null) 'addressId': addressId,
-        if (roModelId != null) 'roModelId': roModelId,
         if (replacesId != null) 'replacesId': replacesId,
         'category': category,
-        'color': color,
-        'geyserType': geyserType,
-        'capacityLitres': capacityLitres,
+      } else ...{
+        if (status == 'ACTIVE' || status == 'INACTIVE') 'status': status,
       },
       'brand': brand,
       'model': model,

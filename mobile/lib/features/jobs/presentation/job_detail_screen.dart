@@ -153,54 +153,22 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
   Future<void> _captureSiteLocation(String customerId, String siteId) async {
     final gu = Localizations.localeOf(context).languageCode == 'gu';
-    try {
-      final pos = await locate();
-      if (!mounted) return;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(gu ? 'સ્થાન સાચવવું?' : 'Save this location?'),
-          content: Text('± ${pos.accuracy.round()} m'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(gu ? 'સાચવો' : 'Save'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true || !mounted) return;
-      await ref
-          .read(apiClientProvider)
-          .patch(
-            '/customers/$customerId/addresses/$siteId/location',
-            data: {
-              'latitude': pos.latitude,
-              'longitude': pos.longitude,
-              'accuracyMeters': pos.accuracy,
-            },
-          );
-      if (!mounted) return;
-      ref.invalidate(jobDetailProvider(widget.jobId));
-      ref.invalidate(assignedVisitsProvider);
-      ref.invalidate(customerDetailProvider(customerId));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(gu ? 'સ્થાન સાચવ્યું' : 'Location saved'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.tr('ui_retry'))));
-      }
-    }
+    final saved = await captureAddressGps(
+      context,
+      ref,
+      customerId: customerId,
+      addressId: siteId,
+    );
+    if (!saved || !mounted) return;
+    ref.invalidate(jobDetailProvider(widget.jobId));
+    ref.invalidate(assignedVisitsProvider);
+    ref.invalidate(customerDetailProvider(customerId));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(gu ? 'સ્થાન સાચવ્યું' : 'Location saved'),
+        backgroundColor: AppColors.success,
+      ),
+    );
   }
 
   Future<void> _makeCall(String phone) async {

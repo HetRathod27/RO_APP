@@ -127,10 +127,12 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
         if (created.duplicatePhoneWarning) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
+              duration: const Duration(seconds: 5),
               content: Text(
-                Localizations.localeOf(context).languageCode == 'gu'
-                    ? 'ગ્રાહક સાચવ્યો. આ નંબર બીજા ગ્રાહકનો પણ છે.'
-                    : 'Saved. Another customer also uses this number.',
+                created.duplicateWarningText ??
+                    (Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'ગ્રાહક સાચવ્યો. આ નંબર બીજા ગ્રાહકનો પણ છે.'
+                        : 'Saved. Another customer also uses this number.'),
               ),
             ),
           );
@@ -190,7 +192,10 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
                       ),
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
-                          return 'Customer name is required';
+                          return Localizations.localeOf(context).languageCode ==
+                                  'gu'
+                              ? 'ગ્રાહકનું નામ જરૂરી છે'
+                              : 'Customer name is required';
                         }
                         return null;
                       },

@@ -1,10 +1,15 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import '../../reports/field_reports.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../amc/providers/amc_provider.dart';
 import '../../billing/providers/billing_provider.dart';
+import '../../ro_units/models/ro_unit_model.dart';
+import '../../ro_units/presentation/product_photos.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../app/localization/app_localization.dart';
 import '../../../core/utils/date_formatter.dart';
+import '../../../core/utils/phone_validator.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -315,6 +320,127 @@ class CustomerDetailScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      Builder(
+                        builder: (context) {
+                          Map? locatedSite;
+                          for (final s in customer.sites) {
+                            if (s['latitude'] != null &&
+                                s['longitude'] != null) {
+                              locatedSite = s;
+                              break;
+                            }
+                          }
+                          final cleanPhone = PhoneValidator.clean(
+                            customer.phone,
+                          );
+                          final daysSince = customer.lastServiceDate != null
+                              ? DateTime.now()
+                                    .difference(customer.lastServiceDate!)
+                                    .inDays
+                              : null;
+                          final lastLabel = daysSince == null
+                              ? (gu
+                                    ? 'હજુ કોઈ સેવા નથી'
+                                    : 'No service recorded')
+                              : daysSince == 0
+                              ? (gu
+                                    ? 'છેલ્લી સેવા: આજે'
+                                    : 'Last service: Today')
+                              : (gu
+                                    ? 'છેલ્લી સેવા: $daysSince દિવસ પહેલાં'
+                                    : 'Last service: $daysSince days ago');
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                lastLabel,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              if (isOwner) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${gu ? "બાકી" : "Outstanding"}: ${CurrencyFormatter.formatPaise(customer.outstandingPaise)}  ·  ${gu ? "સક્રિય AMC" : "Active AMC"}: ${customer.activeAmcCount}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: customer.outstandingPaise > 0
+                                        ? AppColors.warning
+                                        : AppColors.success,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.call_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(context.tr('ui_call')),
+                                    onPressed: () => _makeCall(customer.phone),
+                                  ),
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.chat_outlined,
+                                      size: 16,
+                                    ),
+                                    label: const Text('WhatsApp'),
+                                    onPressed: () => external(
+                                      context,
+                                      'https://wa.me/91$cleanPhone',
+                                    ),
+                                  ),
+                                  ActionChip(
+                                    avatar: const Icon(
+                                      Icons.map_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      gu ? 'સ્થાન જુઓ' : 'Show location',
+                                    ),
+                                    onPressed: locatedSite != null
+                                        ? () => external(
+                                            context,
+                                            'https://www.google.com/maps/search/?api=1&query=${locatedSite!['latitude']},${locatedSite['longitude']}',
+                                          )
+                                        : () => ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    gu
+                                                        ? 'પહેલાં સરનામા પર GPS સાચવો'
+                                                        : 'Save GPS on an address first.',
+                                                  ),
+                                                ),
+                                              ),
+                                  ),
+                                  if (isOwner)
+                                    ActionChip(
+                                      avatar: const Icon(
+                                        Icons.receipt_long_outlined,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        gu ? 'બિલ બનાવો' : 'Create bill',
+                                      ),
+                                      onPressed: () => context.push(
+                                        '/invoices/create?customerId=$customerId',
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                       if (customer.address != null ||
                           customer.city != null ||
                           customer.pincode != null) ...[
@@ -349,6 +475,41 @@ class CustomerDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
 
+                if (isOwner &&
+                    ((customer.address ?? '').trim().isEmpty ||
+                        !customer.sites.any((s) => s['latitude'] != null)))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.edit_note_outlined,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              gu
+                                  ? 'બાકી વિગતો (સરનામું અથવા GPS) પૂર્ણ કરો'
+                                  : 'Complete missing details (address or GPS)',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                context.push('/customers/$customerId/edit'),
+                            child: Text(gu ? 'પૂર્ણ કરો' : 'Complete'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
                 if (isOwner && customer.referenceSource != null)
                   ListTile(
                     title: Text(context.tr(customer.referenceSource!)),
@@ -378,98 +539,91 @@ class CustomerDetailScreen extends ConsumerWidget {
                               context.tr('customers_title'))
                           .toString(),
                     ),
-                    subtitle: Wrap(
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        IconButton(
-                          icon: const Icon(Icons.my_location),
-                          onPressed: () async {
-                            try {
-                              final api = ref.read(apiClientProvider);
-                              final pos = await locate();
-                              if (!context.mounted) return;
-                              final gu =
-                                  Localizations.localeOf(
-                                    context,
-                                  ).languageCode ==
-                                  'gu';
-                              final ok = await showDialog<bool>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: Text(
-                                    gu
-                                        ? 'સ્થાન સાચવવું?'
-                                        : 'Save this location?',
-                                  ),
-                                  content: Text('± ${pos.accuracy.round()} m'),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(ctx, false),
-                                      child: Text(
-                                        MaterialLocalizations.of(
-                                          ctx,
-                                        ).cancelButtonLabel,
-                                      ),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () => Navigator.pop(ctx, true),
-                                      child: Text(gu ? 'સાચવો' : 'Save'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (ok != true || !context.mounted) return;
-                              await api.patch(
-                                "/customers/$customerId/addresses/${a['id']}/location",
-                                data: {
-                                  'latitude': pos.latitude,
-                                  'longitude': pos.longitude,
-                                  'accuracyMeters': pos.accuracy,
-                                },
-                              );
-                              if (context.mounted) {
-                                ref.invalidate(
-                                  customerDetailProvider(customerId),
-                                );
-                              }
-                            } catch (_) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(context.tr('ui_retry')),
-                                  ),
-                                );
-                              }
-                            }
-                          },
+                        if ([a['lines'], a['area'], a['city'], a['pincode']]
+                            .whereType<String>()
+                            .where((x) => x.isNotEmpty)
+                            .isNotEmpty)
+                          Text(
+                            [a['lines'], a['area'], a['city'], a['pincode']]
+                                .whereType<String>()
+                                .where((x) => x.isNotEmpty)
+                                .join(', '),
+                          ),
+                        Text(
+                          a['latitude'] != null && a['longitude'] != null
+                              ? 'GPS: ${(a['latitude'] as num).toStringAsFixed(4)}, ${(a['longitude'] as num).toStringAsFixed(4)}${a['accuracyMeters'] != null ? ' (± ${(a['accuracyMeters'] as num).round()} m)' : ''}'
+                              : (gu ? 'GPS સાચવેલ નથી' : 'No GPS saved'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                        if (a['latitude'] != null) ...[
-                          IconButton(
-                            icon: const Icon(Icons.map_outlined),
-                            onPressed: () => external(
-                              context,
-                              "https://www.google.com/maps/search/?api=1&query=${a['latitude']},${a['longitude']}",
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.directions_outlined),
-                            onPressed: () => external(
-                              context,
-                              "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
-                            ),
-                          ),
-                          if (isOwner)
+                        Wrap(
+                          children: [
                             IconButton(
-                              icon: const Icon(Icons.near_me_outlined),
-                              onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      FieldReport(nearby: true, site: a),
+                              tooltip: gu ? 'GPS સાચવો' : 'Save GPS location',
+                              icon: const Icon(Icons.my_location),
+                              onPressed: () async {
+                                final saved = await captureAddressGps(
+                                  context,
+                                  ref,
+                                  customerId: customerId,
+                                  addressId: a['id'].toString(),
+                                );
+                                if (saved && context.mounted) {
+                                  ref.invalidate(
+                                    customerDetailProvider(customerId),
+                                  );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        gu
+                                            ? 'સ્થાન સાચવ્યું'
+                                            : 'Location saved',
+                                      ),
+                                      backgroundColor: AppColors.success,
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                            if (a['latitude'] != null) ...[
+                              IconButton(
+                                tooltip: gu ? 'સ્થાન જુઓ' : 'Show location',
+                                icon: const Icon(Icons.map_outlined),
+                                onPressed: () => external(
+                                  context,
+                                  "https://www.google.com/maps/search/?api=1&query=${a['latitude']},${a['longitude']}",
                                 ),
                               ),
-                            ),
-                        ],
+                              IconButton(
+                                tooltip: gu ? 'દિશાઓ' : 'Directions',
+                                icon: const Icon(Icons.directions_outlined),
+                                onPressed: () => external(
+                                  context,
+                                  "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
+                                ),
+                              ),
+                              if (isOwner)
+                                IconButton(
+                                  tooltip: gu
+                                      ? 'નજીકના ગ્રાહકો'
+                                      : 'Nearby customers',
+                                  icon: const Icon(Icons.near_me_outlined),
+                                  onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          FieldReport(nearby: true, site: a),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -688,62 +842,83 @@ class CustomerDetailScreen extends ConsumerWidget {
                       );
                     }
 
-                    return ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: units.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final unit = units[index];
-                        return AppCard(
-                          onTap: () => context.push('/ro-units/${unit.id}'),
-                          child: Row(
+                    final activeUnits = units
+                        .where((u) => u.status == 'ACTIVE')
+                        .toList();
+                    final previousUnits = units
+                        .where((u) => u.status != 'ACTIVE')
+                        .toList();
+
+                    Future<void> openProductPhotos(String unitId) async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => ProductPhotos(product: unitId),
+                        ),
+                      );
+                      if (context.mounted) {
+                        ref.invalidate(roUnitsByCustomerProvider(customerId));
+                        ref.invalidate(customerDetailProvider(customerId));
+                      }
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (activeUnits.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              gu
+                                  ? 'હાલમાં કોઈ સક્રિય મશીન નથી.'
+                                  : 'No active products registered.',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: activeUnits.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (context, index) => _ProductTile(
+                            unit: activeUnits[index],
+                            gu: gu,
+                            onTap: () => context.push(
+                              '/ro-units/${activeUnits[index].id}',
+                            ),
+                            onPhotos: () =>
+                                openProductPhotos(activeUnits[index].id),
+                          ),
+                        ),
+                        if (previousUnits.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: Text(
+                              gu
+                                  ? 'જૂનાં મશીનો (${previousUnits.length})'
+                                  : 'Previous machines (${previousUnits.length})',
+                            ),
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: AppColors.secondary.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(10),
+                              for (final prev in previousUnits)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: _ProductTile(
+                                    unit: prev,
+                                    gu: gu,
+                                    onTap: () =>
+                                        context.push('/ro-units/${prev.id}'),
+                                    onPhotos: () => openProductPhotos(prev.id),
+                                  ),
                                 ),
-                                child: const Icon(
-                                  Icons.water_drop_rounded,
-                                  color: AppColors.secondary,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      unit.displayName.trim(),
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      unit.serialNumber != null
-                                          ? 'S/N: ${unit.serialNumber}'
-                                          : 'No serial number recorded',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                color: AppColors.textMuted,
-                              ),
                             ],
                           ),
-                        );
-                      },
+                        ],
+                      ],
                     );
                   },
                 ),
@@ -751,6 +926,151 @@ class CustomerDetailScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ProductTile extends ConsumerStatefulWidget {
+  final ROUnitModel unit;
+  final bool gu;
+  final VoidCallback onTap;
+  final VoidCallback onPhotos;
+
+  const _ProductTile({
+    required this.unit,
+    required this.gu,
+    required this.onTap,
+    required this.onPhotos,
+  });
+
+  @override
+  ConsumerState<_ProductTile> createState() => _ProductTileState();
+}
+
+class _ProductTileState extends ConsumerState<_ProductTile> {
+  Future<Response<Uint8List>>? _thumb;
+
+  @override
+  void initState() {
+    super.initState();
+    _initThumb();
+  }
+
+  @override
+  void didUpdateWidget(_ProductTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.unit.id != widget.unit.id ||
+        oldWidget.unit.primaryPhotoId != widget.unit.primaryPhotoId) {
+      _initThumb();
+    }
+  }
+
+  void _initThumb() {
+    final photoId = widget.unit.primaryPhotoId;
+    if (photoId == null) {
+      _thumb = null;
+      return;
+    }
+    _thumb = ref
+        .read(apiClientProvider)
+        .dio
+        .get<Uint8List>(
+          '/products/${widget.unit.id}/photos/$photoId/thumb',
+          options: Options(responseType: ResponseType.bytes),
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = widget.unit;
+    return AppCard(
+      onTap: widget.onTap,
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: _thumb != null
+                  ? FutureBuilder<Response<Uint8List>>(
+                      future: _thumb,
+                      builder: (context, snapshot) => snapshot.hasData
+                          ? Image.memory(
+                              snapshot.data!.data!,
+                              fit: BoxFit.cover,
+                              cacheWidth: 132,
+                            )
+                          : ColoredBox(
+                              color: AppColors.secondary.withOpacity(0.1),
+                              child: const Icon(
+                                Icons.water_drop_rounded,
+                                color: AppColors.secondary,
+                                size: 20,
+                              ),
+                            ),
+                    )
+                  : ColoredBox(
+                      color: AppColors.secondary.withOpacity(0.1),
+                      child: const Icon(
+                        Icons.water_drop_rounded,
+                        color: AppColors.secondary,
+                        size: 20,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  unit.displayName.trim(),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+                if (unit.siteAddress != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    unit.siteAddress!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (unit.serialNumber != null) 'S/N: ${unit.serialNumber}',
+                    if (unit.installationDate != null)
+                      DateFormatter.formatDate(unit.installationDate),
+                    if (unit.status != 'ACTIVE')
+                      unit.status == 'REPLACED'
+                          ? (widget.gu ? 'બદલાયેલ' : 'Replaced')
+                          : (widget.gu ? 'નિષ્ક્રિય' : 'Inactive'),
+                  ].join(' · '),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: widget.gu ? 'ફોટા' : 'Photos',
+            icon: const Icon(Icons.photo_camera_outlined, size: 20),
+            onPressed: widget.onPhotos,
+          ),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+        ],
       ),
     );
   }

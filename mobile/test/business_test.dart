@@ -25,6 +25,7 @@ import 'package:sterling_ro/features/inventory/models/inventory_item_model.dart'
 import 'package:sterling_ro/features/jobs/models/job_model.dart';
 import 'package:sterling_ro/features/jobs/providers/jobs_provider.dart';
 import 'package:sterling_ro/features/reminders/providers/reminders_provider.dart';
+import 'package:sterling_ro/features/ro_units/models/ro_unit_model.dart';
 
 const customer = {
   'id': 'customer',
@@ -615,6 +616,55 @@ void main() {
       expect(container.read(reminderFilterStatusProvider), isNull);
     },
   );
+  testWidgets(
+    'customer profile shows direct actions, last service, owner balance, and separates active vs previous machines',
+    (tester) async {
+      final client = _CustomerV2Client();
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(client),
+          authProvider.overrideWith(() => SignedIn('OWNER')),
+        ],
+      );
+      addTearDown(container.dispose);
+      final router = container.read(routerProvider);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const SterlingROApp(),
+        ),
+      );
+      await container.read(localeProvider.notifier).setLocale('en');
+      await tester.pumpAndSettle();
+
+      router.go('/customers/customer');
+      await tester.pumpAndSettle();
+
+      expect(find.text('WhatsApp'), findsOneWidget);
+      expect(find.text('Show location'), findsOneWidget);
+      expect(find.text('Create bill'), findsOneWidget);
+      expect(find.textContaining('Last service:'), findsOneWidget);
+      expect(find.textContaining('Outstanding: ₹55.00'), findsOneWidget);
+      expect(find.textContaining('Active AMC: 1'), findsOneWidget);
+      expect(find.textContaining('22.3000, 70.8000'), findsOneWidget);
+      expect(find.textContaining('± 12 m'), findsOneWidget);
+      expect(find.text('Previous machines (1)'), findsOneWidget);
+
+      final editPayload = ROUnitModel(
+        id: 'u1',
+        customerId: 'customer',
+        brand: 'Sterling',
+        category: 'RO',
+        status: 'INACTIVE',
+        addressId: 'site-1',
+        roModelId: 'model-1',
+        color: 'White',
+      ).toJson();
+      expect(editPayload['status'], 'INACTIVE');
+      expect(editPayload['color'], 'White');
+      expect(editPayload['addressId'], 'site-1');
+    },
+  );
 }
 
 class _DashboardFixtureClient extends ApiClient {
@@ -725,4 +775,69 @@ class _DashboardFixtureClient extends ApiClient {
     dynamic data,
     Map<String, dynamic>? queryParameters,
   }) async => {'ok': true};
+}
+
+class _CustomerV2Client extends ApiClient {
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final completedJob = {
+      ...job,
+      'id': 'job-done-1',
+      'status': 'COMPLETED',
+      'scheduledAt': DateTime.now().toUtc().toIso8601String(),
+    };
+    final activeUnit = {
+      'id': 'unit-active',
+      'customerId': 'customer',
+      'category': 'RO',
+      'brand': 'Sterling',
+      'model': 'Prime',
+      'color': 'Black',
+      'status': 'ACTIVE',
+      'customer': customer,
+    };
+    final replacedUnit = {
+      'id': 'unit-old',
+      'customerId': 'customer',
+      'category': 'SOLAR',
+      'brand': 'Sterling',
+      'capacityLitres': 150,
+      'status': 'REPLACED',
+      'replacedByProductId': 'unit-active',
+      'customer': customer,
+    };
+    if (path == '/reports/summary') {
+      return {
+        'overview': {'todayVisits': 0, 'overdueVisits': 0, 'followUps': 0},
+        'jobs': {'total': 1},
+        'financial': {'totalOutstandingPaise': '5500'},
+      };
+    }
+    if (path == '/customers/customer') {
+      return {
+        ...customer,
+        'addresses': [
+          {
+            'id': 'site-1',
+            'label': 'Home',
+            'lines': 'Ring Road',
+            'city': 'Surat',
+            'latitude': 22.3,
+            'longitude': 70.8,
+            'accuracyMeters': 12,
+          },
+        ],
+        'invoices': [bill],
+        'amcContracts': [
+          {'id': 'amc-1', 'status': 'ACTIVE'},
+        ],
+        'serviceJobs': [completedJob],
+      };
+    }
+    if (path == '/ro-units') return [activeUnit, replacedUnit];
+    throw StateError(path);
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'breakdowns.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,20 +10,153 @@ import '../auth/providers/auth_provider.dart';
 import '../../core/utils/currency_formatter.dart';
 
 Future<Position> locate() async {
+  try {
+    final enabled = await Geolocator.isLocationServiceEnabled();
+    if (!enabled) {
+      throw StateError('GPS_DISABLED');
+    }
+  } catch (e) {
+    if (e is StateError) rethrow;
+  }
   var permission = await Geolocator.checkPermission();
   if (permission == LocationPermission.denied) {
     permission = await Geolocator.requestPermission();
   }
-  if (permission == LocationPermission.denied ||
-      permission == LocationPermission.deniedForever) {
-    throw StateError('Location permission required');
+  if (permission == LocationPermission.deniedForever) {
+    throw StateError('LOCATION_DENIED_FOREVER');
   }
-  return Geolocator.getCurrentPosition(
-    locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.high,
-      timeLimit: Duration(seconds: 20),
-    ),
-  );
+  if (permission == LocationPermission.denied) {
+    throw StateError('LOCATION_DENIED');
+  }
+  try {
+    return await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 20),
+      ),
+    );
+  } on TimeoutException {
+    throw StateError('LOCATION_TIMEOUT');
+  } on LocationServiceDisabledException {
+    throw StateError('GPS_DISABLED');
+  } on PermissionDeniedException {
+    throw StateError('LOCATION_DENIED');
+  }
+}
+
+Future<bool> captureAddressGps(
+  BuildContext context,
+  WidgetRef ref, {
+  required String customerId,
+  required String addressId,
+}) async {
+  final gu = Localizations.localeOf(context).languageCode == 'gu';
+  while (true) {
+    try {
+      final pos = await locate();
+      if (!context.mounted) return false;
+      final poor = pos.accuracy > 50;
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(
+            poor
+                ? (gu
+                      ? 'GPS ચોકસાઈ ઓછી છે (±${pos.accuracy.round()} m)'
+                      : 'Low GPS accuracy (±${pos.accuracy.round()} m)')
+                : (gu ? 'સ્થાન સાચવવું?' : 'Save this location?'),
+          ),
+          content: Text(
+            '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}\n± ${pos.accuracy.round()} m${poor ? (gu ? '\nખુલ્લી જગ્યાએ ફરી પ્રયાસ કરો અથવા તેમ છતાં સાચવો.' : '\nMove outdoors and retry, or save anyway.') : ''}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'cancel'),
+              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+            ),
+            if (poor)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'retry'),
+                child: Text(gu ? 'ફરી પ્રયાસ' : 'Retry'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'save'),
+              child: Text(
+                poor
+                    ? (gu ? 'તેમ છતાં સાચવો' : 'Save anyway')
+                    : (gu ? 'સાચવો' : 'Save'),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (choice == 'retry' && context.mounted) continue;
+      if (choice != 'save' || !context.mounted) return false;
+      await ref
+          .read(apiClientProvider)
+          .patch(
+            '/customers/$customerId/addresses/$addressId/location',
+            data: {
+              'latitude': pos.latitude,
+              'longitude': pos.longitude,
+              'accuracyMeters': pos.accuracy,
+            },
+          );
+      return true;
+    } on StateError catch (err) {
+      if (!context.mounted) return false;
+      final code = err.message;
+      final msg = switch (code) {
+        'GPS_DISABLED' =>
+          gu ? 'ઉપકરણમાં GPS ચાલુ કરો' : 'Turn on device GPS and try again.',
+        'LOCATION_DENIED_FOREVER' =>
+          gu
+              ? 'સેટિંગ્સમાંથી સ્થાન પરવાનગી આપો'
+              : 'Location permission permanently denied. Enable it in Settings.',
+        'LOCATION_DENIED' =>
+          gu ? 'સ્થાન પરવાનગી જરૂરી છે' : 'Location permission required.',
+        'LOCATION_TIMEOUT' =>
+          gu
+              ? 'સ્થાન મળવામાં સમય વધુ લાગ્યો. ફરી પ્રયાસ કરો.'
+              : 'Location request timed out. Try again.',
+        _ => gu ? 'સ્થાન મળી શક્યું નથી' : 'Could not get location.',
+      };
+      final canOpenSettings =
+          !kIsWeb &&
+          (code == 'GPS_DISABLED' || code == 'LOCATION_DENIED_FOREVER');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          action: canOpenSettings
+              ? SnackBarAction(
+                  label: gu ? 'સેટિંગ્સ' : 'Settings',
+                  onPressed: () {
+                    if (code == 'GPS_DISABLED') {
+                      Geolocator.openLocationSettings();
+                    } else {
+                      Geolocator.openAppSettings();
+                    }
+                  },
+                )
+              : null,
+        ),
+      );
+      return false;
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              gu
+                  ? 'સ્થાન સાચવી શકાયું નથી'
+                  : 'Could not save location. Try again.',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+  }
 }
 
 Future<void> external(BuildContext context, String url) async {

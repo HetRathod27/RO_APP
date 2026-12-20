@@ -10,14 +10,26 @@ mkdirSync(out, { recursive: true });
 async function main(technician = false) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       serviceWorkers: "block",
+      permissions: technician ? [] : ["geolocation"],
+      geolocation: technician
+          ? undefined
+          : { latitude: 22.3039, longitude: 70.8022, accuracy: 18 },
     });
+    const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const failures = [];
+    let allowNetworkFailure = false;
     page.on("console", (m) => {
       if (["error", "warning"].includes(m.type())) {
+        if (
+          allowNetworkFailure ||
+          /fonts\.gstatic\.com/.test(m.text()) ||
+          /fonts\.gstatic\.com/.test(m.location()?.url || "")
+        )
+          return;
         failures.push(m.type());
         if (failures.length < 4)
           console.log(m.text().split("\n")[0].slice(0, 90));
@@ -31,8 +43,17 @@ async function main(technician = false) {
       if (res.status() >= 400 && res.url().startsWith(base))
         console.log("HTTP", res.status(), new URL(res.url()).pathname);
     });
+    let failNextPhotoUpload = false;
     await page.route("**/*", (route) => {
       const u = route.request().url();
+      if (
+        failNextPhotoUpload &&
+        route.request().method() === "POST" &&
+        u.includes("/photos/")
+      ) {
+        failNextPhotoUpload = false;
+        return route.abort("failed");
+      }
       return u.startsWith(origin + "/") ||
         u.startsWith(base) ||
         /^(blob:|data:)/.test(u)
@@ -183,6 +204,17 @@ async function main(technician = false) {
     if (await semantics.count()) await semantics.evaluate((el) => el.click());
     await pause(600);
     const tree = () => page.locator("body").ariaSnapshot();
+    const typeBox = async (locator, value) => {
+      const target = locator.first();
+      await target.waitFor({ state: "attached" });
+      try {
+        await target.click({ timeout: 1500 });
+        await pause(120);
+        await page.keyboard.insertText(value);
+        return;
+      } catch (_) {}
+      await target.fill(value, { force: true });
+    };
     await page.getByRole("textbox").first().click();
     await page.keyboard.insertText(technician ? workEmail : email);
     await page.keyboard.press("Tab");
@@ -282,7 +314,9 @@ async function main(technician = false) {
     const check = async (name) =>
       page.getByRole("button", { name }).first().waitFor();
     const go = async (name) => {
-      await page.getByRole("button", { name }).first().click();
+      const btn = page.getByRole("button", { name }).first();
+      await btn.scrollIntoViewIfNeeded().catch(() => {});
+      await btn.click();
       await pause(650);
     };
     await check(/Home Tab/);
@@ -320,7 +354,10 @@ async function main(technician = false) {
     await go(/Billing Tab/);
     await go(/Customers Tab/);
     assert.match(await tree(), /Demo Customer/);
-    await page.getByRole("button", { name: "Clear" }).first().click().catch(() => {});
+    await page.getByRole("textbox").first().click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.press("Backspace");
+    await pause(600);
     await go(/Home Tab/);
     // Verify Record Income quick action posts unbilled income & invalidates summary
     await page.getByRole("button", { name: /Record Income/ }).first().click();
@@ -335,8 +372,7 @@ async function main(technician = false) {
     await pause(700);
     await snap("record-income");
     const amountField = page.getByRole("textbox", { name: /Amount/ }).first();
-    await amountField.focus();
-    await page.keyboard.insertText("100");
+    await typeBox(amountField, "100");
     await pause(300);
     await page.getByRole("button", { name: /^Record$/ }).last().click();
     await pause(1000);
@@ -354,6 +390,123 @@ async function main(technician = false) {
     await check("QA Model");
     assert.doesNotMatch(await tree(), /Check the name/);
     await go("Back");
+    // Task 04: Customer create (Gujarati + shared phone warning), search, GPS capture, product + replacement, photo reload retry
+    await go(/Customers Tab/);
+    await page.getByRole("button", { name: /Add Customer/ }).first().click();
+    await pause(600);
+    await typeBox(page.getByRole("textbox").nth(0), "શ્રી કૃષ્ણ");
+    await typeBox(page.getByRole("textbox").nth(1), "+91 98765-43201");
+    await typeBox(page.getByRole("textbox").nth(3), "સૌરાષ્ટ્ર સોસાયટી");
+    await typeBox(page.getByRole("textbox").nth(4), "Rajkot");
+    await go(/Save Customer/);
+    await pause(900);
+    assert.match(await tree(), /shares this phone number|Another customer/i);
+    await page.getByRole("textbox").first().click();
+    await page.keyboard.press("Control+A");
+    await page.keyboard.insertText("સૌરાષ્ટ્ર");
+    await pause(700);
+    await page
+      .locator("flt-semantics", { hasText: /શ્રી કૃષ્ણ/ })
+      .or(page.locator("[aria-label*='શ્રી કૃષ્ણ']"))
+      .first()
+      .click();
+    await pause(800);
+    const profTree = await tree();
+    assert.match(profTree, /WhatsApp/);
+    assert.match(profTree, /Show location/);
+    // Add a second address & capture simulated browser GPS
+    await page.getByText(/Add address/).or(page.getByRole("button", { name: /Add address/ })).first().click();
+    await pause(500);
+    await typeBox(page.getByRole("textbox", { name: /Label/ }), "Shop");
+    await typeBox(page.getByRole("textbox", { name: /Street address/ }), "Gondal Road");
+    await page.getByRole("button", { name: /^Save$/ }).first().click();
+    await pause(800);
+    await page.getByRole("button", { name: /Save GPS location/ }).last().click();
+    await pause(1200);
+    await page.getByRole("button", { name: /^Save$/ }).first().click();
+    await pause(900);
+    assert.match(await tree(), /22\.3039, 70\.8022/);
+    await snap("customer-profile-v2");
+    // Register RO unit -> replace with Solar 250L -> confirm Previous machines
+    await go(/Add Unit/);
+    await pause(700);
+    await page.getByRole("checkbox", { name: /Black/ }).or(page.getByRole("button", { name: /Black/ })).first().click();
+    const roModelBtn = page.getByRole("button", { name: /RO model/ }).first();
+    await roModelBtn.scrollIntoViewIfNeeded().catch(() => {});
+    await roModelBtn.click();
+    await pause(400);
+    await page.getByRole("menuitem", { name: /QA Model/ }).or(page.getByRole("option", { name: /QA Model/ })).first().click();
+    await pause(300);
+    await typeBox(page.getByRole("textbox").nth(1), "SN-V2-001");
+    await go(/Save product/);
+    await pause(900);
+    assert.match(await tree(), /SN-V2-001/);
+    await go(/Add Unit/);
+    await pause(700);
+    await page.getByRole("button", { name: /Replacing a machine/ }).first().click();
+    await pause(400);
+    await page.getByRole("menuitem", { name: /QA Model|Sterling/ }).or(page.getByRole("option", { name: /QA Model|Sterling/ })).first().click();
+    await pause(300);
+    await page.getByRole("button", { name: /^Product/ }).first().click();
+    await pause(400);
+    await page.getByRole("menuitem", { name: /Solar heater/ }).or(page.getByRole("option", { name: /Solar heater/ })).first().click();
+    await pause(400);
+    await page.getByRole("button", { name: /Capacity/ }).first().click();
+    await pause(400);
+    await page.getByRole("menuitem", { name: /250 L/ }).or(page.getByRole("option", { name: /250 L/ })).first().click();
+    await pause(300);
+    await go(/Save product/);
+    await pause(900);
+    const afterReplace = await tree();
+    assert.match(afterReplace, /250 L/);
+    assert.match(afterReplace, /Previous machines \(1\)/);
+    // Open active product -> open Photos -> simulate upload failure -> reload browser -> Retry upload
+    await page
+      .locator("flt-semantics", { hasText: /250 L/ })
+      .or(page.locator("[aria-label*='250 L']"))
+      .first()
+      .click();
+    await pause(800);
+    const unitUrl = page.url();
+    await go(/Product photos/);
+    await pause(700);
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
+      "base64",
+    );
+    failNextPhotoUpload = true;
+    allowNetworkFailure = true;
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByRole("button", { name: /Gallery/ }).first().click(),
+    ]);
+    await chooser.setFiles({
+      name: "install.png",
+      mimeType: "image/png",
+      buffer: pngBytes,
+    });
+    await pause(1200);
+    allowNetworkFailure = false;
+    assert.match(await tree(), /Pending photo ready to retry/);
+    await snap("product-photos-retry");
+    // Full browser reload -> verify pending upload persists from Cache Storage and retries cleanly
+    await page.goto(unitUrl.replace(/#.*$/, "#/ro-units/" + unitUrl.split("/ro-units/")[1] + "/photos"));
+    await page.reload();
+    await page.waitForSelector("flutter-view", { timeout: 40000 });
+    await pause(2200);
+    if (await semantics.count()) await semantics.evaluate((el) => el.click());
+    await pause(900);
+    assert.match(await tree(), /Pending photo ready to retry/);
+    await page.getByRole("button", { name: /^Retry$/ }).first().click();
+    await pause(1500);
+    const afterRetry = await tree();
+    assert.doesNotMatch(afterRetry, /Pending photo ready to retry/);
+    assert.match(afterRetry, /Gallery/);
+    await page.goto(origin + "/#/more");
+    await page.waitForSelector("flutter-view", { timeout: 40000 });
+    await pause(2000);
+    if (await semantics.count()) await semantics.evaluate((el) => el.click());
+    await pause(700);
     for (const [menu, file] of [
       ["Service activities", "activities"],
       ["Backup and recovery", "backups"],
@@ -395,6 +548,6 @@ async function main(technician = false) {
 main(true)
   .then(() => main())
   .catch((err) => {
-    console.error(err.message.slice(0, 380));
+    console.error(err.message.slice(0, 1200));
     process.exitCode = 1;
   });

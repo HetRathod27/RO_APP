@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import '../../../app/localization/app_localization.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
@@ -41,20 +43,38 @@ class ROUnitDetailScreen extends ConsumerWidget {
     final isOwner = ref.watch(authProvider).isOwner;
     final gu = Localizations.localeOf(context).languageCode == 'gu';
 
+    Future<void> openPhotos() async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => ProductPhotos(product: unitId)),
+      );
+      if (context.mounted) {
+        ref.invalidate(roUnitDetailProvider(unitId));
+        final loaded = ref.read(roUnitDetailProvider(unitId)).value;
+        if (loaded != null) {
+          ref.invalidate(roUnitsByCustomerProvider(loaded.customerId));
+        }
+      }
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(context.tr('ui_ro_purifier_details')),
         actions: [
           IconButton(
+            tooltip: gu ? 'ફોટા' : 'Photos',
             icon: const Icon(Icons.photo_camera_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => ProductPhotos(product: unitId),
+            onPressed: openPhotos,
+          ),
+          if (isOwner && unitAsync.value != null)
+            IconButton(
+              tooltip: context.tr('edit'),
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.push(
+                '/ro-units/$unitId/edit?customerId=${unitAsync.value!.customerId}',
               ),
             ),
-          ),
           if (isOwner)
             IconButton(
               icon: const Icon(Icons.archive_outlined, color: AppColors.error),
@@ -114,6 +134,30 @@ class ROUnitDetailScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
+                          if (unit.status != 'ACTIVE')
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.warningBg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppColors.warningBorder,
+                                ),
+                              ),
+                              child: Text(
+                                unit.status == 'REPLACED'
+                                    ? (gu ? 'બદલાયેલ' : 'Replaced')
+                                    : (gu ? 'નિષ્ક્રિય' : 'Inactive'),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF92400E),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                       const Divider(height: 24),
@@ -169,15 +213,52 @@ class ROUnitDetailScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => ProductPhotos(product: unitId),
+                if (unit.photoIds.isNotEmpty) ...[
+                  SizedBox(
+                    height: 84,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: unit.photoIds.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) => _UnitThumb(
+                        path:
+                            '/products/$unitId/photos/${unit.photoIds[index]}/thumb',
+                        onTap: openPhotos,
+                      ),
                     ),
                   ),
-                  icon: const Icon(Icons.photo_library_outlined),
-                  label: Text(gu ? 'ઉત્પાદન ફોટા' : 'Product photos'),
+                  const SizedBox(height: 10),
+                ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: openPhotos,
+                      icon: const Icon(Icons.photo_library_outlined),
+                      label: Text(
+                        gu
+                            ? 'ઉત્પાદન ફોટા (${unit.photoIds.length})'
+                            : 'Product photos (${unit.photoIds.length})',
+                      ),
+                    ),
+                    if (unit.replacedByProductId != null)
+                      OutlinedButton.icon(
+                        onPressed: () => context.push(
+                          '/ro-units/${unit.replacedByProductId}',
+                        ),
+                        icon: const Icon(Icons.swap_horiz_rounded),
+                        label: Text(gu ? 'નવું મશીન જુઓ' : 'View replacement'),
+                      ),
+                    if (isOwner && unit.status == 'ACTIVE')
+                      OutlinedButton.icon(
+                        onPressed: () => context.push(
+                          '/ro-units/create?customerId=${unit.customerId}&replacesId=${unit.id}',
+                        ),
+                        icon: const Icon(Icons.autorenew_rounded),
+                        label: Text(gu ? 'મશીન બદલો' : 'Replace machine'),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 20),
 
@@ -214,6 +295,63 @@ class ROUnitDetailScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _UnitThumb extends ConsumerStatefulWidget {
+  final String path;
+  final VoidCallback onTap;
+  const _UnitThumb({required this.path, required this.onTap});
+
+  @override
+  ConsumerState<_UnitThumb> createState() => _UnitThumbState();
+}
+
+class _UnitThumbState extends ConsumerState<_UnitThumb> {
+  late Future<Response<Uint8List>> image = _load();
+
+  Future<Response<Uint8List>> _load() => ref
+      .read(apiClientProvider)
+      .dio
+      .get<Uint8List>(
+        widget.path,
+        options: Options(responseType: ResponseType.bytes),
+      );
+
+  @override
+  void didUpdateWidget(_UnitThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.path != oldWidget.path) {
+      image = _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: 84,
+          height: 84,
+          child: FutureBuilder<Response<Uint8List>>(
+            future: image,
+            builder: (context, snapshot) => snapshot.hasData
+                ? Image.memory(
+                    snapshot.data!.data!,
+                    fit: BoxFit.cover,
+                    cacheWidth: 252,
+                  )
+                : const ColoredBox(
+                    color: AppColors.surfaceDim,
+                    child: Icon(Icons.image_outlined),
+                  ),
+          ),
+        ),
       ),
     );
   }

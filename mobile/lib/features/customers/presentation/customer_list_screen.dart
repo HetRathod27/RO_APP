@@ -122,8 +122,8 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
               controller: _search,
               decoration: InputDecoration(
                 hintText: Localizations.localeOf(context).languageCode == 'gu'
-                    ? 'નામ અથવા મોબાઇલ નંબર'
-                    : 'Name or phone number',
+                    ? 'નામ, મોબાઇલ અથવા સરનામું શોધો...'
+                    : 'Search name, mobile or address...',
                 prefixIcon: const Icon(
                   Icons.search_rounded,
                   color: AppColors.textSecondary,

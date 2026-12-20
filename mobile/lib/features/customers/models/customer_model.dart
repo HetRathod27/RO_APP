@@ -3,6 +3,8 @@ import '../../jobs/models/job_model.dart';
 class CustomerModel {
   final List<Map> sites;
   final List<JobModel> history;
+  final List<Map> invoices;
+  final List<Map> amcContracts;
   final String id;
   final String name;
   final String phone;
@@ -19,10 +21,13 @@ class CustomerModel {
   final int roUnitsCount;
   final int serviceJobsCount;
   final bool duplicatePhoneWarning;
+  final String? duplicateWarningText;
 
   CustomerModel({
     this.history = const [],
     this.sites = const [],
+    this.invoices = const [],
+    this.amcContracts = const [],
     required this.id,
     required this.name,
     required this.phone,
@@ -39,7 +44,25 @@ class CustomerModel {
     this.roUnitsCount = 0,
     this.serviceJobsCount = 0,
     this.duplicatePhoneWarning = false,
+    this.duplicateWarningText,
   });
+
+  int get outstandingPaise => invoices.fold<int>(0, (sum, inv) {
+    final total = int.tryParse(inv['totalPaise']?.toString() ?? '0') ?? 0;
+    final paid = int.tryParse(inv['paidAmountPaise']?.toString() ?? '0') ?? 0;
+    final diff = total - paid;
+    return sum + (diff > 0 ? diff : 0);
+  });
+
+  int get activeAmcCount =>
+      amcContracts.where((c) => c['status']?.toString() == 'ACTIVE').length;
+
+  DateTime? get lastServiceDate {
+    for (final j in history) {
+      if (j.isCompleted) return j.completedAt ?? j.scheduledAt;
+    }
+    return null;
+  }
 
   factory CustomerModel.fromJson(Map<String, dynamic> json) {
     int roUnits = 0;
@@ -58,6 +81,10 @@ class CustomerModel {
 
     return CustomerModel(
       sites: (json['addresses'] as List? ?? []).whereType<Map>().toList(),
+      invoices: (json['invoices'] as List? ?? []).whereType<Map>().toList(),
+      amcContracts: (json['amcContracts'] as List? ?? [])
+          .whereType<Map>()
+          .toList(),
       history: [
         for (final row in json['serviceJobs'] as List? ?? const [])
           JobModel.fromJson(row),
@@ -82,6 +109,7 @@ class CustomerModel {
       duplicatePhoneWarning:
           json['duplicatePhoneWarning'] == true ||
           json['duplicateWarning'] is String,
+      duplicateWarningText: json['duplicateWarning']?.toString(),
     );
   }
 

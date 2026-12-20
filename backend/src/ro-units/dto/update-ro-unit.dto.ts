@@ -1,7 +1,22 @@
-import { IsBoolean, IsDateString, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Min,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateROUnitDto {
+  @IsOptional() @IsUUID('4') addressId?: string;
+  @IsOptional() @IsUUID('4') roModelId?: string;
+  @IsOptional() @IsString() color?: string;
+  @IsOptional() @IsInt() @Min(1) capacityLitres?: number;
+  @IsOptional() @IsIn(['ELECTRIC', 'GAS']) geyserType?: string;
+  @IsOptional() @IsIn(['ACTIVE', 'INACTIVE']) status?: 'ACTIVE' | 'INACTIVE';
   @IsOptional() @IsString() address?: string;
 
   @ApiPropertyOptional({ example: 'Kent' })

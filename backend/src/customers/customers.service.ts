@@ -333,6 +333,18 @@ export class CustomersService {
             roUnits: {
               where: { businessId, isArchived: false },
               include: {
+                site: {
+                  select: {
+                    id: true,
+                    label: true,
+                    lines: true,
+                    area: true,
+                    city: true,
+                    pincode: true,
+                    latitude: true,
+                    longitude: true,
+                  },
+                },
                 photos: {
                   where: { businessId, status: 'READY' },
                   select: { id: true, isPrimary: true },
@@ -345,7 +357,7 @@ export class CustomersService {
             },
             serviceJobs: {
               orderBy: { createdAt: 'desc' },
-              take: 5,
+              take: 10,
             },
             amcContracts: {
               orderBy: { createdAt: 'desc' },

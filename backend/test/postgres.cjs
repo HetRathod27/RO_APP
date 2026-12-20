@@ -168,6 +168,11 @@ async function main() {
     const machine=await api('ro-units',{customerId,roModelId:catalogueModel.id,color:'Blue'});
     await api('catalogue/models',modelChange);
     assert.equal((await api('ro-units/'+machine.id)).model,'Test A');
+    await api('ro-units/'+machine.id,{color:'Midnight Black',status:'INACTIVE'},200,'PATCH');
+    assert.equal((await api('ro-units/'+machine.id)).color,'Midnight Black');
+    assert.equal((await api('ro-units/'+machine.id)).status,'INACTIVE');
+    await api('ro-units/'+machine.id,{status:'ACTIVE'},200,'PATCH');
+    await api('ro-units/'+machine.id,{capacityLitres:200},400,'PATCH');
     await api('ro-units',{customerId,roModelId:catalogueModel.id},404);
     await api('ro-units',{customerId,category:'SOLAR',capacityLitres:100},400);
     await api('ro-units',{customerId,category:'GEYSER',geyserType:'GAS',capacityLitres:300},400);

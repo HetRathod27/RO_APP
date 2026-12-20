@@ -269,9 +269,47 @@ export class ROUnitsService {
       }
     }
 
+    if (
+      (existing.category !== 'RO' && (dto.roModelId || dto.model || dto.color)) ||
+      (existing.category !== 'SOLAR' && dto.capacityLitres != null) ||
+      (existing.category !== 'GEYSER' && dto.geyserType)
+    ) {
+      throw new BadRequestException('Incompatible product fields');
+    }
+    if (
+      existing.category === 'SOLAR' &&
+      dto.capacityLitres != null &&
+      ![150, 200, 250, 300, 500].includes(dto.capacityLitres)
+    ) {
+      throw new BadRequestException('Unsupported solar capacity');
+    }
+
     const data: Prisma.ROUnitUpdateInput = {};
+    if (dto.addressId !== undefined) {
+      const site = await this.prisma.customerAddress.findFirst({
+        where: { id: dto.addressId, businessId, customerId: existing.customerId },
+      });
+      if (!site) throw new NotFoundException('Address not found');
+      data.site = { connect: { id: site.id } };
+    }
+    if (dto.roModelId !== undefined) {
+      const model = await this.prisma.roModel.findFirst({
+        where: { id: dto.roModelId, businessId, active: true },
+      });
+      if (!model) throw new NotFoundException('Active model not found');
+      data.roModelId = model.id;
+      data.model = model.name;
+    }
     if (dto.brand !== undefined) data.brand = dto.brand?.trim() ?? null;
-    if (dto.model !== undefined && !existing.roModelId) data.model = dto.model?.trim() ?? null;
+    if (dto.model !== undefined && !existing.roModelId && dto.roModelId === undefined) {
+      data.model = dto.model?.trim() ?? null;
+    }
+    if (dto.color !== undefined) data.color = dto.color?.trim() || null;
+    if (dto.capacityLitres !== undefined) data.capacityLitres = dto.capacityLitres;
+    if (dto.geyserType !== undefined) data.geyserType = dto.geyserType;
+    if (dto.status !== undefined && existing.status !== 'REPLACED') {
+      data.status = dto.status;
+    }
     if (dto.serialNumber !== undefined) data.serialNumber = dto.serialNumber?.trim() ?? null;
     if (dto.installationDate !== undefined) {
       data.installationDate = dto.installationDate ? new Date(dto.installationDate) : null;

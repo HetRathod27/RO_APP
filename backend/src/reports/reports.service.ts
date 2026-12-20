@@ -1,3 +1,5 @@
+import { BadRequestException } from '@nestjs/common';
+import { RangeDto, NearbyDto } from './queries';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JobStatus } from '@prisma/client';
@@ -6,6 +8,78 @@ import { JobStatus } from '@prisma/client';
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async finance(businessId: string, q: RangeDto) {
+    const start = new Date(q.from + 'T00:00:00+05:30');
+    const end = new Date(Date.parse(q.to + 'T00:00:00+05:30') + 86400000);
+    if (start >= end) throw new BadRequestException();
+    const span = { gte: start, lt: end };
+    const where = { businessId, paidAt: span };
+    const [bills, collections, unbilled, refunds, methods] = await this.prisma.$transaction(
+      [
+        this.prisma.invoice.aggregate({
+          where: { businessId, issueDate: span },
+          _sum: { totalPaise: true, discountPaise: true, paidAmountPaise: true },
+        }),
+        this.prisma.payment.aggregate({ where, _sum: { amountPaise: true } }),
+        this.prisma.payment.aggregate({
+          where: { ...where, invoiceId: null, allocation: null },
+          _sum: { amountPaise: true },
+        }),
+        this.prisma.payment.aggregate({
+          where: { ...where, amountPaise: { lt: 0 } },
+          _sum: { amountPaise: true },
+        }),
+        this.prisma.payment.groupBy({
+          by: ['method'],
+          orderBy: { method: 'asc' },
+          where,
+          _sum: { amountPaise: true },
+        }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    const billed = bills._sum.totalPaise ?? 0n;
+    return {
+      billed,
+      collections: collections._sum.amountPaise ?? 0n,
+      unbilled: unbilled._sum.amountPaise ?? 0n,
+      discounts: bills._sum.discountPaise ?? 0n,
+      refunds: -(refunds._sum.amountPaise ?? 0n),
+      outstanding: billed - (bills._sum.paidAmountPaise ?? 0n),
+      methods: Object.fromEntries(methods.map((m) => [m.method, m._sum?.amountPaise])),
+    };
+  }
+  async nearby(businessId: string, q: NearbyDto) {
+    const { latitude: lat, longitude: lng, radius, filter } = q;
+    const dy = radius / 111;
+    const dx = Math.min(180, dy / Math.cos((Math.min(90, Math.abs(lat) + dy) * Math.PI) / 180));
+    const months = Number(filter) || 0;
+    const items = await this.prisma.$queryRaw`
+ WITH sites AS (
+ SELECT a.id,a."customerId",a.latitude,a.longitude,c.name,c.phone,concat_ws(', ',a.lines,a.area,a.city) AS address,
+ 12742*asin(sqrt(least(1,power(sin(radians(a.latitude-${lat}::float8)/2),2)+cos(radians(a.latitude))*cos(radians(${lat}::float8))*power(sin(radians(a.longitude-${lng}::float8)/2),2)))) AS km
+ FROM "CustomerAddress" a JOIN customers c ON c.id=a."customerId" AND c.business_id=a.business_id
+ WHERE a.business_id=${businessId} AND NOT c.is_archived
+ AND a.latitude BETWEEN ${lat - dy} AND ${lat + dy}
+ AND (a.longitude BETWEEN ${lng - dx} AND ${lng + dx} OR abs(a.longitude-${lng}::float8)>=${360 - dx})
+ ), details AS (
+ SELECT s.*,u.category,u.model,u.id AS "productId",
+ (SELECT max(j.updated_at) FROM service_jobs j WHERE j.business_id=${businessId} AND j.ro_unit_id=u.id AND j.status='COMPLETED' AND j.service_type='SERVICE') AS "lastService",
+ EXISTS(SELECT FROM service_jobs j WHERE j.business_id=${businessId} AND j.ro_unit_id=u.id AND j.status NOT IN ('COMPLETED','CANCELLED')) AS pending,
+ EXISTS(SELECT FROM amc_contracts ac WHERE ac.business_id=${businessId} AND ac.customer_id=s."customerId" AND (ac.ro_unit_id=u.id OR ac.ro_unit_id IS NULL) AND ac.status='ACTIVE' AND ac.end_date>=(now() AT TIME ZONE 'Asia/Kolkata')::date) AS amc
+ FROM sites s LEFT JOIN ro_units u ON u."addressId"=s.id AND u.business_id=${businessId} AND u.status='ACTIVE' AND NOT u.is_archived
+ WHERE s.km<=${radius})
+ SELECT * FROM details WHERE CASE ${filter}::text WHEN 'all' THEN true WHEN 'pending' THEN pending WHEN 'amc' THEN amc WHEN 'never' THEN "lastService" IS NULL ELSE "lastService"<(now() AT TIME ZONE 'UTC')-make_interval(months=>${months}::int) END
+ ORDER BY km,id,"productId" LIMIT 25 OFFSET ${(q.page - 1) * 25}`;
+    const missing = await this.prisma.customer.count({
+      where: {
+        businessId,
+        isArchived: false,
+        addresses: { none: { businessId, latitude: { not: null }, longitude: { not: null } } },
+      },
+    });
+    return { items, missing };
+  }
   async getBusinessSummary(businessId: string) {
     const today = new Date(Date.now() + 330 * 60000);
     today.setUTCHours(0, 0, 0, 0);

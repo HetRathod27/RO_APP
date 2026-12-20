@@ -30,3 +30,5 @@ Retain primary address using customer ID for V1 sync. Extra sites keep separate 
 Keep legacy serviceType. New kind distinguishes the three forms. Record component deltas in the same transaction as completion.
 
 Separate receipt snapshots preserve issued customer and component values. Keep UPI, payee, contacts, terms and review URL in owner settings only. Never embed a real payee or customer. WhatsApp links cannot guarantee a tappable UPI URI.
+
+Use foreground GPS only. Local camera retries currently last for the screen lifetime. No account or paid maps required.

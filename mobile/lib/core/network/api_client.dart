@@ -91,15 +91,7 @@ class ApiClient {
     }
     final fingerprint = jsonEncode([path, queryParameters, data]);
     return _pending.putIfAbsent(fingerprint, () {
-      final rng = Random.secure();
-      final key = _uncertain.putIfAbsent(
-        fingerprint,
-        () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replaceAllMapped(
-          RegExp('[xy]'),
-          (m) => (m[0] == 'x' ? rng.nextInt(16) : 8 + rng.nextInt(4))
-              .toRadixString(16),
-        ),
-      );
+      final key = _uncertain.putIfAbsent(fingerprint, newRequestId);
       return _submitOnce(
         path,
         {...data, 'requestId': key},
@@ -240,4 +232,13 @@ extension PagedRead on ApiClient {
       page++;
     }
   }
+}
+
+String newRequestId() {
+  final rng = Random.secure();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replaceAllMapped(
+    RegExp('[xy]'),
+    (m) =>
+        (m[0] == 'x' ? rng.nextInt(16) : 8 + rng.nextInt(4)).toRadixString(16),
+  );
 }

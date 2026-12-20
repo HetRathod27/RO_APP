@@ -1,10 +1,11 @@
+import '../../reports/field_reports.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/localization/app_localization.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/storage/secure_storage_service.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/app_card.dart';
 
 class MoreMenuScreen extends ConsumerStatefulWidget {
@@ -15,84 +16,87 @@ class MoreMenuScreen extends ConsumerStatefulWidget {
 }
 
 class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
-  String? _userRole;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUserRole();
-  }
-
-  Future<void> _loadUserRole() async {
-    final role = await StorageService.getUserRole();
-    setState(() => _userRole = role);
-  }
-
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalization.of(context);
-    final isOwner = _userRole == 'OWNER' || _userRole == 'ADMIN';
+    final isOwner = ref.watch(authProvider).isOwner;
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.translate('nav_more')),
-      ),
+      appBar: AppBar(title: Text(loc.translate('nav_more'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // AMC Contracts
-          _MenuTile(
-            icon: Icons.assignment_outlined,
-            iconColor: AppColors.primary,
-            title: loc.translate('amc_title'),
-            subtitle: 'Annual maintenance contracts & visit counts',
-            onTap: () => context.push('/amc'),
-          ),
-          const SizedBox(height: 12),
-
-          // Invoices & Billing
-          _MenuTile(
-            icon: Icons.receipt_long_outlined,
-            iconColor: AppColors.secondary,
-            title: loc.translate('billing_title'),
-            subtitle: 'Service receipts, payments & PDF downloads',
-            onTap: () => context.push('/invoices'),
-          ),
-          const SizedBox(height: 12),
-
-          // Reminders
-          _MenuTile(
-            icon: Icons.notifications_active_outlined,
-            iconColor: AppColors.warning,
-            title: loc.translate('reminders_title'),
-            subtitle: 'Follow-ups, filter alerts & due dates',
-            onTap: () => context.push('/reminders'),
-          ),
-          const SizedBox(height: 12),
-
-          // Technicians (Owner/Admin only)
           if (isOwner) ...[
+            for (final nearby in [true, false])
+              ListTile(
+                leading: Icon(
+                  nearby ? Icons.near_me_outlined : Icons.bar_chart,
+                ),
+                title: Text(
+                  nearby
+                      ? (gu ? 'નજીકના ગ્રાહકો' : 'Nearby customers')
+                      : (gu ? 'અહેવાલ' : 'Reports'),
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => FieldReport(nearby: nearby),
+                  ),
+                ),
+              ),
+            // AMC Contracts
             _MenuTile(
-              icon: Icons.engineering_outlined,
-              iconColor: AppColors.textPrimary,
-              title: 'Technicians Team',
-              subtitle: 'Manage field engineers, contact & access',
-              onTap: () => context.push('/technicians'),
+              icon: Icons.assignment_outlined,
+              iconColor: AppColors.primary,
+              title: loc.translate('amc_title'),
+              subtitle: 'Annual maintenance contracts & visit counts',
+              onTap: () => context.push('/amc'),
             ),
             const SizedBox(height: 12),
-          ],
 
-          // Calendar View for Jobs
-          _MenuTile(
-            icon: Icons.calendar_month_outlined,
-            iconColor: AppColors.primaryLight,
-            title: 'Schedule Calendar',
-            subtitle: 'Day and week dispatch schedule',
-            onTap: () => context.push('/jobs/calendar'),
-          ),
-          const SizedBox(height: 12),
+            // Invoices & Billing
+            _MenuTile(
+              icon: Icons.receipt_long_outlined,
+              iconColor: AppColors.secondary,
+              title: loc.translate('billing_title'),
+              subtitle: 'Service receipts, payments & PDF downloads',
+              onTap: () => context.push('/invoices'),
+            ),
+            const SizedBox(height: 12),
 
-          // Settings
+            // Reminders
+            _MenuTile(
+              icon: Icons.notifications_active_outlined,
+              iconColor: AppColors.warning,
+              title: loc.translate('reminders_title'),
+              subtitle: 'Follow-ups, filter alerts & due dates',
+              onTap: () => context.push('/reminders'),
+            ),
+            const SizedBox(height: 12),
+
+            // Technicians (Owner/Admin only)
+            if (isOwner) ...[
+              _MenuTile(
+                icon: Icons.engineering_outlined,
+                iconColor: AppColors.textPrimary,
+                title: 'Technicians Team',
+                subtitle: 'Manage field engineers, contact & access',
+                onTap: () => context.push('/technicians'),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // Calendar View for Jobs
+            _MenuTile(
+              icon: Icons.calendar_month_outlined,
+              iconColor: AppColors.primaryLight,
+              title: 'Schedule Calendar',
+              subtitle: 'Day and week dispatch schedule',
+              onTap: () => context.push('/jobs/calendar'),
+            ),
+            const SizedBox(height: 12),
+          ], // Settings
           _MenuTile(
             icon: Icons.settings_outlined,
             iconColor: AppColors.textSecondary,
@@ -143,12 +147,18 @@ class _MenuTile extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -159,4 +169,3 @@ class _MenuTile extends StatelessWidget {
     );
   }
 }
-

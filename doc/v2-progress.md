@@ -75,15 +75,15 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-AMC-1|P1|AMC|HTTP and PostgreSQL|Deferred|S0 baseline · Keep: customer and product selection, contract value, start/end d…|
 |R-AMC-2|P0|AMC|HTTP and PostgreSQL|Deferred|S0 baseline · A visit is consumed only when a covered job is successfully COMPL…|
 |R-REM-1|P1|REM|HTTP and PostgreSQL|Deferred|S0 baseline · Manual reminders only: service, filter replacement, AMC renewal, …|
-|R-NEAR-1|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Two modes: near my current location (one foreground GPS fix) and …|
-|R-NEAR-2|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Radius is a free decimal field in km (0.5, 1.5, 3.5…) with option…|
-|R-NEAR-3|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Server-side only: tenant filter, bounding-box prefilter, Haversin…|
-|R-NEAR-4|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Each result row: customer name, address, straight-line distance, …|
-|R-NEAR-5|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Filters: All; last service > 3 months; > 6 months; > 12 months; p…|
-|R-NEAR-6|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Label distances as straight-line, not driving distance. Customers…|
-|R-NEAR-7|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Entry points: Home quick action and More. Backend capability `loc…|
-|R-NEAR-8|P1|NEAR|HTTP and PostgreSQL|Deferred|S0 baseline · Tests: known coordinate pairs with expected distances (tolerance …|
-|R-REP-1|P0|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Finance summary: billed sales, unbilled service income, collectio…|
+|R-NEAR-1|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-NEAR-2|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-NEAR-3|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-NEAR-4|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-NEAR-5|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-NEAR-6|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-NEAR-7|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-NEAR-8|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
+|R-REP-1|P0|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Partial verification, see S6|
 |R-REP-2|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Product: RO installations, popular RO models (horizontal bars), p…|
 |R-REP-3|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Service: scheduled, completed, pending, cancelled, repeat visits,…|
 |R-REP-4|P1|REP|HTTP and PostgreSQL|Deferred|S0 baseline · Customers: new vs returning, acquisition sources, area-wise count…|
@@ -233,3 +233,7 @@ PostgreSQL exposed scheduled owner start rejected by legacy transition rules. Fi
 ## S5 receipt and income
 
 Backend checks passed (37 + 6 and PostgreSQL workflow). 22 Flutter tests passed including receipt generation and outstanding URI assertions. Inspected generated Gujarati PDF, corrected synthetic line items and advance in the fixture. Analyzer suggested a brace correction in income dialog, applied. Physical UPI scan and external sharing pending.
+
+## S6 field and finance reports
+
+Backend quality checks and PostgreSQL passed. Scoped endpoint tests include 0.111195 km ±0.0001, 110/120 m radius edges, cross-business and technician denials, collection invariance on allocation. Flutter 22 passed and analyzer clean after fixes. Device GPS and camera not verified. Windows plugin registration requested symlink support.

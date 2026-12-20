@@ -1,3 +1,5 @@
+import '../../reports/field_reports.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../amc/providers/amc_provider.dart';
 import '../../billing/providers/billing_provider.dart';
 import '../../../core/utils/currency_formatter.dart';
@@ -237,6 +239,112 @@ class CustomerDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
 
+                if (customer.referenceSource != null)
+                  ListTile(
+                    title: Text(context.tr(customer.referenceSource!)),
+                    subtitle: Text(
+                      [
+                        customer.referrerName,
+                        customer.referenceNotes,
+                      ].whereType<String>().join(' · '),
+                    ),
+                  ),
+                for (final a in customer.sites)
+                  ListTile(
+                    title: Text(
+                      (a['label'] ??
+                              a['lines'] ??
+                              a['city'] ??
+                              context.tr('customers_title'))
+                          .toString(),
+                    ),
+                    subtitle: Wrap(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.my_location),
+                          onPressed: () async {
+                            try {
+                              final api = ref.read(apiClientProvider);
+                              final pos = await locate();
+                              if (!context.mounted) return;
+                              final gu =
+                                  Localizations.localeOf(
+                                    context,
+                                  ).languageCode ==
+                                  'gu';
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: Text(
+                                    gu
+                                        ? 'સ્થાન સાચવવું?'
+                                        : 'Save this location?',
+                                  ),
+                                  content: Text('± ${pos.accuracy.round()} m'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(ctx, false),
+                                      child: Text(
+                                        MaterialLocalizations.of(
+                                          ctx,
+                                        ).cancelButtonLabel,
+                                      ),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: Text(gu ? 'સાચવો' : 'Save'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok != true || !context.mounted) return;
+                              await api.patch(
+                                "/customers/$customerId/addresses/${a['id']}/location",
+                                data: {
+                                  'latitude': pos.latitude,
+                                  'longitude': pos.longitude,
+                                  'accuracyMeters': pos.accuracy,
+                                },
+                              );
+                              if (context.mounted) {
+                                ref.invalidate(
+                                  customerDetailProvider(customerId),
+                                );
+                              }
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(context.tr('ui_retry')),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                        if (a['latitude'] != null) ...[
+                          IconButton(
+                            icon: const Icon(Icons.map_outlined),
+                            onPressed: () => external(
+                              context,
+                              "https://www.google.com/maps/search/?api=1&query=${a['latitude']},${a['longitude']}",
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.near_me_outlined),
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    FieldReport(nearby: true, site: a),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 if (customer.notes != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),

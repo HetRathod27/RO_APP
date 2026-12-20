@@ -1,6 +1,7 @@
 import '../../jobs/models/job_model.dart';
 
 class CustomerModel {
+  final List<Map> sites;
   final List<JobModel> history;
   final String id;
   final String name;
@@ -21,6 +22,7 @@ class CustomerModel {
 
   CustomerModel({
     this.history = const [],
+    this.sites = const [],
     required this.id,
     required this.name,
     required this.phone,
@@ -55,6 +57,7 @@ class CustomerModel {
     }
 
     return CustomerModel(
+      sites: (json['addresses'] as List? ?? []).whereType<Map>().toList(),
       history: [
         for (final row in json['serviceJobs'] as List? ?? const [])
           JobModel.fromJson(row),

@@ -1,5 +1,6 @@
 import '../../../app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
+import 'product_photos.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
@@ -42,6 +43,15 @@ class ROUnitDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(context.tr('ui_ro_purifier_details')),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.photo_camera_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ProductPhotos(product: unitId),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.archive_outlined, color: AppColors.error),
             onPressed: () => _archiveUnit(context, ref),

@@ -1,3 +1,4 @@
+import '../../reports/field_reports.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -44,6 +45,18 @@ class OwnerDashboardScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.near_me_outlined),
+            tooltip: Localizations.localeOf(context).languageCode == 'gu'
+                ? 'નજીકના ગ્રાહકો'
+                : 'Nearby customers',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const FieldReport(nearby: true),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
             onPressed: () => ref.refresh(dashboardSummaryProvider),

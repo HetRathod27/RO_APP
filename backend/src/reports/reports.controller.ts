@@ -1,3 +1,5 @@
+import { Query } from '@nestjs/common';
+import { RangeDto, NearbyDto } from './queries';
 import { Requires } from '../common/decorators/roles.decorator';
 
 import { Controller, Get, UseGuards, UseInterceptors } from '@nestjs/common';
@@ -18,6 +20,15 @@ import { BigIntInterceptor } from '../common/interceptors/bigint.interceptor';
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
+  @Get('nearby')
+  @Requires('location.nearby')
+  nearby(@CurrentUser('businessId') id: string, @Query() query: NearbyDto) {
+    return this.reportsService.nearby(id, query);
+  }
+  @Get('finance')
+  finance(@CurrentUser('businessId') id: string, @Query() query: RangeDto) {
+    return this.reportsService.finance(id, query);
+  }
   @Get('summary')
   @ApiOperation({ summary: 'Get business operations, jobs, financial, and AMC summary' })
   @ApiResponse({ status: 200, description: 'Returns tenant-isolated business summary metrics.' })

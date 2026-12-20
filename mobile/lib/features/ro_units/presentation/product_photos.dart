@@ -1,0 +1,181 @@
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../../core/network/api_client.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../../app/localization/app_localization.dart';
+
+class ProductPhotos extends ConsumerStatefulWidget {
+  final String product;
+  const ProductPhotos({super.key, required this.product});
+  @override
+  ConsumerState<ProductPhotos> createState() => _ProductPhotosState();
+}
+
+class _ProductPhotosState extends ConsumerState<ProductPhotos> {
+  String get path => '/products/${widget.product}/photos';
+  Dio get client => ref.read(apiClientProvider).dio;
+  late Future<List> images = fetch();
+  Future<List> fetch() async => (await client.get<List>(path)).data!;
+  final thumbs = <String, Future<Uint8List>>{};
+  Future<Uint8List> bytes(String id, String size) async =>
+      (await client.get<Uint8List>(
+        '$path/$id/$size',
+        options: Options(responseType: ResponseType.bytes),
+      )).data!;
+  XFile? retry;
+  String? uploadId;
+  bool busy = false;
+  bool get gu => Localizations.localeOf(context).languageCode == 'gu';
+  Future<void> upload(ImageSource? source) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      if (source != null) {
+        retry = await ImagePicker().pickImage(
+          source: source,
+          maxHeight: 1600,
+          maxWidth: 1600,
+          imageQuality: 80,
+          requestFullMetadata: false,
+        );
+        uploadId = newRequestId();
+      }
+      if (retry == null || !mounted) return;
+      final data = await retry!.readAsBytes();
+      if (!mounted) return;
+      await client.post(
+        '$path/$uploadId',
+        data: FormData.fromMap({
+          'photo': MultipartFile.fromBytes(data, filename: 'product.jpg'),
+        }),
+      );
+      retry = null;
+      if (mounted) images = fetch();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.tr('ui_retry'))));
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(gu ? 'ફોટા' : 'Product photos')),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (busy)
+          const LinearProgressIndicator()
+        else if (retry != null)
+          FilledButton(
+            onPressed: () => upload(null),
+            child: Text(context.tr('ui_retry')),
+          )
+        else
+          Wrap(
+            spacing: 12,
+            children: [
+              FilledButton.icon(
+                onPressed: () => upload(ImageSource.camera),
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: Text(gu ? 'કેમેરા' : 'Camera'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => upload(ImageSource.gallery),
+                icon: const Icon(Icons.image_outlined),
+                label: Text(gu ? 'ગેલેરી' : 'Gallery'),
+              ),
+            ],
+          ),
+        FutureBuilder<List>(
+          future: images,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return TextButton(
+                onPressed: () => setState(() => images = fetch()),
+                child: Text(context.tr('ui_retry')),
+              );
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.data!.isEmpty) {
+              return Text(gu ? 'ફોટા નથી' : 'No photos');
+            }
+            return Column(
+              children: [
+                for (final item in snapshot.data!)
+                  preview(item['id'] as String),
+              ],
+            );
+          },
+        ),
+      ],
+    ),
+  );
+  Widget preview(String id) => Row(
+    children: [
+      Expanded(
+        child: InkWell(
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (context) => Dialog(
+              child: InteractiveViewer(child: photo(bytes(id, 'full'))),
+            ),
+          ),
+          child: photo(thumbs.putIfAbsent(id, () => bytes(id, 'thumb'))),
+        ),
+      ),
+      if (ref.watch(authProvider).isOwner)
+        IconButton(
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () async {
+            final yes = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(gu ? 'ફોટો દૂર કરવો?' : 'Remove photo?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(
+                      MaterialLocalizations.of(ctx).cancelButtonLabel,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(gu ? 'દૂર કરો' : 'Remove'),
+                  ),
+                ],
+              ),
+            );
+            if (!mounted || yes != true) return;
+            try {
+              await client.delete('$path/$id');
+              if (mounted) setState(() => images = fetch());
+            } catch (_) {
+              if (mounted) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(context.tr('ui_retry'))));
+              }
+            }
+          },
+        ),
+    ],
+  );
+  Widget photo(Future<Uint8List> data) => FutureBuilder<Uint8List>(
+    future: data,
+    builder: (context, snapshot) => snapshot.hasData
+        ? Image.memory(snapshot.data!)
+        : snapshot.hasError
+        ? const Icon(Icons.broken_image)
+        : const LinearProgressIndicator(),
+  );
+}

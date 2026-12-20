@@ -9,8 +9,7 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authNotifierProvider);
-    final role = authState.user?.role;
+    final role = ref.watch(authNotifierProvider.select((s) => s.user?.role));
 
     if (role == 'TECHNICIAN') {
       return const TechnicianDashboardScreen();

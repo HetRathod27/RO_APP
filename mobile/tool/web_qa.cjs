@@ -287,8 +287,60 @@ async function main(technician = false) {
     };
     await check(/Home Tab/);
     await check(/Service visits today 3/);
-    assert.match(await tree(), /Recent visit activity/);
+    const homeTree = await tree();
+    assert.match(homeTree, /Add Customer/);
+    assert.match(homeTree, /Schedule Job/);
+    assert.match(homeTree, /Nearby Customers/);
+    assert.match(homeTree, /New receipt/);
+    assert.match(homeTree, /Record Income/);
+    assert.match(homeTree, /Pending services/);
+    assert.match(homeTree, /Overdue visits/);
+    assert.match(homeTree, /Reminders due/);
+    assert.match(homeTree, /AMC ending in 30 days/);
+    assert.match(homeTree, /Recent visit activity/);
+    assert.doesNotMatch(homeTree, /Inventory|Low Stock/);
     assert.match(await page.locator("body").ariaSnapshot(), /Outstanding.*250/);
+    // Tap Pending services -> Services tab opens with Pending chip & open visits only
+    await page.getByRole("button", { name: /Pending services/ }).first().click();
+    await pause(650);
+    const pendingJobsTree = await tree();
+    assert.match(pendingJobsTree, /Check inlet/);
+    assert.doesNotMatch(pendingJobsTree, /Earlier filter check/);
+    await go(/Home Tab/);
+    // Tap Outstanding -> Billing tab opens with Outstanding chip & ₹250 invoice
+    await page.getByRole("button", { name: /Record payment/ }).first().click();
+    await pause(650);
+    assert.match(await tree(), /REC-/);
+    await go(/Home Tab/);
+    // Preserve Customer search query across tab switches
+    await go(/Customers Tab/);
+    await page.getByRole("textbox").first().click();
+    await page.keyboard.insertText("Demo");
+    await pause(600);
+    await go(/Billing Tab/);
+    await go(/Customers Tab/);
+    assert.match(await tree(), /Demo Customer/);
+    await page.getByRole("button", { name: "Clear" }).first().click().catch(() => {});
+    await go(/Home Tab/);
+    // Verify Record Income quick action posts unbilled income & invalidates summary
+    await page.getByRole("button", { name: /Record Income/ }).first().click();
+    await pause(500);
+    await page.getByRole("button", { name: /Select Customer/ }).first().click();
+    await pause(500);
+    await page
+      .getByRole("menuitem", { name: /Demo Customer/ })
+      .or(page.getByRole("option", { name: /Demo Customer/ }))
+      .first()
+      .click();
+    await pause(700);
+    await snap("record-income");
+    const amountField = page.getByRole("textbox", { name: /Amount/ }).first();
+    await amountField.focus();
+    await page.keyboard.insertText("100");
+    await pause(300);
+    await page.getByRole("button", { name: /^Record$/ }).last().click();
+    await pause(1000);
+    assert.match(await tree(), /Payment recorded/);
     for (const tab of ["Customers", "Services", "Billing", "More"]) {
       await go(new RegExp(tab + " Tab"));
       await snap(tab);

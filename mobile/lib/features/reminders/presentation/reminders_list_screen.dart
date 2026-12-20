@@ -20,6 +20,7 @@ class RemindersListScreen extends ConsumerWidget {
     final loc = AppLocalization.of(context);
     final selectedStatus = ref.watch(reminderFilterStatusProvider);
     final remindersAsync = ref.watch(reminderListProvider);
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
 
     return Scaffold(
       appBar: AppBar(title: Text(loc.translate('reminders_title'))),
@@ -42,6 +43,14 @@ class RemindersListScreen extends ConsumerWidget {
                   null,
                   loc.translate('all'),
                   selectedStatus == null,
+                ),
+                const SizedBox(width: 8),
+                _buildFilterChip(
+                  context,
+                  ref,
+                  'DUE',
+                  gu ? 'આજ સુધીનાં' : 'Due',
+                  selectedStatus == 'DUE',
                 ),
                 const SizedBox(width: 8),
                 _buildFilterChip(
@@ -71,10 +80,34 @@ class RemindersListScreen extends ConsumerWidget {
             ),
           ),
           const Divider(height: 1),
+          if (remindersAsync.isLoading && remindersAsync.hasValue)
+            const LinearProgressIndicator(),
 
           Expanded(
-            child: remindersAsync.when(
-              data: (reminders) {
+            child: Builder(
+              builder: (context) {
+                final reminders = remindersAsync.value;
+                if (reminders == null) {
+                  if (remindersAsync.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Error: ${remindersAsync.error}',
+                            style: const TextStyle(color: AppColors.error),
+                          ),
+                          const SizedBox(height: 8),
+                          ElevatedButton(
+                            onPressed: () => ref.refresh(reminderListProvider),
+                            child: Text(loc.translate('retry')),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return const Center(child: CircularProgressIndicator());
+                }
                 if (reminders.isEmpty) {
                   return EmptyStateView(
                     icon: Icons.notifications_off_outlined,
@@ -87,6 +120,7 @@ class RemindersListScreen extends ConsumerWidget {
                 return RefreshIndicator(
                   onRefresh: () async => ref.refresh(reminderListProvider),
                   child: ListView.separated(
+                    key: const PageStorageKey('reminders-list-scroll'),
                     padding: const EdgeInsets.all(16),
                     itemCount: reminders.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -97,23 +131,6 @@ class RemindersListScreen extends ConsumerWidget {
                   ),
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Error: $err',
-                      style: const TextStyle(color: AppColors.error),
-                    ),
-                    const SizedBox(height: 8),
-                    ElevatedButton(
-                      onPressed: () => ref.refresh(reminderListProvider),
-                      child: Text(loc.translate('retry')),
-                    ),
-                  ],
-                ),
-              ),
             ),
           ),
         ],

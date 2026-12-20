@@ -8,13 +8,46 @@ final amcRepositoryProvider = Provider<AMCRepository>((ref) {
   return AMCRepository(apiClient: apiClient);
 });
 
+class AMCFilterNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void setFilter(String? filter) => state = filter;
+}
+
+final amcFilterProvider = NotifierProvider<AMCFilterNotifier, String?>(
+  () => AMCFilterNotifier(),
+);
+
 final amcListProvider = FutureProvider.autoDispose<List<AMCModel>>((ref) async {
+  ref.watch(
+    authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+  );
   final repository = ref.watch(amcRepositoryProvider);
-  return repository.getContracts();
+  final filter = ref.watch(amcFilterProvider);
+  if (filter == 'EXPIRING') {
+    final active = await repository.getContracts(status: 'ACTIVE');
+    DateTime indiaDay(DateTime value) {
+      final d = value.toUtc().add(const Duration(minutes: 330));
+      return DateTime.utc(d.year, d.month, d.day);
+    }
+
+    final today = indiaDay(DateTime.now());
+    final cutoff = today.add(const Duration(days: 31));
+    return active.where((c) {
+      final endDay = indiaDay(c.endDate);
+      return !endDay.isBefore(today) && endDay.isBefore(cutoff);
+    }).toList();
+  }
+  return repository.getContracts(status: filter);
 });
 
-final amcDetailProvider = FutureProvider.autoDispose.family<AMCModel, String>((ref, id) async {
+final amcDetailProvider = FutureProvider.autoDispose.family<AMCModel, String>((
+  ref,
+  id,
+) async {
+  ref.watch(
+    authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+  );
   final repository = ref.watch(amcRepositoryProvider);
   return repository.getContractById(id);
 });
-

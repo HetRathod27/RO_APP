@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
+import '../../amc/providers/amc_provider.dart';
+import '../../billing/providers/billing_provider.dart';
+import '../../customers/providers/customers_provider.dart';
+import '../../jobs/providers/jobs_provider.dart';
+import '../../reminders/providers/reminders_provider.dart';
 import '../data/auth_repository.dart';
 import '../models/user_model.dart';
 
@@ -142,6 +147,15 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  void _resetSessionFilters() {
+    ref.invalidate(customerSearchQueryProvider);
+    ref.invalidate(archivedProvider);
+    ref.invalidate(jobStatusFilterProvider);
+    ref.invalidate(invoiceFilterProvider);
+    ref.invalidate(amcFilterProvider);
+    ref.invalidate(reminderFilterStatusProvider);
+  }
+
   Future<void> logout() async {
     state = state.copyWith(isLoading: true);
     try {
@@ -149,10 +163,12 @@ class AuthNotifier extends Notifier<AuthState> {
     } catch (_) {
       /* Local credentials were cleared in finally. */
     }
+    _resetSessionFilters();
     state = const AuthState(isAuthenticated: false);
   }
 
   void handleSessionExpired() {
+    _resetSessionFilters();
     state = const AuthState(
       isAuthenticated: false,
       errorMessage: 'Session expired. Please log in again.',

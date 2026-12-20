@@ -1,3 +1,6 @@
+import '../../amc/providers/amc_provider.dart';
+import '../../billing/providers/billing_provider.dart';
+import '../../reminders/providers/reminders_provider.dart';
 import '../../reports/field_reports.dart';
 import 'backup_screen.dart';
 import 'catalogue_screen.dart';
@@ -21,12 +24,13 @@ class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalization.of(context);
-    final isOwner = ref.watch(authProvider).isOwner;
+    final isOwner = ref.watch(authProvider.select((s) => s.isOwner));
     final gu = Localizations.localeOf(context).languageCode == 'gu';
 
     return Scaffold(
       appBar: AppBar(title: Text(loc.translate('nav_more'))),
       body: ListView(
+        key: const PageStorageKey('more-menu-scroll'),
         padding: const EdgeInsets.all(16),
         children: [
           if (isOwner) ...[
@@ -80,7 +84,10 @@ class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
               iconColor: AppColors.primary,
               title: loc.translate('amc_title'),
               subtitle: 'Annual maintenance contracts & visit counts',
-              onTap: () => context.push('/amc'),
+              onTap: () {
+                ref.read(amcFilterProvider.notifier).setFilter(null);
+                context.push('/amc');
+              },
             ),
             const SizedBox(height: 12),
 
@@ -90,7 +97,10 @@ class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
               iconColor: AppColors.secondary,
               title: loc.translate('billing_title'),
               subtitle: 'Service receipts, payments & PDF downloads',
-              onTap: () => context.push('/invoices'),
+              onTap: () {
+                ref.read(invoiceFilterProvider.notifier).setFilter(null);
+                context.go('/invoices');
+              },
             ),
             const SizedBox(height: 12),
 
@@ -100,7 +110,10 @@ class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
               iconColor: AppColors.warning,
               title: loc.translate('reminders_title'),
               subtitle: 'Follow-ups, filter alerts & due dates',
-              onTap: () => context.push('/reminders'),
+              onTap: () {
+                ref.read(reminderFilterStatusProvider.notifier).setStatus(null);
+                context.push('/reminders');
+              },
             ),
             const SizedBox(height: 12),
 

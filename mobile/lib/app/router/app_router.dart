@@ -34,6 +34,7 @@ import '../../features/technicians/presentation/technician_list_screen.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
+  GoRouter.optionURLReflectsImperativeAPIs = true;
   final authNotifier = ValueNotifier<int>(0);
   ref.onDispose(authNotifier.dispose);
   ref.listen<(bool, String?)>(

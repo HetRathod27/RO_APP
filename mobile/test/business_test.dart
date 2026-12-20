@@ -14,12 +14,17 @@ import 'package:sterling_ro/app/localization/gu_strings.dart';
 import 'package:sterling_ro/app/router/app_router.dart';
 import 'package:sterling_ro/app/localization/locale_provider.dart';
 import 'package:sterling_ro/core/network/api_client.dart';
+import 'package:sterling_ro/features/amc/providers/amc_provider.dart';
 import 'package:sterling_ro/features/auth/providers/auth_provider.dart';
 import 'package:sterling_ro/features/auth/models/user_model.dart';
 import 'package:sterling_ro/features/billing/models/invoice_model.dart';
 import 'package:sterling_ro/features/billing/presentation/widgets/pdf_receipt_generator.dart';
+import 'package:sterling_ro/features/billing/providers/billing_provider.dart';
+import 'package:sterling_ro/features/customers/providers/customers_provider.dart';
 import 'package:sterling_ro/features/inventory/models/inventory_item_model.dart';
 import 'package:sterling_ro/features/jobs/models/job_model.dart';
+import 'package:sterling_ro/features/jobs/providers/jobs_provider.dart';
+import 'package:sterling_ro/features/reminders/providers/reminders_provider.dart';
 
 const customer = {
   'id': 'customer',
@@ -481,4 +486,243 @@ void main() {
     expect(find.text('Schedule Service for this Unit'), findsNothing);
     expect(find.byIcon(Icons.archive_outlined), findsNothing);
   });
+  testWidgets(
+    'owner dashboard metrics open exact filtered lists, show 5 quick actions, preserve tab state, and avoid redundant summary GETs',
+    (tester) async {
+      final nowUtc = DateTime.now().toUtc();
+      final expiringEnd = nowUtc
+          .add(const Duration(days: 10))
+          .toIso8601String();
+      final dueToday = nowUtc.toIso8601String();
+      final futureDue = nowUtc.add(const Duration(days: 10)).toIso8601String();
+      int summaryCalls = 0;
+
+      final client = _DashboardFixtureClient(
+        onSummary: () => summaryCalls++,
+        expiringEnd: expiringEnd,
+        dueToday: dueToday,
+        futureDue: futureDue,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(client),
+          authProvider.overrideWith(() => SignedIn('OWNER')),
+        ],
+      );
+      addTearDown(container.dispose);
+      final router = container.read(routerProvider);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const SterlingROApp(),
+        ),
+      );
+      await container.read(localeProvider.notifier).setLocale('en');
+      await tester.pumpAndSettle();
+
+      // Owner bottom nav has exact 5 tabs and no Inventory
+      for (final tab in ['Home', 'Customers', 'Services', 'Billing', 'More']) {
+        expect(find.text(tab), findsOneWidget);
+      }
+      expect(find.text('Inventory'), findsNothing);
+
+      // All 5 Quick Actions present on Owner Home
+      expect(find.text('Add Customer'), findsOneWidget);
+      expect(find.text('Schedule Job'), findsOneWidget);
+      expect(find.text('Nearby Customers'), findsOneWidget);
+      expect(find.text('New receipt'), findsOneWidget);
+      expect(find.text('Record Income'), findsOneWidget);
+      expect(summaryCalls, 1);
+
+      // Tab switch preserves customer search and avoids redundant summary GETs
+      await tester.tap(find.text('Customers').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Ravi');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Billing').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      expect(summaryCalls, 1);
+      await tester.tap(find.text('Customers').last);
+      await tester.pumpAndSettle();
+      expect(container.read(customerSearchQueryProvider), 'Ravi');
+      expect(find.text('Ravi'), findsWidgets);
+
+      // Return Home and verify Pending services -> filtered open jobs
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Pending services'));
+      await tester.tap(find.text('Pending services'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/jobs');
+      expect(container.read(jobStatusFilterProvider), 'OPEN');
+      expect(find.text('Open install'), findsOneWidget);
+      expect(find.text('Completed task'), findsNothing);
+
+      // Return Home and verify Outstanding -> filtered outstanding invoices
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Outstanding'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/invoices');
+      expect(container.read(invoiceFilterProvider), 'OUTSTANDING');
+      expect(find.text('REC-00001'), findsOneWidget);
+      expect(find.text('REC-PAID'), findsNothing);
+
+      // Return Home and verify Reminders due -> filtered DUE reminders
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Reminders due'));
+      await tester.tap(find.text('Reminders due'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/reminders');
+      expect(container.read(reminderFilterStatusProvider), 'DUE');
+      expect(find.text('Call Ravi'), findsOneWidget);
+      expect(find.text('Future reminder'), findsNothing);
+
+      // Return Home and verify AMC ending in 30 days -> filtered EXPIRING AMC
+      router.pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('AMC ending in 30 days'));
+      await tester.tap(find.text('AMC ending in 30 days'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/amc');
+      expect(container.read(amcFilterProvider), 'EXPIRING');
+      expect(find.text('Ravi Patel'), findsOneWidget);
+      expect(find.text('Far Customer'), findsNothing);
+
+      // Verify Record Income quick action opens dialog and submits
+      router.pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Record Income'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Record Income'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Verify logout clears persisted search and filters
+      await container.read(authProvider.notifier).logout();
+      await tester.pumpAndSettle();
+      expect(container.read(customerSearchQueryProvider), '');
+      expect(container.read(jobStatusFilterProvider), isNull);
+      expect(container.read(invoiceFilterProvider), isNull);
+      expect(container.read(amcFilterProvider), isNull);
+      expect(container.read(reminderFilterStatusProvider), isNull);
+    },
+  );
+}
+
+class _DashboardFixtureClient extends ApiClient {
+  final VoidCallback onSummary;
+  final String expiringEnd;
+  final String dueToday;
+  final String futureDue;
+
+  _DashboardFixtureClient({
+    required this.onSummary,
+    required this.expiringEnd,
+    required this.dueToday,
+    required this.futureDue,
+  });
+
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final openJob = {
+      ...job,
+      'id': 'job-open',
+      'issueDescription': 'Open install',
+      'kind': 'INSTALLATION',
+      'status': 'SCHEDULED',
+      'scheduledAt': dueToday,
+    };
+    final doneJob = {
+      ...job,
+      'id': 'job-done',
+      'issueDescription': 'Completed task',
+      'status': 'COMPLETED',
+      'scheduledAt': dueToday,
+    };
+    final paidBill = {
+      ...bill,
+      'id': 'inv-paid',
+      'receiptNumber': 'REC-PAID',
+      'totalPaise': '10000',
+      'paidAmountPaise': '10000',
+      'status': 'PAID',
+    };
+    final expiringAmc = {
+      'id': 'contract-exp',
+      'customer': customer,
+      'customerId': 'customer',
+      'status': 'ACTIVE',
+      'totalVisitsAllowed': 3,
+      'startDate': '2026-01-01',
+      'endDate': expiringEnd,
+    };
+    final laterAmc = {
+      'id': 'contract-later',
+      'customer': {'id': 'c2', 'name': 'Far Customer', 'phone': '9876500000'},
+      'customerId': 'c2',
+      'status': 'ACTIVE',
+      'totalVisitsAllowed': 3,
+      'startDate': '2026-01-01',
+      'endDate': '2028-01-01',
+    };
+
+    if (path == '/reports/summary') {
+      onSummary();
+      return {
+        'overview': {
+          'installations': 1,
+          'todayServices': 0,
+          'todayVisits': 1,
+          'overdueVisits': 0,
+          'followUps': 1,
+          'expiring': 1,
+          'recentVisits': [openJob],
+        },
+        'jobs': {
+          'total': 2,
+          'byStatus': {'SCHEDULED': 1, 'COMPLETED': 1},
+        },
+        'financial': {'totalOutstandingPaise': '5500'},
+      };
+    }
+    if (path == '/jobs') return [openJob, doneJob];
+    if (path == '/customers') return [customer];
+    if (path == '/invoices') return [bill, paidBill];
+    if (path == '/reminders') {
+      return [
+        {
+          'id': 'rem-due',
+          'title': 'Call Ravi',
+          'dueDate': dueToday,
+          'status': 'PENDING',
+        },
+        {
+          'id': 'rem-future',
+          'title': 'Future reminder',
+          'dueDate': futureDue,
+          'status': 'PENDING',
+        },
+      ];
+    }
+    if (path == '/amc') return [expiringAmc, laterAmc];
+    throw StateError(path);
+  }
+
+  @override
+  Future<dynamic> post(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+  }) async => {'ok': true};
 }

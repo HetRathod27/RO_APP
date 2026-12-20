@@ -25,6 +25,7 @@ class ArchivedFilter extends Notifier<bool> {
   @override
   bool build() => false;
   void toggle() => state = !state;
+  void reset() => state = false;
 }
 
 final archivedProvider = NotifierProvider<ArchivedFilter, bool>(
@@ -33,6 +34,9 @@ final archivedProvider = NotifierProvider<ArchivedFilter, bool>(
 final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((
   ref,
 ) async {
+  ref.watch(
+    authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+  );
   final repository = ref.watch(customersRepositoryProvider);
   final archived = ref.watch(archivedProvider);
   final search = ref.watch(customerSearchQueryProvider);
@@ -52,10 +56,18 @@ final customerListProvider = customersListProvider;
 
 final customerDetailProvider = FutureProvider.autoDispose
     .family<CustomerModel, String>((ref, id) async {
+      ref.watch(
+        authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+      );
       final repository = ref.watch(customersRepositoryProvider);
       return repository.getCustomerById(id);
     });
 
-final customerPickerProvider = FutureProvider.autoDispose<List<CustomerModel>>(
-  (ref) => ref.watch(customersRepositoryProvider).getCustomers(),
-);
+final customerPickerProvider = FutureProvider.autoDispose<List<CustomerModel>>((
+  ref,
+) {
+  ref.watch(
+    authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+  );
+  return ref.watch(customersRepositoryProvider).getCustomers();
+});

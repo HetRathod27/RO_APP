@@ -21,6 +21,7 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final loc = AppLocalization.of(context);
+    final isTechnician = ref.watch(authProvider.select((s) => s.isTechnician));
 
     return PopScope(
       canPop: navigationShell.currentIndex == 0,
@@ -29,7 +30,7 @@ class AppShell extends ConsumerWidget {
       },
       child: Scaffold(
         body: navigationShell,
-        bottomNavigationBar: ref.watch(authProvider).isTechnician
+        bottomNavigationBar: isTechnician
             ? BottomNavigationBar(
                 currentIndex: navigationShell.currentIndex.clamp(0, 2),
                 onTap: _onItemTapped,

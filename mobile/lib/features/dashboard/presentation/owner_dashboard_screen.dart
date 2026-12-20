@@ -1,5 +1,10 @@
 import '../../shell/presentation/backup_screen.dart';
 import '../../reports/field_reports.dart';
+import '../../billing/presentation/widgets/record_income_dialog.dart';
+import '../../billing/providers/billing_provider.dart';
+import '../../jobs/providers/jobs_provider.dart';
+import '../../reminders/providers/reminders_provider.dart';
+import '../../amc/providers/amc_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,10 +21,18 @@ class OwnerDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authProvider);
+    final user = ref.watch(authProvider.select((s) => s.user));
     final summaryAsync = ref.watch(dashboardSummaryProvider);
     final gu = Localizations.localeOf(context).languageCode == 'gu';
-    final user = authState.user;
+
+    Future<void> openRecordIncome() async {
+      final recorded = await RecordIncomeDialog.show(context);
+      if (recorded == true && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(gu ? 'ચુકવણી નોંધાઈ' : 'Payment recorded')),
+        );
+      }
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -66,53 +79,69 @@ class OwnerDashboardScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.refresh(dashboardSummaryProvider),
-        child: summaryAsync.when(
-          loading: () =>
-              const LoadingIndicator(message: 'Loading operations overview...'),
-          error: (err, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.cloud_off_rounded,
-                    size: 48,
-                    color: AppColors.error,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Failed to load dashboard metrics',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+        child: Builder(
+          builder: (context) {
+            final summary = summaryAsync.value;
+            if (summary == null) {
+              if (summaryAsync.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_rounded,
+                          size: 48,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          gu
+                              ? 'ડેશબોર્ડ માહિતી લોડ થઈ શકી નથી'
+                              : 'Failed to load dashboard metrics',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          gu ? 'ઇન્ટરનેટ તપાસો' : 'Check your connection',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () =>
+                              ref.refresh(dashboardSummaryProvider),
+                          child: Text(context.tr('ui_try_again')),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    gu ? 'ઇન્ટરનેટ તપાસો' : 'Check your connection',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => ref.refresh(dashboardSummaryProvider),
-                    child: Text(context.tr('ui_try_again')),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          data: (summary) {
+                );
+              }
+              return const LoadingIndicator(
+                message: 'Loading operations overview...',
+              );
+            }
+
             return SingleChildScrollView(
+              key: const PageStorageKey('owner-dashboard-scroll'),
               padding: const EdgeInsets.all(16),
               physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (summaryAsync.isLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: LinearProgressIndicator(),
+                    ),
                   if (summary.backupDue)
                     ListTile(
                       leading: const Icon(
@@ -136,33 +165,63 @@ class OwnerDashboardScreen extends ConsumerWidget {
                         }
                       },
                     ),
-                  // Quick Action Buttons
+                  // Quick Action Buttons (All 5 required shortcuts)
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _QuickActionButton(
+                            icon: Icons.person_add_alt_1_rounded,
+                            label: context.tr('add_customer'),
+                            color: AppColors.secondary,
+                            onTap: () => context.push('/customers/create'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _QuickActionButton(
+                            icon: Icons.add_task_rounded,
+                            label: context.tr('schedule_job'),
+                            color: AppColors.primary,
+                            onTap: () => context.push('/jobs/create'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _QuickActionButton(
+                            icon: Icons.near_me_outlined,
+                            label: gu ? 'નજીકના ગ્રાહકો' : 'Nearby Customers',
+                            color: AppColors.primaryContainer,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => const FieldReport(nearby: true),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
                         child: _QuickActionButton(
-                          icon: Icons.add_task_rounded,
-                          label: context.tr('new_job'),
-                          color: AppColors.primary,
-                          onTap: () => context.push('/jobs/create'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _QuickActionButton(
-                          icon: Icons.person_add_alt_1_rounded,
-                          label: context.tr('add_customer'),
-                          color: AppColors.secondary,
-                          onTap: () => context.push('/customers/create'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _QuickActionButton(
                           icon: Icons.receipt_long_rounded,
-                          label: context.tr('record_receipt'),
+                          label: context.tr('create_invoice'),
                           color: const Color(0xFF0284C7),
                           onTap: () => context.push('/invoices/create'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _QuickActionButton(
+                          icon: Icons.payments_outlined,
+                          label: gu ? 'આવક નોંધો' : 'Record Income',
+                          color: AppColors.success,
+                          onTap: openRecordIncome,
                         ),
                       ),
                     ],
@@ -203,6 +262,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
                       children: [
                         ListTile(
                           contentPadding: EdgeInsets.zero,
+                          onTap: () {
+                            ref
+                                .read(invoiceFilterProvider.notifier)
+                                .setFilter('OUTSTANDING');
+                            context.go('/invoices');
+                          },
                           title: Text(gu ? 'બાકી રકમ' : 'Outstanding'),
                           subtitle: Text(
                             CurrencyFormatter.formatPaise(
@@ -214,7 +279,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
                             ),
                           ),
                           trailing: TextButton(
-                            onPressed: () => context.push('/invoices'),
+                            onPressed: () {
+                              ref
+                                  .read(invoiceFilterProvider.notifier)
+                                  .setFilter('OUTSTANDING');
+                              context.go('/invoices');
+                            },
                             child: Text(gu ? 'ચુકવણી નોંધો' : 'Record payment'),
                           ),
                         ),
@@ -223,21 +293,31 @@ class OwnerDashboardScreen extends ConsumerWidget {
                             Icons.schedule,
                             gu ? 'બાકી મુલાકાતો' : 'Overdue visits',
                             summary.overdueVisits,
-                            '/jobs/calendar?filter=overdue',
+                            () => context.push('/jobs/calendar?filter=overdue'),
                           ),
                           (
                             Icons.notifications_outlined,
                             gu ? 'આજ સુધીનાં રિમાઇન્ડર' : 'Reminders due',
                             summary.followUps,
-                            '/reminders',
+                            () {
+                              ref
+                                  .read(reminderFilterStatusProvider.notifier)
+                                  .setStatus('DUE');
+                              context.push('/reminders');
+                            },
                           ),
                           (
                             Icons.build_outlined,
-                            gu ? 'ચાલુ કામ' : 'Open jobs',
+                            gu ? 'ચાલુ કામ' : 'Pending services',
                             summary.totalJobs -
                                 (summary.jobsByStatus['COMPLETED'] ?? 0) -
                                 (summary.jobsByStatus['CANCELLED'] ?? 0),
-                            '/jobs',
+                            () {
+                              ref
+                                  .read(jobStatusFilterProvider.notifier)
+                                  .setFilter('OPEN');
+                              context.go('/jobs');
+                            },
                           ),
                           (
                             Icons.verified_outlined,
@@ -245,7 +325,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
                                 ? '૩૦ દિવસમાં પૂરા થતા કરાર'
                                 : 'AMC ending in 30 days',
                             summary.expiring,
-                            '/amc',
+                            () {
+                              ref
+                                  .read(amcFilterProvider.notifier)
+                                  .setFilter('EXPIRING');
+                              context.push('/amc');
+                            },
                           ),
                         ])
                           ListTile(
@@ -259,7 +344,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
                                 fontSize: 18,
                               ),
                             ),
-                            onTap: () => context.push(row.$4),
+                            onTap: row.$4,
                           ),
                       ],
                     ),

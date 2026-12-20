@@ -35,6 +35,7 @@ class JobListScreen extends ConsumerWidget {
 
     final filterOptions = [
       {'label': 'All', 'value': null},
+      {'label': 'Pending', 'value': 'OPEN'},
       {'label': 'Scheduled', 'value': 'SCHEDULED'},
       {'label': 'Assigned', 'value': 'ASSIGNED'},
       {'label': 'In Progress', 'value': 'IN_PROGRESS'},
@@ -83,6 +84,11 @@ class JobListScreen extends ConsumerWidget {
                                     'gu'
                                 ? 'બધાં'
                                 : 'All')
+                          : opt['value'] == 'OPEN'
+                          ? (Localizations.localeOf(context).languageCode ==
+                                    'gu'
+                                ? 'બાકી કામ'
+                                : 'Pending')
                           : StatusBadge.fromJobStatus(
                               opt['value']!,
                             ).display(context),
@@ -113,15 +119,22 @@ class JobListScreen extends ConsumerWidget {
           ),
 
           // Jobs list
+          if (jobsAsync.isLoading && jobsAsync.hasValue)
+            const LinearProgressIndicator(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async => ref.refresh(jobsListProvider),
-              child: jobsAsync.when(
-                loading: () =>
-                    const LoadingIndicator(message: 'Loading jobs...'),
-                error: (err, _) =>
-                    Center(child: Text('Error loading jobs: $err')),
-                data: (jobs) {
+              child: Builder(
+                builder: (context) {
+                  final jobs = jobsAsync.value;
+                  if (jobs == null) {
+                    if (jobsAsync.hasError) {
+                      return Center(
+                        child: Text('Error loading jobs: ${jobsAsync.error}'),
+                      );
+                    }
+                    return const LoadingIndicator(message: 'Loading jobs...');
+                  }
                   if (jobs.isEmpty) {
                     return EmptyStateView(
                       icon: Icons.task_alt_rounded,
@@ -139,6 +152,7 @@ class JobListScreen extends ConsumerWidget {
                   }
 
                   return ListView.separated(
+                    key: const PageStorageKey('jobs-list-scroll'),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 8,

@@ -17,6 +17,13 @@ class AMCListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contractsAsync = ref.watch(amcListProvider);
+    final selectedFilter = ref.watch(amcFilterProvider);
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    final filters = [
+      (null, gu ? 'બધાં' : 'All'),
+      ('ACTIVE', gu ? 'સક્રિય' : 'Active'),
+      ('EXPIRING', gu ? '૩૦ દિવસમાં સમાપ્ત' : 'Expiring (30d)'),
+    ];
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -37,109 +44,165 @@ class AMCListScreen extends ConsumerWidget {
         label: Text(context.tr('ui_new_contract')),
         onPressed: () => context.push('/amc/create'),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.refresh(amcListProvider),
-        child: contractsAsync.when(
-          loading: () =>
-              const LoadingIndicator(message: 'Loading contracts...'),
-          error: (err, _) => Center(child: Text('Error: $err')),
-          data: (contracts) {
-            if (contracts.isEmpty) {
-              return EmptyStateView(
-                icon: Icons.verified_user_outlined,
-                title: 'No AMC Contracts Found',
-                subtitle: 'Issue maintenance contracts with visit allowances.',
-                actionText: 'Create AMC Contract',
-                onAction: () => context.push('/amc/create'),
-              );
-            }
-
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: contracts.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final amc = contracts[index];
-                return AppCard(
-                  onTap: () => context.push('/amc/${amc.id}'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              amc.customerName ?? 'Customer',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                          StatusBadge.fromAMCStatus(amc.status),
-                        ],
+      body: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                for (final f in filters)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      selected: selectedFilter == f.$1,
+                      label: Text(f.$2),
+                      labelStyle: TextStyle(
+                        color: selectedFilter == f.$1
+                            ? Colors.white
+                            : AppColors.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(height: 8),
-
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.calendar_today_outlined,
-                            size: 14,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${DateFormatter.formatDate(amc.startDate)} → ${DateFormatter.formatDate(amc.endDate)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
+                      selectedColor: AppColors.primary,
+                      backgroundColor: AppColors.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9999),
+                        side: BorderSide(
+                          color: selectedFilter == f.$1
+                              ? AppColors.primary
+                              : AppColors.border,
+                        ),
                       ),
-                      const SizedBox(height: 12),
-
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.08),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Visits: ${amc.visitsUsed} / ${amc.totalVisitsAllowed} Used (${amc.remainingVisits} Left)',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                          if (amc.amountPaise != null)
-                            Text(
-                              CurrencyFormatter.formatPaise(amc.amountPaise),
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.success,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
+                      onSelected: (_) =>
+                          ref.read(amcFilterProvider.notifier).setFilter(f.$1),
+                    ),
                   ),
-                );
-              },
-            );
-          },
-        ),
+              ],
+            ),
+          ),
+          if (contractsAsync.isLoading && contractsAsync.hasValue)
+            const LinearProgressIndicator(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async => ref.refresh(amcListProvider),
+              child: Builder(
+                builder: (context) {
+                  final contracts = contractsAsync.value;
+                  if (contracts == null) {
+                    if (contractsAsync.hasError) {
+                      return Center(
+                        child: Text('Error: ${contractsAsync.error}'),
+                      );
+                    }
+                    return const LoadingIndicator(
+                      message: 'Loading contracts...',
+                    );
+                  }
+                  if (contracts.isEmpty) {
+                    return EmptyStateView(
+                      icon: Icons.verified_user_outlined,
+                      title: 'No AMC Contracts Found',
+                      subtitle: selectedFilter != null
+                          ? 'No contracts match this filter.'
+                          : 'Issue maintenance contracts with visit allowances.',
+                      actionText: 'Create AMC Contract',
+                      onAction: () => context.push('/amc/create'),
+                    );
+                  }
+
+                  return ListView.separated(
+                    key: const PageStorageKey('amc-list-scroll'),
+                    padding: const EdgeInsets.all(16),
+                    itemCount: contracts.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final amc = contracts[index];
+                      return AppCard(
+                        onTap: () => context.push('/amc/${amc.id}'),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    amc.customerName ?? 'Customer',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ),
+                                StatusBadge.fromAMCStatus(amc.status),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 14,
+                                  color: AppColors.textSecondary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${DateFormatter.formatDate(amc.startDate)} → ${DateFormatter.formatDate(amc.endDate)}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    'Visits: ${amc.visitsUsed} / ${amc.totalVisitsAllowed} Used (${amc.remainingVisits} Left)',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                if (amc.amountPaise != null)
+                                  Text(
+                                    CurrencyFormatter.formatPaise(
+                                      amc.amountPaise,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.success,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -146,35 +146,46 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
           ),
 
           // Customer list view
+          if (customersAsync.isLoading && customersAsync.hasValue)
+            const LinearProgressIndicator(),
           Expanded(
             child: RefreshIndicator(
               onRefresh: () async => ref.refresh(customersListProvider),
-              child: customersAsync.when(
-                loading: () =>
-                    const LoadingIndicator(message: 'Loading customers...'),
-                error: (err, _) => Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          size: 40,
-                          color: AppColors.error,
+              child: Builder(
+                builder: (context) {
+                  final first = customersAsync.value;
+                  if (first == null) {
+                    if (customersAsync.hasError) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 40,
+                                color: AppColors.error,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Error loading customers: ${customersAsync.error}',
+                              ),
+                              const SizedBox(height: 12),
+                              ElevatedButton(
+                                onPressed: () =>
+                                    ref.refresh(customersListProvider),
+                                child: Text(context.tr('ui_retry')),
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        Text('Error loading customers: $err'),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: () => ref.refresh(customersListProvider),
-                          child: Text(context.tr('ui_retry')),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                data: (first) {
+                      );
+                    }
+                    return const LoadingIndicator(
+                      message: 'Loading customers...',
+                    );
+                  }
                   final customers = [...first, ...extra];
                   final hasMore = first.length == 40 && !ended;
                   if (customers.isEmpty) {
@@ -198,6 +209,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                   }
 
                   return ListView.separated(
+                    key: const PageStorageKey('customers-list-scroll'),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 8,

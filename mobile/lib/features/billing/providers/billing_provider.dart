@@ -8,13 +8,36 @@ final billingRepositoryProvider = Provider<BillingRepository>((ref) {
   return BillingRepository(apiClient: apiClient);
 });
 
-final invoiceListProvider = FutureProvider.autoDispose<List<InvoiceModel>>((ref) async {
+class InvoiceFilterNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void setFilter(String? filter) => state = filter;
+}
+
+final invoiceFilterProvider = NotifierProvider<InvoiceFilterNotifier, String?>(
+  () => InvoiceFilterNotifier(),
+);
+
+final invoiceListProvider = FutureProvider.autoDispose<List<InvoiceModel>>((
+  ref,
+) async {
+  ref.watch(
+    authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+  );
   final repository = ref.watch(billingRepositoryProvider);
-  return repository.getInvoices();
+  final filter = ref.watch(invoiceFilterProvider);
+  if (filter == 'OUTSTANDING') {
+    final all = await repository.getInvoices();
+    return all.where((inv) => inv.balancePaise > 0).toList();
+  }
+  return repository.getInvoices(status: filter);
 });
 
-final invoiceDetailProvider = FutureProvider.autoDispose.family<InvoiceModel, String>((ref, id) async {
-  final repository = ref.watch(billingRepositoryProvider);
-  return repository.getInvoiceById(id);
-});
-
+final invoiceDetailProvider = FutureProvider.autoDispose
+    .family<InvoiceModel, String>((ref, id) async {
+      ref.watch(
+        authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+      );
+      final repository = ref.watch(billingRepositoryProvider);
+      return repository.getInvoiceById(id);
+    });

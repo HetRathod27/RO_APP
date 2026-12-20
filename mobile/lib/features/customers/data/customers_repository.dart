@@ -52,6 +52,13 @@ class CustomersRepository {
     return CustomerModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
+  Future<void> restoreCustomer(String id) async {
+    await apiClient.patch(
+      '${ApiEndpoints.customers}/$id',
+      data: {'isArchived': false},
+    );
+  }
+
   Future<void> archiveCustomer(String id) async {
     await apiClient.delete('${ApiEndpoints.customers}/$id');
   }

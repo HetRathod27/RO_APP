@@ -35,22 +35,49 @@ class CustomerDetailScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _archiveCustomer(BuildContext context, WidgetRef ref) async {
-    final confirmed = await ConfirmationDialog.show(
-      context: context,
-      title: 'Archive Customer',
-      message:
-          'Are you sure you want to archive this customer? Their records and service history will be preserved.',
-      confirmText: 'Archive',
-      isDestructive: true,
-    );
-
-    if (confirmed) {
-      await ref.read(customersRepositoryProvider).archiveCustomer(customerId);
+  Future<void> _changeArchive(
+    BuildContext context,
+    WidgetRef ref,
+    bool restore,
+  ) async {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    if (!restore) {
+      final confirmed = await ConfirmationDialog.show(
+        context: context,
+        title: gu ? 'ગ્રાહક આર્કાઇવ કરો' : 'Archive customer',
+        message: gu
+            ? 'ગ્રાહકને યાદીમાંથી દૂર કરશો? તમામ રેકોર્ડ સચવાશે.'
+            : 'Remove this customer from the active list? All records and service history will be kept.',
+        confirmText: gu ? 'આર્કાઇવ કરો' : 'Archive',
+        isDestructive: true,
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+    try {
+      final repository = ref.read(customersRepositoryProvider);
+      if (restore) {
+        await repository.restoreCustomer(customerId);
+      } else {
+        await repository.archiveCustomer(customerId);
+      }
+      if (!context.mounted) return;
       ref.invalidate(customersListProvider);
       ref.invalidate(dashboardSummaryProvider);
-      if (context.mounted) {
+      ref.invalidate(customerDetailProvider(customerId));
+      if (context.canPop()) {
         context.pop();
+      } else {
+        context.go('/customers');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              gu ? 'ફેરફાર સાચવી શકાયો નથી' : 'Could not update the customer',
+            ),
+          ),
+        );
       }
     }
   }
@@ -131,6 +158,7 @@ class CustomerDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gu = Localizations.localeOf(context).languageCode == 'gu';
     final customerAsync = ref.watch(customerDetailProvider(customerId));
+    final archived = customerAsync.value?.isArchived;
     final unitsAsync = ref.watch(roUnitsByCustomerProvider(customerId));
 
     return Scaffold(
@@ -152,10 +180,17 @@ class CustomerDetailScreen extends ConsumerWidget {
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => context.push('/customers/$customerId/edit'),
           ),
-          IconButton(
-            icon: const Icon(Icons.archive_outlined, color: AppColors.error),
-            onPressed: () => _archiveCustomer(context, ref),
-          ),
+          if (archived != null)
+            IconButton(
+              tooltip: archived
+                  ? (gu ? 'ગ્રાહક પુનઃસ્થાપિત કરો' : 'Restore customer')
+                  : (gu ? 'ગ્રાહક આર્કાઇવ કરો' : 'Archive customer'),
+              icon: Icon(
+                archived ? Icons.unarchive_outlined : Icons.archive_outlined,
+                color: archived ? AppColors.primary : AppColors.error,
+              ),
+              onPressed: () => _changeArchive(context, ref, archived),
+            ),
         ],
       ),
       body: customerAsync.when(

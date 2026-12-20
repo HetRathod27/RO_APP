@@ -136,6 +136,18 @@ void main() {
       final later = client.get('/reports/summary');
       expect(identical(first, later), isFalse);
       await later;
+      await customers.archiveCustomer(customer.id);
+      expect((await customers.getCustomerById(customer.id)).isArchived, isTrue);
+      expect(
+        (await customers.getCustomers(isArchived: true)).map((item) => item.id),
+        contains(customer.id),
+      );
+      await customers.restoreCustomer(customer.id);
+      expect(
+        (await customers.getCustomerById(customer.id)).isArchived,
+        isFalse,
+      );
+      expect((await billing.getInvoiceById(bill.id)).balancePaise, 5500);
       await auth.logout();
       expect(await StorageService.getAccessToken(), isNull);
     },

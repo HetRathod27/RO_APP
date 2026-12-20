@@ -9,8 +9,8 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-PERM-3|P1|roles.guard.ts and jobs.service.ts|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-DATA-1|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Every table carries `businessId` and every query filters by it.…|
 |R-DATA-2|P0|prisma/migrations/202612200001_v2|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
-|R-DATA-3|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Shared phone numbers are allowed; duplicate-phone creation shows …|
-|R-DATA-4|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Replacing a product creates a new Product row, sets the old one t…|
+|R-DATA-3|P0|customers, ro-units, Flutter forms|S3 tests|Implemented|Partial, see S3|
+|R-DATA-4|P0|customers, ro-units, Flutter forms|S3 tests|Implemented|Partial, see S3|
 |R-DATA-5|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Legacy-friendly: photos, GPS, installation date, model, color and…|
 |R-DATA-6|P0|prisma/migrations/202612200001_v2|PostgreSQL workflow and inspection|Implemented|See S1 evidence, partial verification|
 |R-DATA-7|P0|DATA|HTTP and PostgreSQL|Deferred|S0 baseline · Migration tests: apply all migrations to an empty DB, and apply t…|
@@ -27,14 +27,14 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-DASH-1|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · Owner Home, in this priority: today's installations, today's serv…|
 |R-DASH-2|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · Technician Home: today's and upcoming assigned visits with time, …|
 |R-DASH-3|P0|DASH|HTTP and PostgreSQL|Deferred|S0 baseline · One summary endpoint per dashboard that returns counts and short …|
-|R-CUST-1|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Directory: search by name, phone, address/area; English and Gujar…|
-|R-CUST-2|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Quick create: name + phone is enough. Duplicate-phone warning tha…|
+|R-CUST-1|P0|customers, ro-units, Flutter forms|S3 tests|Implemented|Partial, see S3|
+|R-CUST-2|P0|customers, ro-units, Flutter forms|S3 tests|Implemented|Partial, see S3|
 |R-CUST-3|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Archive and unarchive customers; an archived filter; archived cus…|
 |R-CUST-4|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Profile overview, one screen with sections (not many nested scree…|
-|R-CUST-5|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Reference source on the customer: Instagram, Facebook, YouTube, G…|
+|R-CUST-5|P0|customers, ro-units, Flutter forms|S3 tests|Implemented|Partial, see S3|
 |R-CUST-6|P0|CUST|HTTP and PostgreSQL|Deferred|S0 baseline · Legacy support: a customer can exist with no product, no photo, n…|
 |R-ADDR-1|P0|ADDR|HTTP and PostgreSQL|Deferred|S0 baseline · Multiple addresses per customer (home, office, shop, other). Mult…|
-|R-PROD-1|P0|PROD|HTTP and PostgreSQL|Deferred|S0 baseline · Categories and fields:…|
+|R-PROD-1|P0|customers, ro-units, Flutter forms|S3 tests|Implemented|Partial, see S3|
 |R-PROD-2|P0|PROD|HTTP and PostgreSQL|Deferred|S0 baseline · Mark a product replaced, inactive or archived; old data stays vis…|
 |R-MODEL-1|P0|MODEL|HTTP and PostgreSQL|Deferred|S0 baseline · Owner screen to add, edit, activate/deactivate RO models. Renamin…|
 |R-PROD-3|P0|PROD|HTTP and PostgreSQL|Deferred|S0 baseline · In the product detail area, replace the old RO-specific location …|
@@ -221,3 +221,7 @@ Prisma validation, TypeScript, lint and Prettier passed after formatting the HTT
 ## S2 shell
 
 22 Flutter tests passed with CAPTURE=true. Inspected OWNER-gu-dashboard.png. Initial analyzer found five unresolved references in pre-existing untracked live test. Kept V1 model and client isolated from runtime to preserve it. More dashboard and technician navigation work pending.
+
+## S3 customer and product changes
+
+37 backend units, 6 HTTP tests and PostgreSQL workflow passed, including Gujarati site search, duplicate phone retry, GPS authorization and replacement history. Flutter 22 passed. Corrected three analyzer suggestions, rerun pending. Device capture and photo queue outstanding.

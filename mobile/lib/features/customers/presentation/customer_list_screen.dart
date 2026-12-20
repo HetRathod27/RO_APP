@@ -8,6 +8,7 @@ import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/loading_indicator.dart';
 import '../../../app/localization/app_localization.dart';
 import '../providers/customers_provider.dart';
+import '../models/customer_model.dart';
 
 class CustomerListScreen extends ConsumerStatefulWidget {
   const CustomerListScreen({super.key});
@@ -17,6 +18,40 @@ class CustomerListScreen extends ConsumerStatefulWidget {
 }
 
 class _CustomerListState extends ConsumerState<CustomerListScreen> {
+  final extra = <CustomerModel>[];
+  int generation = 0;
+  bool busy = false, ended = false, failed = false;
+  Future<void> more() async {
+    if (busy || ended) return;
+    final token = generation;
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      final items = await ref
+          .read(customersRepositoryProvider)
+          .getCustomers(
+            search: ref.read(customerSearchQueryProvider),
+            page: 2 + extra.length ~/ 40,
+            limit: 40,
+            isArchived: ref.read(archivedProvider),
+          );
+      if (!mounted || token != generation) return;
+      setState(() {
+        extra.addAll(items);
+        ended = items.length < 40;
+        busy = false;
+      });
+    } catch (_) {
+      if (mounted && token == generation) {
+        setState(() {
+          failed = true;
+          busy = false;
+        });}
+    }
+  }
+
   late final _search = TextEditingController(
     text: ref.read(customerSearchQueryProvider),
   );
@@ -40,6 +75,12 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(customersListProvider, (before, after) {
+      generation++;
+      extra.clear();
+      busy = ended = failed = false;
+    });
+    final archived = ref.watch(archivedProvider);
     final customersAsync = ref.watch(customersListProvider);
 
     return Scaffold(
@@ -47,6 +88,11 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
       appBar: AppBar(
         title: Text(context.tr('customers_title')),
         actions: [
+          IconButton(
+            tooltip: context.tr('archive_filter'),
+            icon: Icon(archived ? Icons.archive : Icons.archive_outlined),
+            onPressed: () => ref.read(archivedProvider.notifier).toggle(),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
             onPressed: () => ref.refresh(customersListProvider),
@@ -121,7 +167,9 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                     ),
                   ),
                 ),
-                data: (customers) {
+                data: (first) {
+                  final customers = [...first, ...extra];
+                  final hasMore = first.length == 40 && !ended;
                   if (customers.isEmpty) {
                     return EmptyStateView(
                       icon: Icons.people_outline_rounded,
@@ -140,9 +188,21 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                       horizontal: 16,
                       vertical: 8,
                     ),
-                    itemCount: customers.length,
+                    itemCount: customers.length + (hasMore ? 1 : 0),
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
+                      if (index == customers.length) {
+                        if (failed) {
+                          return TextButton(
+                            onPressed: more,
+                            child: Text(context.tr('ui_retry')),
+                          );}
+                        final token = generation;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted && generation == token && !failed) more();
+                        });
+                        return const Center(child: CircularProgressIndicator());
+                      }
                       final customer = customers[index];
                       return AppCard(
                         onTap: () => context.push('/customers/${customer.id}'),

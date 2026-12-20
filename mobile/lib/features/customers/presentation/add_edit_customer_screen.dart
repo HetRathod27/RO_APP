@@ -30,6 +30,8 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
   final _addressController = TextEditingController();
   final _cityController = TextEditingController();
   final _pincodeController = TextEditingController();
+  String? source;
+  final referrer = TextEditingController(), refNotes = TextEditingController();
   final _notesController = TextEditingController();
 
   bool _isLoading = false;
@@ -55,6 +57,9 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
       _addressController.text = customer.address ?? '';
       _cityController.text = customer.city ?? '';
       _pincodeController.text = customer.pincode ?? '';
+      source = customer.referenceSource;
+      referrer.text = customer.referrerName ?? "";
+      refNotes.text = customer.referenceNotes ?? "";
       _notesController.text = customer.notes ?? '';
       setState(() => _isLoading = false);
     } catch (_) {
@@ -75,6 +80,8 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
     _addressController.dispose();
     _cityController.dispose();
     _pincodeController.dispose();
+    referrer.dispose();
+    refNotes.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -103,6 +110,9 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
         pincode: _pincodeController.text.trim().isEmpty
             ? null
             : _pincodeController.text.trim(),
+        referenceSource: source,
+        referrerName: referrer.text.trim(),
+        referenceNotes: refNotes.text.trim(),
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
@@ -264,6 +274,41 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
                       label: context.tr('ui_service_location_notes'),
                       hint: 'e.g. Call before arrival, 2nd floor',
                       maxLines: 2,
+                    ),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: source,
+                      decoration: InputDecoration(
+                        labelText: context.tr('source'),
+                      ),
+                      items: [
+                        for (final value in [
+                          'Instagram',
+                          'Facebook',
+                          'YouTube',
+                          'Google',
+                          'Existing customer referral',
+                          'Friend or relative',
+                          'Walk-in',
+                          'Advertisement',
+                          'Other',
+                        ])
+                          DropdownMenuItem(
+                            value: value,
+                            child: Text(context.tr(value)),
+                          ),
+                      ],
+                      onChanged: (v) => source = v,
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: referrer,
+                      label: context.tr('referrer'),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(
+                      controller: refNotes,
+                      label: context.tr('reference_notes'),
                     ),
                     const SizedBox(height: 28),
 

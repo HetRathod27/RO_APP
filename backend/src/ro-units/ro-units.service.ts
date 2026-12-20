@@ -32,17 +32,46 @@ export class ROUnitsService {
       }
     }
 
-    return this.prisma.rOUnit.create({
-      data: {
-        businessId,
-        customerId: dto.customerId,
-        brand: dto.brand?.trim() ?? null,
-        model: dto.model?.trim() ?? null,
-        serialNumber: dto.serialNumber?.trim() ?? null,
-        installationDate: dto.installationDate ? new Date(dto.installationDate) : null,
-        address: dto.address?.trim() || null,
-        notes: dto.notes?.trim() ?? null,
-      },
+    const addressId = dto.addressId ?? dto.customerId;
+    return this.prisma.$transaction(async (tx) => {
+      if (
+        !(await tx.customerAddress.findFirst({
+          where: { id: addressId, businessId, customerId: dto.customerId },
+        }))
+      )
+        throw new NotFoundException('Address not found');
+      const business = await tx.business.findUniqueOrThrow({ where: { id: businessId } });
+      const product = await tx.rOUnit.create({
+        data: {
+          businessId,
+          customerId: dto.customerId,
+          brand: dto.brand?.trim() || business.defaultBrand,
+          addressId,
+          category: dto.category ?? 'RO',
+          color: dto.color,
+          capacityLitres: dto.capacityLitres,
+          geyserType: dto.geyserType,
+          model: dto.model?.trim() ?? null,
+          serialNumber: dto.serialNumber?.trim() ?? null,
+          installationDate: dto.installationDate ? new Date(dto.installationDate) : null,
+          address: dto.address?.trim() || null,
+          notes: dto.notes?.trim() ?? null,
+        },
+      });
+      if (dto.replacesId) {
+        const updated = await tx.rOUnit.updateMany({
+          where: {
+            businessId,
+            customerId: customer.id,
+            id: dto.replacesId,
+            status: 'ACTIVE',
+            isArchived: false,
+          },
+          data: { replacedByProductId: product.id, replacedAt: new Date(), status: 'REPLACED' },
+        });
+        if (updated.count !== 1) throw new NotFoundException('Active product not found');
+      }
+      return product;
     });
   }
 

@@ -1,3 +1,6 @@
+import { AuthenticatedUser } from '../common/decorators/current-user.decorator';
+import { SiteDto, CoordinatesDto } from './dto/site.dto';
+import { claim } from '../common/mutation';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,6 +12,45 @@ import { CustomerQueryDto } from './dto/customer-query.dto';
 export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async addSite(businessId: string, customerId: string, dto: SiteDto) {
+    if (
+      !(await this.prisma.customer.findFirst({
+        where: { id: customerId, businessId, isArchived: false },
+      }))
+    )
+      throw new NotFoundException();
+    return this.prisma.customerAddress.create({ data: { ...dto, customerId, businessId } });
+  }
+  async capture(user: AuthenticatedUser, customerId: string, id: string, dto: CoordinatesDto) {
+    const businessId = user.businessId;
+    const result = await this.prisma.customerAddress.updateMany({
+      where: {
+        id,
+        customerId,
+        businessId,
+        ...(user.role === 'TECHNICIAN'
+          ? {
+              products: {
+                some: {
+                  businessId,
+                  serviceJobs: {
+                    some: { businessId, assignedTechnician: { userId: user.userId } },
+                  },
+                },
+              },
+            }
+          : {}),
+      },
+      data: {
+        ...dto,
+        accuracyMeters: dto.accuracyMeters ?? null,
+        locationCapturedBy: user.userId,
+        locationCapturedAt: new Date(),
+      },
+    });
+    if (!result.count) throw new NotFoundException();
+    return result;
+  }
   async create(businessId: string, dto: CreateCustomerDto) {
     const cleanPhone = dto.phone.trim();
 
@@ -16,25 +58,43 @@ export class CustomersService {
     const existingSamePhone = await this.prisma.customer.findFirst({
       where: {
         businessId,
-        phone: cleanPhone,
+        phoneNormalized: cleanPhone,
         isArchived: false,
       },
       select: { id: true, name: true },
     });
 
-    const customer = await this.prisma.customer.create({
-      data: {
-        businessId,
-        name: dto.name.trim(),
-        phone: cleanPhone,
-        address: dto.address?.trim() ?? null,
-        city: dto.city?.trim() || null,
-        email: dto.email?.trim() || null,
-        pincode: dto.pincode?.trim() || null,
-        notes: dto.notes?.trim() ?? null,
-      },
-    });
+    const customer = await this.prisma.$transaction(async (tx) => {
+      await claim(tx, businessId, 'create-customer', dto.requestId);
+      const record = await tx.customer.create({
+        data: {
+          businessId,
+          name: dto.name.trim(),
+          phoneNormalized: cleanPhone,
+          referenceSource: dto.referenceSource,
+          referrerName: dto.referrerName,
+          referenceNotes: dto.referenceNotes,
+          phone: cleanPhone,
+          address: dto.address?.trim() ?? null,
+          city: dto.city?.trim() || null,
+          email: dto.email?.trim() || null,
+          pincode: dto.pincode?.trim() || null,
+          notes: dto.notes?.trim() ?? null,
+        },
+      });
 
+      await tx.customerAddress.create({
+        data: {
+          id: record.id,
+          businessId,
+          customerId: record.id,
+          lines: record.address,
+          city: record.city,
+          pincode: record.pincode,
+        },
+      });
+      return record;
+    });
     return {
       ...customer,
       duplicateWarning: existingSamePhone
@@ -51,7 +111,23 @@ export class CustomersService {
 
     if (query.search) {
       const term = query.search.trim();
-      where.OR = [{ name: { contains: term, mode: 'insensitive' } }, { phone: { contains: term } }];
+      const contains = { contains: term, mode: Prisma.QueryMode.insensitive };
+      const digits = term.replace(/[\s-]/g, '').replace(/^(\+91|0)/, '');
+      where.OR = /^\d+$/.test(digits)
+        ? [{ phoneNormalized: { contains: digits } }, { phone: { contains: digits } }]
+        : [
+            { name: contains },
+            { address: contains },
+            { city: contains },
+            {
+              addresses: {
+                some: {
+                  businessId,
+                  OR: [{ area: contains }, { lines: contains }, { city: contains }],
+                },
+              },
+            },
+          ];
     }
 
     const [total, items] = await Promise.all([
@@ -91,8 +167,19 @@ export class CustomersService {
     const customer = await this.prisma.customer.findFirst({
       where: { id: customerId, businessId },
       include: {
+        addresses: { where: { businessId }, orderBy: { createdAt: 'asc' } },
+        invoices: { where: { businessId }, take: 10, orderBy: { createdAt: 'desc' } },
         roUnits: {
-          where: { isArchived: false },
+          where: { businessId, isArchived: false },
+          include: {
+            photos: {
+              where: { businessId, status: 'READY' },
+              select: { id: true, isPrimary: true },
+              orderBy: { isPrimary: 'desc' },
+              take: 1,
+            },
+            components: { where: { businessId, replacedAt: null } },
+          },
           orderBy: { createdAt: 'desc' },
         },
         serviceJobs: {
@@ -116,7 +203,12 @@ export class CustomersService {
   async update(businessId: string, customerId: string, dto: UpdateCustomerDto) {
     await this.findOne(businessId, customerId);
 
-    const data: Prisma.CustomerUpdateInput = {};
+    const data: Prisma.CustomerUpdateInput = {
+      referenceSource: dto.referenceSource,
+      referrerName: dto.referrerName,
+      referenceNotes: dto.referenceNotes,
+      phoneNormalized: dto.phone?.trim(),
+    };
     if (dto.name !== undefined) data.name = dto.name.trim();
     if (dto.phone !== undefined) data.phone = dto.phone.trim();
     if (dto.address !== undefined) data.address = dto.address?.trim() ?? null;
@@ -124,11 +216,18 @@ export class CustomersService {
     if (dto.email !== undefined) data.email = dto.email?.trim() || null;
     if (dto.pincode !== undefined) data.pincode = dto.pincode?.trim() || null;
     if (dto.notes !== undefined) data.notes = dto.notes?.trim() ?? null;
-    if (dto.isArchived !== undefined) data.isArchived = dto.isArchived;
+    if (dto.isArchived !== undefined) {
+      data.isArchived = dto.isArchived;
+      data.archivedAt = dto.isArchived ? new Date() : null;
+    }
 
-    return this.prisma.customer.update({
-      where: { id: customerId },
-      data,
+    return this.prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.update({ where: { id: customerId, businessId }, data });
+      await tx.customerAddress.updateMany({
+        where: { id: customerId, businessId, customerId },
+        data: { lines: customer.address, city: customer.city, pincode: customer.pincode },
+      });
+      return customer;
     });
   }
 
@@ -136,8 +235,8 @@ export class CustomersService {
     await this.findOne(businessId, customerId);
 
     return this.prisma.customer.update({
-      where: { id: customerId },
-      data: { isArchived: true },
+      where: { id: customerId, businessId },
+      data: { isArchived: true, archivedAt: new Date() },
     });
   }
 }

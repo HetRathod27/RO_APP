@@ -24,3 +24,5 @@ Reuse ro_units for all product categories to preserve V1 IDs and all job and AMC
 InventoryModule detached. Historical tables, part display and isolated legacy service tests retained. Received paper memo and payment image after S0. Use its component section, line columns, discount, advance and separate balance. Keep payee configurable. No customer transcription.
 
 Keep the V1 inventory client only for compatibility with the untracked user test. No runtime imports or server routes.
+
+Retain primary address using customer ID for V1 sync. Extra sites keep separate IDs. Store phone digits for display formatting in the client.

@@ -29,7 +29,7 @@ class InventoryRepository {
   }
 
   Future<InventoryItemModel> getItemById(String id) async {
-    final response = await apiClient.get('${_path}/$id');
+    final response = await apiClient.get('$_path/$id');
     return InventoryItemModel.fromJson(
       Map<String, dynamic>.from(response as Map),
     );

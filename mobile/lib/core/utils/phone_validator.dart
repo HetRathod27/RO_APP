@@ -4,7 +4,7 @@ class PhoneValidator {
   /// Validates a 10-digit Indian mobile number starting with 6, 7, 8, or 9
   static bool isValidIndianPhone(String? phone) {
     if (phone == null) return false;
-    final clean = phone.trim().replaceAll(' ', '').replaceAll('-', '').replaceAll('+91', '');
+    final clean = PhoneValidator.clean(phone);
     return _indianPhoneRegex.hasMatch(clean);
   }
 
@@ -12,7 +12,9 @@ class PhoneValidator {
 
   /// Cleans the phone number to standard 10 digits
   static String clean(String phone) {
-    return phone.trim().replaceAll(' ', '').replaceAll('-', '').replaceAll('+91', '');
+    return phone
+        .replaceAll(RegExp(r'[\s-]'), '')
+        .replaceFirst(RegExp(r'^(\+91|0)'), '');
   }
 
   static String format(String phone) {
@@ -33,4 +35,3 @@ class PhoneValidator {
     return null;
   }
 }
-

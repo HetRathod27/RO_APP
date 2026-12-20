@@ -25,6 +25,8 @@ class AddEditROUnitScreen extends ConsumerStatefulWidget {
 
 class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
   final _formKey = GlobalKey<FormState>();
+  String category = 'RO', type = 'ELECTRIC';
+  final colour = TextEditingController(), capacity = TextEditingController();
   final _brandController = TextEditingController();
   final _modelController = TextEditingController();
   final _serialNumberController = TextEditingController();
@@ -66,6 +68,8 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
 
   @override
   void dispose() {
+    colour.dispose();
+    capacity.dispose();
     _brandController.dispose();
     _modelController.dispose();
     _serialNumberController.dispose();
@@ -96,6 +100,10 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
         id: widget.unitId ?? '',
         customerId: widget.customerId,
         brand: _brandController.text.trim(),
+        category: category,
+        color: category == 'RO' ? colour.text.trim() : null,
+        geyserType: category == 'GEYSER' ? type : null,
+        capacityLitres: category == 'RO' ? null : int.tryParse(capacity.text),
         model: _modelController.text.trim().isEmpty
             ? null
             : _modelController.text.trim(),
@@ -153,17 +161,51 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AppTextField(
-                      controller: _brandController,
-                      label: context.tr('ui_purifier_brand'),
-                      hint: 'e.g. Kent, Aquaguard, Pureit, Assembled',
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'Brand name is required';
-                        }
-                        return null;
-                      },
-                    ),
+                    if (widget.unitId == null) ...[
+                      DropdownButtonFormField<String>(
+                        initialValue: category,
+                        decoration: InputDecoration(
+                          labelText: context.tr('category'),
+                        ),
+                        items: [
+                          for (final v in ['RO', 'SOLAR', 'GEYSER'])
+                            DropdownMenuItem(
+                              value: v,
+                              child: Text(
+                                v == 'RO' ? v : context.tr(v.toLowerCase()),
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => category = v!),
+                      ),
+                      if (category == 'GEYSER')
+                        DropdownButtonFormField<String>(
+                          initialValue: type,
+                          items: [
+                            for (final v in ['ELECTRIC', 'GAS'])
+                              DropdownMenuItem(
+                                value: v,
+                                child: Text(context.tr(v.toLowerCase())),
+                              ),
+                          ],
+                          onChanged: (v) => setState(() => type = v!),
+                        ),
+                      const SizedBox(height: 16),
+                      if (category == 'RO')
+                        AppTextField(
+                          controller: colour,
+                          label: context.tr('colour'),
+                        )
+                      else
+                        AppTextField(
+                          controller: capacity,
+                          label: context.tr('capacity'),
+                          keyboardType: TextInputType.number,
+                          validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0
+                              ? null
+                              : context.tr('capacity'),
+                        ),
+                    ],
                     const SizedBox(height: 16),
 
                     AppTextField(

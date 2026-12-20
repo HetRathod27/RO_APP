@@ -4,6 +4,9 @@ class ROUnitModel {
   final List<JobModel> history;
   final String id;
   final String customerId;
+  final String category;
+  final String? color, geyserType;
+  final int? capacityLitres;
   final String brand;
   final String? model;
   final String? serialNumber;
@@ -19,6 +22,10 @@ class ROUnitModel {
     required this.id,
     required this.customerId,
     required this.brand,
+    this.category = 'RO',
+    this.color,
+    this.geyserType,
+    this.capacityLitres,
     this.model,
     this.serialNumber,
     this.installationDate,
@@ -44,6 +51,10 @@ class ROUnitModel {
       ],
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
+      category: json['category']?.toString() ?? 'RO',
+      color: json['color']?.toString(),
+      capacityLitres: json['capacityLitres'] as int?,
+      geyserType: json['geyserType']?.toString(),
       brand: json['brand']?.toString() ?? '',
       model: json['model']?.toString(),
       serialNumber: json['serialNumber']?.toString(),
@@ -61,6 +72,12 @@ class ROUnitModel {
   Map<String, dynamic> toJson() {
     return {
       'customerId': customerId,
+      if (id.isEmpty) ...{
+        'category': category,
+        'color': color,
+        'geyserType': geyserType,
+        'capacityLitres': capacityLitres,
+      },
       'brand': brand,
       'model': model,
       'serialNumber': serialNumber,

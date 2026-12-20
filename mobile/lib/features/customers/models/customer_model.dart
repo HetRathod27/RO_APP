@@ -9,6 +9,9 @@ class CustomerModel {
   final String? address;
   final String? city;
   final String? pincode;
+  final String? referenceSource;
+  final String? referrerName;
+  final String? referenceNotes;
   final String? notes;
   final bool isArchived;
   final DateTime? createdAt;
@@ -25,6 +28,9 @@ class CustomerModel {
     this.address,
     this.city,
     this.pincode,
+    this.referenceSource,
+    this.referrerName,
+    this.referenceNotes,
     this.notes,
     this.isArchived = false,
     this.createdAt,
@@ -60,6 +66,9 @@ class CustomerModel {
       address: json['address']?.toString(),
       city: json['city']?.toString(),
       pincode: json['pincode']?.toString(),
+      referenceSource: json['referenceSource']?.toString(),
+      referrerName: json['referrerName']?.toString(),
+      referenceNotes: json['referenceNotes']?.toString(),
       notes: json['notes']?.toString(),
       isArchived: json['isArchived'] == true,
       createdAt: json['createdAt'] != null
@@ -81,6 +90,9 @@ class CustomerModel {
       'pincode': pincode,
       'email': email,
       'address': address,
+      'referenceSource': referenceSource,
+      'referrerName': referrerName,
+      'referenceNotes': referenceNotes,
       'notes': notes,
     };
   }

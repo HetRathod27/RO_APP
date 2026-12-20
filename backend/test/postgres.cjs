@@ -139,6 +139,18 @@ async function main() {
       (await anon('auth/register', { ...account(), businessName: 'Other' })).accessToken,
     );
     await second('customers/' + customerId, undefined, 404);
+    const sitePath='customers/'+customerId+'/addresses';
+    await second(sitePath,{lines:'Test'},404);
+    await t(sitePath,{lines:'Test'},403);
+    const site=await api(sitePath,{lines:'સૌરાષ્ટ્ર',city:'Rajkot'});
+    const location=sitePath+'/'+site.id+'/location';
+    const gps={latitude:22.3,longitude:70.8};
+    await second(location,gps,404,'PATCH');
+    await t(location,gps,404,'PATCH');
+    await api(location,gps,200,'PATCH');
+    assert.equal((await api('customers?search='+encodeURIComponent('સૌરાષ્ટ્ર'))).items[0].id,customerId);
+    const replacement=await api('ro-units',{customerId,category:'SOLAR',capacityLitres:100,addressId:site.id,replacesId:other.id});
+    assert.equal((await db.rOUnit.findUniqueOrThrow({where:{id:other.id}})).replacedByProductId,replacement.id);
     const photoPath='products/'+roUnitId+'/photos';
     await second(photoPath,undefined,404);
     const photoId=randomUUID();
@@ -206,6 +218,9 @@ async function main() {
       'Last customer page, phone search, summary in ms:',
       Math.round(performance.now() - start),
     );
+    const shared={name:'Second',phone:'+91 98765-43210',requestId:randomUUID()};
+    assert.ok((await api('customers',shared)).duplicateWarning);
+    await api('customers',shared,409);
     await api('auth/logout', { refreshToken: auth.refreshToken });
     console.log('PostgreSQL workflow passed');
   } finally {

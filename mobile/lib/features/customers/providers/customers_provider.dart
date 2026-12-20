@@ -21,16 +21,31 @@ final customerSearchQueryProvider =
       () => CustomerSearchQueryNotifier(),
     );
 
+class ArchivedFilter extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void toggle() => state = !state;
+}
+
+final archivedProvider = NotifierProvider<ArchivedFilter, bool>(
+  ArchivedFilter.new,
+);
 final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((
   ref,
 ) async {
   final repository = ref.watch(customersRepositoryProvider);
+  final archived = ref.watch(archivedProvider);
   final search = ref.watch(customerSearchQueryProvider);
   if (search.isNotEmpty) {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     if (!ref.mounted) return [];
   }
-  return repository.getCustomers(search: search);
+  return repository.getCustomers(
+    search: search,
+    page: 1,
+    limit: 40,
+    isArchived: archived,
+  );
 });
 
 final customerListProvider = customersListProvider;

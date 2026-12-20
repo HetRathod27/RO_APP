@@ -1,3 +1,4 @@
+import { SiteDto, CoordinatesDto } from './dto/site.dto';
 import { Requires } from '../common/decorators/roles.decorator';
 
 import {
@@ -19,7 +20,7 @@ import { CustomerQueryDto } from './dto/customer-query.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('customers')
 @Controller('customers')
@@ -43,6 +44,24 @@ export class CustomersController {
     return this.customersService.findAll(businessId, query);
   }
 
+  @Post(':id/addresses')
+  address(
+    @CurrentUser('businessId') businessId: string,
+    @Param('id') customerId: string,
+    @Body() dto: SiteDto,
+  ) {
+    return this.customersService.addSite(businessId, customerId, dto);
+  }
+  @Patch(':id/addresses/:addressId/location')
+  @Requires('location.capture')
+  capture(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') customerId: string,
+    @Param('addressId') addressId: string,
+    @Body() dto: CoordinatesDto,
+  ) {
+    return this.customersService.capture(user, customerId, addressId, dto);
+  }
   @Get(':id')
   @ApiOperation({ summary: 'Get customer details by ID' })
   @ApiResponse({ status: 200, description: 'Returns customer details, units, and history.' })

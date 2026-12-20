@@ -172,15 +172,26 @@ async function main() {
     const photoId=randomUUID();
     const jpeg=await require('sharp')({create:{width:33,height:32,channels:3,background:'#00788c'}}).jpeg().toBuffer();
     const authHeader={Authorization:'Bearer '+auth.accessToken};
-    for(let attempt=0;attempt<2;attempt++){
+    const storage=app.get(require('../dist/ro-units/storage.service').StorageService);
+    const put=storage.put.bind(storage);
+    let interrupt=true;
+    storage.put=async (tenant,key,data)=>{
+      if(interrupt && key.endsWith('-thumb.jpg')){interrupt=false; throw Error('Simulated incomplete write');}
+      return put(tenant,key,data);
+    };
+    for(let attempt=-1;attempt<2;attempt++){
       const body=new FormData();
       body.append('photo',new Blob([jpeg]),'test.jpg');
       const res=await fetch(url+'/'+photoPath+'/'+photoId,{method:'POST',headers:authHeader,body});
+      if(attempt===-1){assert.equal(res.status,500);continue;}
       assert.equal((await res.json()).id,photoId);
     }
     assert.equal((await t(photoPath)).length,1);
     await t(photoPath+'/'+photoId,undefined,403,'DELETE');
     await second(photoPath+'/'+photoId+'/full',undefined,404);
+    await t(photoPath+'/'+photoId+'/primary',{},403);
+    await second(photoPath+'/'+photoId+'/primary',{},404);
+    await api(photoPath+'/'+photoId+'/primary',{});
     const thumbnail=await fetch(url+'/'+photoPath+'/'+photoId+'/thumb',{headers:authHeader});
     assert.equal( thumbnail.headers.get('content-type'),'image/jpeg');
     const {recoveryKey}=await api('backups/setup',{});
@@ -214,12 +225,16 @@ async function main() {
     }
     await api(photoPath+'/'+photoId,undefined,200,'DELETE');
     assert.equal((await api(photoPath)).length,0);
+    const again=new FormData();
+    again.append('photo',new Blob([jpeg]),'photo.jpg');
+    const reupload=await fetch(url+'/'+photoPath+'/'+randomUUID(),{method:'POST',headers:authHeader,body:again});
+    assert.equal(reupload.status,201);
     const income={customerId,jobId:plain.id,type:'SERVICE_INCOME',amountPaise:50000,method:'CHEQUE',requestId:randomUUID()};
     await t('invoices/income',income,403);
     await second('invoices/income',income,404);
     const first=await api('invoices/income',income);
     await api('invoices/income',income,409);
-    const later={customerId,serviceJobId:plain.id,discountPaise:100,lineItems:[{description:'Service',quantity:1,unitRatePaise:50100}]};
+    const later={requestId:randomUUID(),customerId,serviceJobId:plain.id,discountPaise:100,lineItems:[{description:'Service',quantity:1,unitRatePaise:50100}]};
     const before=await api(range);
     assert.equal(before.unbilled,'50000');
     const receipt=await api('invoices',later);
@@ -230,7 +245,8 @@ async function main() {
     assert.equal(receipt.status,'PAID');
     assert.equal((await api('invoices/'+receipt.id)).payments[0].id,first.id);
     assert.equal((await db.payment.findUniqueOrThrow({where:{id:first.id}})).invoiceId,null);
-    assert.equal((await api('invoices',later)).paidAmountPaise,'0');
+    await api('invoices',later,409);
+    assert.equal((await api('invoices',{...later,requestId:randomUUID()})).paidAmountPaise,'0');
     await api('invoices/'+receipt.id+'/payments',{amountPaise:-50000,referencePaymentId:first.id,method:'BANK_TRANSFER'});
     await api('invoices/'+receipt.id+'/payments',{amountPaise:-1,referencePaymentId:first.id,method:'BANK_TRANSFER'},400);
     await api('technicians/' + assignedTechnicianId, { status: 'INACTIVE' }, 200, 'PATCH');

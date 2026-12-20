@@ -15,7 +15,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   async put(tenant: string, key: string, data: Buffer) {
     const file = this.path(tenant, key);
     await mkdir(resolve(file, '..'), { recursive: true, mode: 0o700 });
-    await writeFile(file, data, { mode: 0o600, flag: 'wx' });
+    await writeFile(file, data, { mode: 0o600, flag: 'w' });
   }
   get(tenant: string, key: string) {
     return readFile(this.path(tenant, key));

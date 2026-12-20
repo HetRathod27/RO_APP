@@ -90,7 +90,7 @@ export class PhotosController {
         where: { ...scope, OR: [{ id }, { checksum }] },
       });
       if (exists) {
-        if (exists.status !== 'READY' || exists.checksum !== checksum)
+        if (!['PENDING', 'READY'].includes(exists.status) || exists.checksum !== checksum)
           throw new ConflictException();
         return exists;
       }
@@ -113,13 +113,42 @@ export class PhotosController {
       });
     });
     if (row.status === 'READY') return { id: row.id };
-    await this.storage.put(scope.businessId, row.storageKey, full);
-    await this.storage.put(scope.businessId, row.thumbKey, thumb);
-    await this.db.productPhoto.update({
-      where: { ...scope, id, status: 'PENDING' },
-      data: { status: 'READY' },
+    // Retry the same reserved pair, including an interruption between the two writes.
+    await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM ro_units WHERE business_id=${scope.businessId} AND id=${productId} FOR UPDATE`;
+      const current = await tx.productPhoto.findFirst({ where: { ...scope, id: row.id } });
+      if (current?.status === 'READY') return;
+      if (current?.status !== 'PENDING') throw new ConflictException();
+      await this.storage.put(scope.businessId, row.storageKey, full);
+      await this.storage.put(scope.businessId, row.thumbKey, thumb);
+      await tx.productPhoto.update({
+        where: { ...scope, id: row.id, status: 'PENDING' },
+        data: { status: 'READY' },
+      });
     });
-    return { id };
+    return { id: row.id };
+  }
+  @Post(':id/primary')
+  @Requires('photos.delete')
+  async primary(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('productId') productId: string,
+    @Param('id') id: string,
+  ) {
+    const scope = await this.scope(user, productId);
+    return this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM ro_units WHERE business_id=${scope.businessId} AND id=${productId} FOR UPDATE`;
+      await tx.productPhoto.updateMany({
+        where: { ...scope, isPrimary: true },
+        data: { isPrimary: false },
+      });
+      const result = await tx.productPhoto.updateMany({
+        where: { ...scope, id, status: 'READY' },
+        data: { isPrimary: true },
+      });
+      if (!result.count) throw new NotFoundException();
+      return { id };
+    });
   }
   @Get(':id/:size')
   @Header('Cache-Control', 'private, no-store')
@@ -147,7 +176,7 @@ export class PhotosController {
     const scope = await this.scope(user, productId);
     const result = await this.db.productPhoto.updateMany({
       where: { ...scope, id, status: 'READY' },
-      data: { status: 'REMOVED', isPrimary: false },
+      data: { status: 'REMOVED', isPrimary: false, checksum: 'removed:' + id },
     });
     if (!result.count) throw new NotFoundException();
     return result;

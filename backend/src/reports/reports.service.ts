@@ -1,3 +1,4 @@
+import { breakdowns } from './analytics';
 import { BadRequestException } from '@nestjs/common';
 import { RangeDto, NearbyDto } from './queries';
 import { Injectable } from '@nestjs/common';
@@ -14,7 +15,7 @@ export class ReportsService {
     if (start >= end) throw new BadRequestException();
     const span = { gte: start, lt: end };
     const where = { businessId, paidAt: span };
-    const [bills, collections, unbilled, refunds, methods] = await this.prisma.$transaction(
+    const [bills, collections, unbilled, refunds, methods, groups] = await this.prisma.$transaction(
       [
         this.prisma.invoice.aggregate({
           where: { businessId, issueDate: span },
@@ -35,6 +36,7 @@ export class ReportsService {
           where,
           _sum: { amountPaise: true },
         }),
+        breakdowns(this.prisma, businessId, start, end),
       ],
       { isolationLevel: 'RepeatableRead' },
     );
@@ -46,6 +48,7 @@ export class ReportsService {
       discounts: bills._sum.discountPaise ?? 0n,
       refunds: -(refunds._sum.amountPaise ?? 0n),
       outstanding: billed - (bills._sum.paidAmountPaise ?? 0n),
+      groups,
       methods: Object.fromEntries(methods.map((m) => [m.method, m._sum?.amountPaise])),
     };
   }

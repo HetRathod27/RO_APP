@@ -373,9 +373,9 @@ export class JobsService {
           if (
             !product.addressId ||
             !product.installationDate ||
-            (product.category === 'RO'
-              ? !product.model || !product.color
-              : !product.capacityLitres) ||
+            (product.category === 'RO' && (!product.model || !product.color)) ||
+            (product.category === 'SOLAR' &&
+              ![150, 200, 250, 300, 500].includes(product.capacityLitres ?? 0)) ||
             (product.category === 'GEYSER' && !product.geyserType)
           )
             throw new BadRequestException('Missing installation details');

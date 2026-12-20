@@ -38,3 +38,7 @@ Use an ordered authenticated stream of NDJSON blocks and binary photo frames wit
 Optimized QA uses .qa and debug certificate only when STERLING_QA=true. Production signing gate remains. No signing secret available.
 
 Treat debug startup and Android gfxinfo as diagnostics. Production targets require a profile build with a configured server.
+
+## Continuation after Antigravity
+
+Training and QA use loopback Chrome only in this pass. Owners explicitly add preset activities, preserving custom names. Registration snapshots a selected active RO model. Historical units retain free text. Solar capacity choices are 150, 200, 250, 300 and 500 litres. Geysers use only the energy type. Revenue follows the invoice job link. Receipts without a link appear in an unspecified group. Use Flutter CustomPainter for small report charts, with exact values always visible in the labels.

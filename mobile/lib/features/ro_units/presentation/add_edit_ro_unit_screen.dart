@@ -1,3 +1,6 @@
+import '../../auth/providers/auth_provider.dart';
+import '../../customers/providers/customers_provider.dart';
+import '../../shell/presentation/catalogue_screen.dart';
 import '../../../app/localization/app_localization.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +27,11 @@ class AddEditROUnitScreen extends ConsumerStatefulWidget {
 }
 
 class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
+  bool get gu => Localizations.localeOf(context).languageCode == 'gu';
+  String? siteId, modelId, replaceId;
+  late Future<List> catalogue = loadCatalogue();
+  Future<List> loadCatalogue() async =>
+      await ref.read(apiClientProvider).get('/catalogue/models') as List;
   final _formKey = GlobalKey<FormState>();
   String category = 'RO', type = 'ELECTRIC';
   final colour = TextEditingController(), capacity = TextEditingController();
@@ -49,6 +57,8 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
           .read(roUnitsRepositoryProvider)
           .getROUnitById(widget.unitId!);
       if (!mounted) return;
+      category = u.category;
+      modelId = u.roModelId;
       _brandController.text = u.brand;
       _modelController.text = u.model ?? '';
       _serialNumberController.text = u.serialNumber ?? '';
@@ -101,10 +111,15 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
         customerId: widget.customerId,
         brand: _brandController.text.trim(),
         category: category,
+        addressId: siteId,
+        roModelId: category == 'RO' ? modelId : null,
+        replacesId: replaceId,
         color: category == 'RO' ? colour.text.trim() : null,
         geyserType: category == 'GEYSER' ? type : null,
-        capacityLitres: category == 'RO' ? null : int.tryParse(capacity.text),
-        model: _modelController.text.trim().isEmpty
+        capacityLitres: category == 'SOLAR'
+            ? int.tryParse(capacity.text)
+            : null,
+        model: category != 'RO' || _modelController.text.trim().isEmpty
             ? null
             : _modelController.text.trim(),
         serialNumber: _serialNumberController.text.trim().isEmpty
@@ -131,6 +146,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
       if (!mounted) return;
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(roUnitsByCustomerProvider(widget.customerId));
+      ref.invalidate(customerDetailProvider(widget.customerId));
       if (mounted) context.pop();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -143,13 +159,22 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final customer = ref.watch(customerDetailProvider(widget.customerId));
+    final sites = customer.value?.sites ?? const <Map>[];
+    final previous =
+        ref
+            .watch(roUnitsByCustomerProvider(widget.customerId))
+            .value
+            ?.where((u) => u.status == 'ACTIVE')
+            .toList() ??
+        <ROUnitModel>[];
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
           widget.isEdit
-              ? context.tr('ui_edit_ro_purifier')
-              : context.tr('ui_register_ro_purifier'),
+              ? (gu ? 'ઉત્પાદન સુધારો' : 'Edit product')
+              : (gu ? 'ઉત્પાદન ઉમેરો' : 'Register product'),
         ),
       ),
       body: _isLoading
@@ -162,6 +187,68 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.unitId == null) ...[
+                      if (sites.isNotEmpty) ...[
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: siteId ?? sites.first['id'],
+                          decoration: InputDecoration(
+                            labelText: gu ? 'સરનામું' : 'Installation address',
+                          ),
+                          items: [
+                            for (final a in sites)
+                              DropdownMenuItem(
+                                value: a['id'].toString(),
+                                child: Text(
+                                  [
+                                        a['label'],
+                                        a['lines'],
+                                        a['city'],
+                                      ].whereType<String>().join(' · ').isEmpty
+                                      ? (gu
+                                            ? 'મુખ્ય સરનામું'
+                                            : 'Primary address')
+                                      : [
+                                          a['label'],
+                                          a['lines'],
+                                          a['city'],
+                                        ].whereType<String>().join(' · '),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) => siteId = v,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      if (previous.isNotEmpty) ...[
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: '',
+                          decoration: InputDecoration(
+                            labelText: gu
+                                ? 'જૂનું મશીન બદલવું'
+                                : 'Replacing a machine',
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text(
+                                gu ? 'વધારાનું મશીન' : 'Additional machine',
+                              ),
+                            ),
+                            for (final u in previous)
+                              DropdownMenuItem(
+                                value: u.id,
+                                child: Text(
+                                  u.displayName,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) => replaceId = v == '' ? null : v,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       DropdownButtonFormField<String>(
                         initialValue: category,
                         decoration: InputDecoration(
@@ -196,32 +283,91 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                           controller: colour,
                           label: context.tr('colour'),
                         )
-                      else
-                        AppTextField(
-                          controller: capacity,
-                          label: context.tr('capacity'),
-                          keyboardType: TextInputType.number,
-                          validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0
-                              ? null
-                              : context.tr('capacity'),
+                      else if (category == 'SOLAR')
+                        DropdownButtonFormField<int>(
+                          initialValue: int.tryParse(capacity.text),
+                          decoration: InputDecoration(
+                            labelText: context.tr('capacity'),
+                          ),
+                          items: [
+                            for (final n in [150, 200, 250, 300, 500])
+                              DropdownMenuItem(value: n, child: Text('$n L')),
+                          ],
+                          onChanged: (v) => capacity.text = v.toString(),
+                          validator: (v) =>
+                              v == null ? context.tr('capacity') : null,
                         ),
+                      if (category == 'RO') ...[
+                        const SizedBox(height: 16),
+                        FutureBuilder<List>(
+                          future: catalogue,
+                          builder: (context, snapshot) {
+                            if (snapshot.hasError) {
+                              return TextButton(
+                                onPressed: () =>
+                                    setState(() => catalogue = loadCatalogue()),
+                                child: Text(context.tr('ui_retry')),
+                              );
+                            }
+                            if (!snapshot.hasData) {
+                              return const LinearProgressIndicator();
+}
+                            final models = snapshot.data!
+                                .where((m) => m['active'] == true)
+                                .toList();
+                            return DropdownButtonFormField<String>(
+                              key: ValueKey(modelId),
+                              isExpanded: true,
+                              initialValue:
+                                  models.any((m) => m['id'] == modelId)
+                                  ? modelId
+                                  : null,
+                              decoration: InputDecoration(
+                                labelText: gu ? 'આરઓ મોડલ' : 'RO model',
+                              ),
+                              items: [
+                                for (final m in models)
+                                  DropdownMenuItem(
+                                    value: m['id'].toString(),
+                                    child: Text(m['name']),
+                                  ),
+                              ],
+                              onChanged: (v) => modelId = v,
+                            );
+                          },
+                        ),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const CatalogueScreen(models: true),
+                              ),
+                            );
+                            if (mounted) {
+                              setState(() {
+                                modelId = null;
+                                catalogue = loadCatalogue();
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.edit_outlined),
+                          label: Text(gu ? 'મોડલ સૂચિ' : 'Manage models'),
+                        ),
+                      ],
                     ],
+                    if (widget.isEdit && category == 'RO' && modelId == null)
+                      AppTextField(
+                        controller: _modelController,
+                        label: context.tr('ui_model_name_specifications'),
+                      ),
+                    if (category == 'RO')
+                      AppTextField(
+                        controller: _serialNumberController,
+                        label: context.tr('ui_serial_number_optional'),
+                      ),
                     const SizedBox(height: 16),
-
-                    AppTextField(
-                      controller: _modelController,
-                      label: context.tr('ui_model_name_specifications'),
-                      hint: 'e.g. Grand Plus 8L, Under Sink RO+UV',
-                    ),
-                    const SizedBox(height: 16),
-
-                    AppTextField(
-                      controller: _serialNumberController,
-                      label: context.tr('ui_serial_number_optional'),
-                      hint: 'Unique purifier serial number',
-                    ),
-                    const SizedBox(height: 16),
-
                     // Installation Date Picker
                     Text(
                       context.tr('ui_installation_date'),
@@ -282,13 +428,6 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                     const SizedBox(height: 16),
 
                     AppTextField(
-                      controller: _addressController,
-                      label: context.tr('ui_location_within_premises'),
-                      hint: 'e.g. Kitchen Cabinet, 1st floor pantry',
-                    ),
-                    const SizedBox(height: 16),
-
-                    AppTextField(
                       controller: _notesController,
                       label: context.tr('ui_technical_remarks'),
                       hint: 'e.g. Membrane type 80 GPD, Raw TDS 650',
@@ -297,9 +436,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                     const SizedBox(height: 28),
 
                     AppButton(
-                      text: widget.isEdit
-                          ? context.tr('ui_update_ro_unit')
-                          : context.tr('ui_save_ro_unit'),
+                      text: gu ? 'સાચવો' : 'Save product',
                       isLoading: _isLoading,
                       onPressed: _save,
                     ),

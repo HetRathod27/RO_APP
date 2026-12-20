@@ -4,6 +4,16 @@ class ROUnitModel {
   final List<JobModel> history;
   final String id;
   final String customerId;
+  final String? addressId, roModelId, replacesId;
+  final String status;
+  String get displayName => [
+    brand,
+    category,
+    if (category == 'RO') model,
+    if (category == 'RO') color,
+    if (category == 'SOLAR' && capacityLitres != null) '$capacityLitres L',
+    if (category == 'GEYSER') geyserType,
+  ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
   final String category;
   final String? color, geyserType;
   final int? capacityLitres;
@@ -23,6 +33,10 @@ class ROUnitModel {
     required this.customerId,
     required this.brand,
     this.category = 'RO',
+    this.addressId,
+    this.roModelId,
+    this.replacesId,
+    this.status = 'ACTIVE',
     this.color,
     this.geyserType,
     this.capacityLitres,
@@ -51,6 +65,9 @@ class ROUnitModel {
       ],
       id: json['id']?.toString() ?? '',
       customerId: json['customerId']?.toString() ?? '',
+      addressId: json['addressId']?.toString(),
+      roModelId: json['roModelId']?.toString(),
+      status: json['status']?.toString() ?? 'ACTIVE',
       category: json['category']?.toString() ?? 'RO',
       color: json['color']?.toString(),
       capacityLitres: json['capacityLitres'] as int?,
@@ -73,6 +90,9 @@ class ROUnitModel {
     return {
       'customerId': customerId,
       if (id.isEmpty) ...{
+        if (addressId != null) 'addressId': addressId,
+        if (roModelId != null) 'roModelId': roModelId,
+        if (replacesId != null) 'replacesId': replacesId,
         'category': category,
         'color': color,
         'geyserType': geyserType,

@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateROUnitDto } from './dto/create-ro-unit.dto';
@@ -41,6 +46,23 @@ export class ROUnitsService {
       )
         throw new NotFoundException('Address not found');
       const business = await tx.business.findUniqueOrThrow({ where: { id: businessId } });
+      const category = dto.category ?? 'RO';
+      if (
+        category === 'SOLAR' &&
+        dto.capacityLitres != null &&
+        ![150, 200, 250, 300, 500].includes(dto.capacityLitres)
+      )
+        throw new BadRequestException('Unsupported solar capacity');
+      if (
+        (category !== 'RO' && (dto.roModelId || dto.model || dto.color)) ||
+        (category !== 'SOLAR' && dto.capacityLitres != null) ||
+        (category !== 'GEYSER' && dto.geyserType)
+      )
+        throw new BadRequestException('Incompatible product fields');
+      const model = dto.roModelId
+        ? await tx.roModel.findFirst({ where: { id: dto.roModelId, businessId, active: true } })
+        : null;
+      if (dto.roModelId && !model) throw new NotFoundException('Active model not found');
       const product = await tx.rOUnit.create({
         data: {
           businessId,
@@ -48,10 +70,11 @@ export class ROUnitsService {
           brand: dto.brand?.trim() || business.defaultBrand,
           addressId,
           category: dto.category ?? 'RO',
-          color: dto.color,
+          color: dto.color?.trim() || null,
           capacityLitres: dto.capacityLitres,
           geyserType: dto.geyserType,
-          model: dto.model?.trim() ?? null,
+          roModelId: model?.id,
+          model: model?.name ?? (dto.model?.trim() || null),
           serialNumber: dto.serialNumber?.trim() ?? null,
           installationDate: dto.installationDate ? new Date(dto.installationDate) : null,
           address: dto.address?.trim() || null,
@@ -146,7 +169,7 @@ export class ROUnitsService {
 
     const data: Prisma.ROUnitUpdateInput = {};
     if (dto.brand !== undefined) data.brand = dto.brand?.trim() ?? null;
-    if (dto.model !== undefined) data.model = dto.model?.trim() ?? null;
+    if (dto.model !== undefined && !existing.roModelId) data.model = dto.model?.trim() ?? null;
     if (dto.serialNumber !== undefined) data.serialNumber = dto.serialNumber?.trim() ?? null;
     if (dto.installationDate !== undefined) {
       data.installationDate = dto.installationDate ? new Date(dto.installationDate) : null;
@@ -156,7 +179,7 @@ export class ROUnitsService {
     if (dto.isArchived !== undefined) data.isArchived = dto.isArchived;
 
     return this.prisma.rOUnit.update({
-      where: { id: unitId },
+      where: { id: unitId, businessId },
       data,
     });
   }
@@ -165,7 +188,7 @@ export class ROUnitsService {
     await this.findOne(businessId, unitId);
 
     return this.prisma.rOUnit.update({
-      where: { id: unitId },
+      where: { id: unitId, businessId },
       data: { isArchived: true },
     });
   }

@@ -11,6 +11,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateROUnitDto {
+  @IsOptional() @IsUUID('4') roModelId?: string;
   @IsOptional() @IsUUID('4') addressId?: string;
   @IsOptional() @IsUUID('4') replacesId?: string;
   @IsOptional() @IsIn(['RO', 'SOLAR', 'GEYSER']) category?: 'RO' | 'SOLAR' | 'GEYSER';

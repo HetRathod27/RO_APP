@@ -142,6 +142,24 @@ async function main() {
     );
     await second('customers/' + customerId, undefined, 404);
     await t('jobs/activities',{},403);
+    for(const route of ['catalogue/models','catalogue/activities']) {
+      await t(route,undefined,403);
+      assert.deepEqual(await second(route),[]);
+    }
+    await t('catalogue/models',{},403);
+    await t('catalogue/defaults',{},403);
+    assert.equal((await api('catalogue/defaults',{})).count,20);
+    assert.equal((await api('catalogue/defaults',{})).count,0);
+    assert.deepEqual(await second('catalogue/activities'),[]);
+    const catalogueModel=await api('catalogue/models',{name:'Test A',active:true});
+    const modelChange={id:catalogueModel.id,name:'Test B',active:false};
+    await second('catalogue/models',modelChange,404);
+    const machine=await api('ro-units',{customerId,roModelId:catalogueModel.id,color:'Blue'});
+    await api('catalogue/models',modelChange);
+    assert.equal((await api('ro-units/'+machine.id)).model,'Test A');
+    await api('ro-units',{customerId,roModelId:catalogueModel.id},404);
+    await api('ro-units',{customerId,category:'SOLAR',capacityLitres:100},400);
+    await api('ro-units',{customerId,category:'GEYSER',geyserType:'GAS',capacityLitres:300},400);
     const sitePath='customers/'+customerId+'/addresses';
     await second(sitePath,{lines:'Test'},404);
     await t(sitePath,{lines:'Test'},403);
@@ -162,7 +180,7 @@ async function main() {
     const range='reports/finance?from=2020-01-01&to=2099-01-01';
     await t(range,undefined,403);
     assert.equal((await second(range)).collections,'0');
-    const replacement=await api('ro-units',{customerId,category:'SOLAR',capacityLitres:100,addressId:site.id,replacesId:other.id});
+    const replacement=await api('ro-units',{customerId,category:'SOLAR',capacityLitres:150,addressId:site.id,replacesId:other.id});
     assert.equal((await db.rOUnit.findUniqueOrThrow({where:{id:other.id}})).replacedByProductId,replacement.id);
     await t('backups',undefined,403);
     await t('backups/setup',{},403);
@@ -241,6 +259,13 @@ async function main() {
     const after=await api(range);
     assert.equal(after.unbilled,'0');
     assert.equal(after.collections,before.collections);
+    const measure=(section,label)=>after.groups.find(g=>g.section===section&&g.label===label)?.value;
+    assert.equal(measure('customers','NEW'),'1');
+    assert.equal(measure('summary','AMC'),'1');
+    assert.equal(measure('base','RO'),'2');
+    assert.equal(measure('base','SOLAR'),'1');
+    assert.equal(after.groups.filter(g=>g.section==='revenue').reduce((s,g)=>s+BigInt(g.value),0n),BigInt(after.billed));
+    assert.ok((await second(range)).groups.every(g=>g.value==='0'));
     assert.equal(receipt.paidAmountPaise,'50000');
     assert.equal(receipt.status,'PAID');
     assert.equal((await api('invoices/'+receipt.id)).payments[0].id,first.id);

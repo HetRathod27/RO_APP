@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'breakdowns.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -101,7 +102,7 @@ class _FieldReportState extends ConsumerState<FieldReport> {
   Widget build(BuildContext context) {
     final title = widget.nearby
         ? (gu ? 'નજીકના ગ્રાહકો' : 'Nearby customers')
-        : (gu ? 'નાણાકીય અહેવાલ' : 'Finance report');
+        : (gu ? 'અહેવાલ' : 'Reports');
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView(
@@ -266,6 +267,10 @@ class _FieldReportState extends ConsumerState<FieldReport> {
                         gu
                             ? 'બિલની તારીખ મુજબ વેચાણ અને તેની બાકી રકમ. ચુકવણીની તારીખ મુજબ પરત રકમ બાદની વસૂલાત. બિલ વગરની આવક વસૂલાતમાં સામેલ છે.'
                             : 'Sales and outstanding use the invoice date. Collections use the payment date, net of refunds, and include unbilled income.',
+                      ),
+                      ReportGroups(
+                        rows: data['groups'] as List? ?? const [],
+                        gu: gu,
                       ),
                     ],
                   );

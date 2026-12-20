@@ -55,6 +55,78 @@ class CustomerDetailScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _addSite(BuildContext context, WidgetRef ref) async {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    final values = <String, String>{};
+    final form = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(gu ? 'સરનામું ઉમેરો' : 'Add address'),
+        content: SingleChildScrollView(
+          child: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final e in {
+                  'label': gu
+                      ? 'ઘર, દુકાન, ઓફિસ'
+                      : 'Label (home, shop, office)',
+                  'lines': gu ? 'સરનામું' : 'Street address',
+                  'area': gu ? 'વિસ્તાર' : 'Area',
+                  'city': gu ? 'શહેર' : 'City',
+                  'pincode': gu ? 'પિન કોડ' : 'PIN code',
+                }.entries)
+                  TextFormField(
+                    decoration: InputDecoration(labelText: e.value),
+                    onChanged: (v) => values[e.key] = v.trim(),
+                    validator: (v) {
+                      if (e.key == 'lines' && (v ?? '').trim().isEmpty) {
+                        return e.value;
+                      }
+                      if (e.key == 'pincode' &&
+                          (v ?? '').isNotEmpty &&
+                          !RegExp(r'^\d{6}$').hasMatch(v!)) {
+                        return e.value;
+                      }
+                      return null;
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: Text(gu ? 'સાચવો' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted || ok != true) return;
+    try {
+      values.removeWhere((k, v) => v.isEmpty);
+      await ref
+          .read(apiClientProvider)
+          .post('/customers/$customerId/addresses', data: values);
+      if (context.mounted) ref.invalidate(customerDetailProvider(customerId));
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.tr('ui_retry'))));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gu = Localizations.localeOf(context).languageCode == 'gu';
@@ -249,6 +321,15 @@ class CustomerDetailScreen extends ConsumerWidget {
                       ].whereType<String>().join(' · '),
                     ),
                   ),
+                ListTile(
+                  leading: const Icon(Icons.add_location_alt_outlined),
+                  title: Text(
+                    Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'સરનામું ઉમેરો'
+                        : 'Add address',
+                  ),
+                  onTap: () => _addSite(context, ref),
+                ),
                 for (final a in customer.sites)
                   ListTile(
                     title: Text(
@@ -583,8 +664,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${unit.brand} ${unit.model ?? ""}'
-                                          .trim(),
+                                      unit.displayName.trim(),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,

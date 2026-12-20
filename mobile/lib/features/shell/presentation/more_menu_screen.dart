@@ -1,5 +1,6 @@
 import '../../reports/field_reports.dart';
 import 'backup_screen.dart';
+import 'catalogue_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,6 +30,23 @@ class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (isOwner) ...[
+            for (final models in [true, false])
+              ListTile(
+                leading: Icon(
+                  models ? Icons.water_drop_outlined : Icons.checklist,
+                ),
+                title: Text(
+                  models
+                      ? (gu ? 'આરઓ મોડલ' : 'RO models')
+                      : (gu ? 'સર્વિસ કાર્યો' : 'Service activities'),
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => CatalogueScreen(models: models),
+                  ),
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.backup_outlined),
               title: Text(

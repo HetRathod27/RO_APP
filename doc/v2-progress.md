@@ -33,10 +33,10 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-CUST-4|P0|customer_detail_screen.dart|business_test.dart and customer_detail_test.dart|Tested|Single-page profile with actions, units, history, AMC, owner billing|
 |R-CUST-5|P0|customers DTOs, add_edit_customer_screen.dart|Inspection and business_test.dart|Implemented|Reference source, referrer name, and notes supported|
 |R-CUST-6|P0|schema.prisma, customer models/UI|Inspection|Implemented|Nullable legacy fields; bulk importer out of scope (P2)|
-|R-ADDR-1|P0|customers.service.ts, customer_detail_screen.dart|postgres.cjs|Tested|Multiple addresses and location history supported|
-|R-PROD-1|P0|ro-units.service.ts, add_edit_ro_unit_screen.dart|postgres.cjs and isolated_api_test.dart|Tested|RO, SOLAR, GEYSER category fields enforced|
+|R-ADDR-1|P0|customer_detail_screen.dart, add_edit_ro_unit_screen.dart|PostgreSQL and browser QA|Implemented|Site creation and product selection|
+|R-PROD-1|P0|ro-units.service.ts, jobs.service.ts|PostgreSQL and browser QA|Implemented|Geyser type and solar capacity validation|
 |R-PROD-2|P0|ro-units.service.ts, ro_unit_detail_screen.dart|postgres.cjs|Tested|Product replacement chain preserves history|
-|R-MODEL-1|P0|RO model catalogue|None|Deferred|Uses snapshot text field model on ROUnit; RoModel CRUD UI deferred|
+|R-MODEL-1|P0|catalogue.controller.ts, catalogue_screen.dart|PostgreSQL and browser QA|Implemented|Scoped model update and registration snapshot checked|
 |R-PROD-3|P0|ro_unit_detail_screen.dart, product_photos.dart|business_test.dart|Implemented|Photo action added; legacy address field remains nullable|
 |R-PHOTO-1|P0|jobs.service.ts|postgres.cjs|Tested|Installation completion requires at least 1 READY photo|
 |R-PHOTO-2|P0|photos.controller.ts, product_photos.dart|postgres.cjs|Implemented|Camera/gallery, enlarge, primary star (`:id/primary`), owner delete; camera blocked (no device)|
@@ -54,7 +54,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-JOB-3|P0|date_formatter.dart, jobs.service.ts|isolated_api_test.dart|Tested|UTC storage with Asia/Kolkata display/reporting|
 |R-JOB-4|P0|jobs.service.ts|postgres.cjs|Tested|Idempotent job completion|
 |R-JOB-5|P0|customer_detail_screen.dart, field_reports.dart|Inspection|Implemented|No auto-reminders; last service dates shown|
-|R-ACT-1|P0|jobs.controller.ts, jobs.service.ts|postgres.cjs|Tested|API catalogue CRUD tested; owner management UI deferred|
+|R-ACT-1|P0|catalogue_screen.dart, catalogue.controller.ts|PostgreSQL and browser QA|Implemented|Add defaults, change order and active state|
 |R-ACT-2|P0|jobs.service.ts, work_sheet.dart|postgres.cjs|Tested|Activity nameSnapshot immutable after catalogue rename|
 |R-COMP-1|P0|work_sheet.dart, jobs.service.ts|postgres.cjs|Tested|Separate component fields + Cover/Opener + TDS|
 |R-COMP-2|P0|jobs.service.ts, ro_units|postgres.cjs|Tested|Component replacement history linked to product|
@@ -84,10 +84,10 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-NEAR-7|P1|more_menu_screen.dart, reports.controller.ts|postgres.cjs|Tested|Owner-only location.nearby capability|
 |R-NEAR-8|P1|backend/test/postgres.cjs|postgres.cjs|Tested|0.111195 km edge, tech 403, tenant isolation|
 |R-REP-1|P0|reports.service.ts, field_reports.dart|postgres.cjs|Tested|Finance summary matching ledger definitions|
-|R-REP-2|P1|Product reports & charts|None|Deferred|Summary metrics exist; product breakdown charts deferred|
-|R-REP-3|P1|Service reports & charts|None|Deferred|Job status counts on dashboard; detailed service charts deferred|
-|R-REP-4|P1|Customer reports & charts|None|Deferred|Area/acquisition chart breakdowns deferred|
-|R-REP-5|P1|Charts UI (fl_chart)|None|Deferred|Deferred with R-REP-2..4|
+|R-REP-2|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
+|R-REP-3|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
+|R-REP-4|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
+|R-REP-5|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
 |R-REP-6|P1|backend/test/postgres.cjs|postgres.cjs|Tested|Summary and finance totals asserted on seeded fixture|
 |R-BAK-1|P0|src/backup/archive.ts, backup.controller.ts|postgres.cjs|Tested|Per-business encrypted .swb export + daily scheduler|
 |R-BAK-2|P0|src/backup/archive.ts, backup.controller.ts|postgres.cjs|Tested|In-memory decryption, hash check, tamper detection|

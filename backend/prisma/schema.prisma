@@ -673,6 +673,10 @@ model BackupSettings {
   daily            Int @default(7)
   weekly           Int @default(4)
   monthly          Int @default(6)
+  driveToken String?
+  oauthHash String? @unique
+  oauthExpires DateTime?
+  driveWarning String?
 
   @@unique([businessId])
 }
@@ -684,6 +688,17 @@ model BackupRun {
   status     String
   storageKey String?
   finishedAt DateTime?
+  bytes BigInt?
+  error String?
+  driveId String?
+  driveStatus String?
+  driveAttempts Int @default(0)
+  driveRetryAt DateTime?
+  driveError String?
+  driveVerifiedAt DateTime?
+  requestId String?
+
+  @@unique([businessId, requestId])
 
   @@index([businessId, createdAt])
 }

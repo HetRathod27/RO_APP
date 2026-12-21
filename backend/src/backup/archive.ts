@@ -146,10 +146,12 @@ export async function verify(
   key: Buffer,
   recovery = false,
   dest?: Destination,
+  expectedRun?: string,
 ) {
   assert(/^[a-f0-9-]{36}$/.test(businessId));
   const stream = createReadStream(file);
   const digest = integrity();
+  const photos = new Set<string>();
   let header = '',
     index = 0,
     done = false;
@@ -160,17 +162,20 @@ export async function verify(
       if (!header) {
         const h = JSON.parse(line) as Header;
         assert(h.version === 1 && h.businessId === businessId);
+        if (expectedRun) assert(h.run === expectedRun);
         dataKey = unseal(key, businessId, recovery ? h.recoveryEnvelope : h.wrappedKey);
         header = line;
         continue;
       }
       assert(dataKey);
+      assert(Buffer.from(line, 'base64').toString('base64') === line);
       const bytes = unseal(dataKey, header + ':' + index++, line);
       const cut = bytes.indexOf(10);
       assert(cut > 0);
       const name = bytes.subarray(0, cut).toString(),
         body = bytes.subarray(cut + 1);
       if (name === 'manifest.json') {
+        assert.equal(photos.size, 0);
         const expected = { ...(JSON.parse(header) as Header), ...digest.finish() };
         assert.deepEqual(JSON.parse(body.toString()), expected);
         for (const t of tables)
@@ -189,14 +194,25 @@ export async function verify(
         assert(tables.includes(table));
         const records = body.toString().split('\n').filter(Boolean);
         digest.add(name, body, records.length);
+        if (table === 'ProductPhoto')
+          for (const record of records) {
+            const photo = JSON.parse(record);
+            photos.add(photoName(photo.storageKey));
+            photos.add(photoName(photo.thumbKey));
+          }
         if (dest && records.length)
           await dest.tx.$executeRawUnsafe(
             `INSERT INTO "${table}" SELECT * FROM json_populate_recordset(NULL::"${table}",$1::json)`,
             '[' + records.join(',') + ']',
           );
       } else {
-        digest.add(photoName(name), body, 1);
-        if (dest) await writeFile(join(dest.directory, name), body, { flag: 'wx', mode: 0o600 });
+        assert(photos.delete(photoName(name)));
+        digest.add(name, body, 1);
+        if (dest) {
+          const path = join(dest.directory, name);
+          await writeFile(path, body, { flag: 'wx', mode: 0o600 });
+          assert((await readFile(path)).equals(body));
+        }
       }
     }
     assert(done, 'Missing manifest');
@@ -221,6 +237,7 @@ export async function restore(
   try {
     await db.$transaction(
       async (tx) => {
+        await tx.$executeRawUnsafe('LOCK TABLE "businesses" IN ACCESS EXCLUSIVE MODE');
         for (const table of [...tables, 'refresh_tokens', 'BackupSettings', 'BackupRun']) {
           const [row] = await tx.$queryRawUnsafe<{ used: boolean }[]>(
             `SELECT EXISTS(SELECT FROM "${table}") AS used`,

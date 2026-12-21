@@ -18,14 +18,18 @@ async function main() {
     );
     app.useGlobalInterceptors(new BigIntInterceptor());
     app.enableCors();
+    // Use explicit tenant-scoped scheduler ticks in backup.cjs. Other QA runs have independent keys.
+    const disableTimer=()=>app.get(require('../dist/backup/backup.controller').BackupController).onModuleDestroy();
     if (process.argv.includes('--serve')) {
       app.setGlobalPrefix('api/v1');
       await app.listen(35483, '127.0.0.1');
+      disableTimer();
       console.log('Isolated Flutter test API ready');
       await new Promise((resolve) => process.once('SIGINT', resolve));
       return;
     }
     await app.listen(0, '127.0.0.1');
+    disableTimer();
     const url = await app.getUrl();
     const db = app.get(PrismaService);
     function client(token) {
@@ -264,6 +268,7 @@ async function main() {
       const recover=()=>restore(file,customer.businessId,key,true,process.env.RECOVERY_DB,dest);
       await recover();
       assert.equal(fs.readdirSync(path.join(dest,customer.businessId)).length,2);
+      for(const f of fs.readdirSync(path.join(dest,customer.businessId)))assert.ok(fs.readFileSync(path.join(dest,customer.businessId,f)).equals(fs.readFileSync(path.join(process.env.STERLING_STORAGE,customer.businessId,f))));
       await assert.rejects(recover(),/Target must be empty/);
       console.log('Verified isolated restore including photo and overwrite refusal');
     }
@@ -486,6 +491,7 @@ async function main() {
     const shared={name:'Second',phone:'+91 98765-43210',requestId:randomUUID()};
     assert.ok((await api('customers',shared)).duplicateWarning);
     await api('customers',shared,409);
+    await require('./backup.cjs')({app,db,api,t,second,url,authHeader,businessId:customer.businessId,run,file,key,restore,verify});
     await require('./reports.cjs')(db, client, anon, account);
     if(process.argv.includes('--benchmark')){
       const remaining=5000-await db.customer.count({where:{businessId}});

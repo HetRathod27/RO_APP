@@ -1,3 +1,16 @@
+# Task 10 handoff — 21 December 2026
+
+Branch `improvement/sterling-v2`. Completed Task 10 (Performance optimization, build size analysis/shrinking, and dead-code/dependency cleanup).
+
+- **Commits added in Task 10:**
+  - Backend: removed dead `InventoryModule`/`InventoryController`/`inventory.manage` while retaining `InventoryService` & tests; added additive index `service_jobs(business_id, ro_unit_id)` (`202612210003_service_job_unit_index`); scoped `reports.service.ts` `nearby` CTEs (`174.25 -> 30.14 ms` p50); optimized 10-digit customer search + page-1 count skip (`65.43 -> 50.76 ms` p50); fixed `BackupController` concurrent `requestId` wait and `test/backup.cjs` Drive expiry polling race.
+  - Mobile: removed unused `cupertino_icons` (`CupertinoIcons.ttf` omitted), added `isMinifyEnabled = true` & `isShrinkResources = true` in `android/app/build.gradle.kts`, added Dio `CancelToken` cancellation on superseded searches + regression test, bounded `customerPickerProvider` (`page: 1, limit: 100`), added in-memory token/locale caching + parallel `restoreSession()`, added granular `authProvider.select(...)` & financial cache invalidations, and set thumbnail `cacheWidth: 600`.
+- **Verified checks (isolated PostgreSQL `127.0.0.1:55483`, Chrome `35483`/`35484`, `.qa` Android):**
+  - Backend: empty-DB & seeded migrations (all 10 applied cleanly), `npm ci`, `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit, 6/6 E2E, `nest build`, `node test/postgres.cjs --benchmark` (5,000 customers / 8,000 jobs / 10,000 payments: search `50.76/58.48`, profile `10.09/12.63`, dashboard `18.76/23.11`, nearby `30.14/34.74`, finance `82.24/90.62` ms p50/p95).
+  - Flutter & Chrome: `flutter clean`, `flutter pub get`, `dart format` (`0 changed` on touched files), `flutter analyze` (`0 issues`), 42/42 unit/widget tests, `isolated_api_test.dart` (`All tests passed!`), debug web build, `node tool/web_qa.cjs` + `--analytics` + `--backup` (`Technician Chrome QA passed`, `Chrome QA passed`, `Analytics Chrome QA passed`, `Backup Chrome QA passed`), and 100-iteration Chrome benchmark (`loginToDashMs: 1217.3`, 100 tab switches -> 3 initial GETs / 0 auth / 0 errors, 100 searches -> 1 API call / 0 errors).
+  - Android `.qa` (`STERLING_QA=true`, debug-signed): debug `170,841,508 B`, arm64 `--analyze-size` `23,956,750 B`, split `arm64-v8a` `23,718,086 B`, `armeabi-v7a` `21,818,842 B`, `x86_64` `25,175,906 B`, `.qa` AAB `64,238,603 B`.
+- **Remaining / Blocked items:** Production-signed release APKs/AAB await `android/key.properties` (`R-SIZE-1`), Google Drive OAuth awaits client credentials (`R-BAK-6`), and physical Android device startup/frame/meminfo profiling remains `Blocked` (no device connected). Note `35483` & `35484` daemons were stopped cleanly at Task 10 close.
+
 # Task 09 handoff — 21 December 2026
 
 Branch `improvement/sterling-v2`. Completed Task 09 (Visual redesign, design system migration, branding, and full EN/GU localization), superseding earlier checkpoints below.

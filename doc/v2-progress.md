@@ -103,10 +103,10 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-L10N-4|P0|en_strings.dart, gu_strings.dart, business_test.dart|business_test.dart|Tested|EN/GU key parity asserted + 360×740 EN/GU route tests pass at both 1.0× and 1.3× text scale without overflow/errors|
 |R-L10N-5|P0|pdf_receipt_generator.dart|business_test.dart and billing_workflow_test.dart|Tested|Gujarati multi-page receipt PDFs generated and visually verified|
 |R-PERF-1|P0|test/postgres.cjs, S9 Moto G62, Chrome QA|postgres.cjs --benchmark & Chrome 100-iter|Tested|5,000-cust / 8,000-job / 10,000-pay p50/p95 ms (Task 10): search 50.76/58.48, profile 10.09/12.63, dashboard 18.76/23.11, nearby 30.14/34.74, finance 82.24/90.62; Chrome 100-iter login 1217.3 ms, 100 tab switches 3 initial APIs/0 auth/0 errors; Moto G62 S9 cold debug 5668 ms|
-|R-PERF-2|P0|api_client.dart, secure_storage_service.dart, auth_provider.dart, customers_provider.dart, feature screens|isolated_api_test.dart, business_test.dart, web_qa.cjs|Tested|In-flight GET dedup, CancelToken abort on superseded search, bounded picker (page 1/100), in-memory access-token/language cache, parallel restoreSession, granular auth select & income/invoice invalidations|
+|R-PERF-2|P0|api_client.dart, secure_storage_service.dart, auth_provider.dart, customers_provider.dart, feature screens|isolated_api_test.dart, business_test.dart, web_qa.cjs|Tested|In-flight GET dedup, CancelToken abort on superseded search, 40-row customer picker with remote pagination/search, missing-selection hydration, in-memory access-token/language cache, parallel restoreSession, granular auth select & income/invoice invalidations|
 |R-PERF-3|P0|reports.service.ts, customers.service.ts, schema.prisma|postgres.cjs --benchmark & EXPLAIN ANALYZE|Tested|Scoped nearby CTEs to bounding-box matches + [businessId, roUnitId] index (174.25 -> 30.14 ms p50); exact 10-digit B-tree search & page-1 count bypass (65.43 -> 50.76 ms p50); finance p50 82.24 / p95 90.62 ms|
-|R-SIZE-1|P1|mobile/android/app/build.gradle.kts, pubspec.yaml|STERLING_QA=true APK/split/AAB builds|Waiting for external setup|Removed cupertino_icons (-897 B asset), clean .qa debug 170,841,508 B (-31.67 MB), split arm64 23,718,086 B / v7a 21,818,842 B / x86_64 25,175,906 B, arm64 analyze-size 23,956,750 B, .qa AAB 64,238,603 B; production keystore android/key.properties awaits owner|
-|R-SIZE-2|P1|pubspec.yaml, build.gradle.kts, inventory cleanup|flutter build apk --release --analyze-size & web|Tested|Unused cupertino_icons removed (no CupertinoIcons.ttf), MaterialIcons tree-shaken 99.0%, explicit R8 release shrink enabled & verified on .qa APKs/AAB, detached InventoryModule/Controller removed|
+|R-SIZE-1|P1|mobile/android/app/build.gradle.kts, pubspec.yaml|STERLING_QA=true APK/split/AAB builds|Waiting for external setup|QA release measurements below. Production signing requires owner android/key.properties.|
+|R-SIZE-2|P1|pubspec.yaml, build.gradle.kts, inventory cleanup|flutter build apk --release --analyze-size & web|Tested|Platform back icon retained after missing-font warning. Default release build settings restored. See Task 10 verification for like-for-like results.|
 
 ## UI baseline
 
@@ -319,6 +319,8 @@ See commit history `7b73a28..b5ed319`:
 
 ## Task 10 · Performance, Size & Cleanup · 21 December 2026
 
+Original run. Picker limits, dependency removal, shrink flags and size claims are superseded by the verification below.
+
 - **Backend Optimizations & Cleanup:**
   - Removed detached dead inventory REST wiring (`backend/src/inventory/inventory.controller.ts`, `inventory.module.ts`, `'inventory.manage'` in `roles.decorator.ts`), while preserving `InventoryService` + `inventory.service.spec.ts` and V1 inventory schema/backup tables per `doc/v2-decisions.md`.
   - Added forward-only additive migration `202612210003_service_job_unit_index` (`service_jobs(business_id, ro_unit_id)` index) verified on both an empty PostgreSQL database (all 10 migrations applied cleanly) and the existing populated QA cluster (`127.0.0.1:55483`).
@@ -337,5 +339,25 @@ See commit history `7b73a28..b5ed319`:
   - Verified cleanly via `flutter clean`, `flutter pub get`, `dart format --output=none --set-exit-if-changed`, `flutter analyze --no-pub` (0 issues), 42/42 unit/widget tests, `isolated_api_test.dart` (passed), debug web build (`--dart-define=API_BASE_URL=... --no-web-resources-cdn`), full Chrome QA (`node tool/web_qa.cjs`, `--analytics`, `--backup`), and 100-iteration headless Chrome benchmark (login -> home `1322.9 -> 1217.3 ms`; 100 tab switches -> only 3 initial GETs, 0 auth calls, 0 errors; 100 rapid searches -> debounced to 1 API call, 0 errors).
   - Android `.qa` build sizes (`STERLING_QA=true`, debug-signed; arm64 `--analyze-size` JSON compared before vs after: largest contributors remain `lib/arm64-v8a` 21 MB [`libflutter.so` 11.58 MB, `libapp.so` ~10 MB], `assets/flutter_assets` 668 KB [`NotoSansGujarati.ttf` 367 KB, `roboto` 181 KB], `classes.dex` 538 KB, `resources.arsc` 209 KB):
     - Debug APK: `202,513,508 -> 170,841,508 bytes` (-31.67 MB clean)
-    - Universal Release APK (Task 10 baseline `.qa`): `65,687,608 bytes` vs Split `arm64-v8a` `23,718,086 bytes` (-64% vs universal), `armeabi-v7a` `21,818,842 bytes`, `x86_64` `25,175,906 bytes`, `arm64` `--analyze-size` `23,956,750 bytes`, `.qa` AAB `64,238,603 bytes`
+    - Universal Release APK (Task 10 baseline `.qa`): `65,687,608 bytes` vs Split `arm64-v8a` `23,718,086 bytes` (different format, no reduction inferred), `armeabi-v7a` `21,818,842 bytes`, `x86_64` `25,175,906 bytes`, `arm64` `--analyze-size` `23,956,750 bytes`, `.qa` AAB `64,238,603 bytes`
 - **Remaining / Blocked:** Production-signed release APKs/AAB require owner `android/key.properties` (`R-SIZE-1`), Google Drive live transfer requires OAuth credentials (`R-BAK-6`), and physical Android device startup/frame/meminfo profiling remains `Blocked` (no device attached: `adb devices` empty).
+
+## Task 10 verification · 21 December 2026
+
+- **Implemented** R-PERF-2 and §18 in e79570c, c361f63, 9a897c2 and 23a47cc. Reviewed the local changes from 28793e0, c07668b and 4c1a636. Replaced five capped dropdowns with a shared recent list, paged search and lookup by selected ID. Cancel older searches and page reads. After a write, refresh affected profiles and jobs and stop sharing reads begun during the write. Protect token reads across logout. Adapted the pre-existing duplicate local cancellation test into distinct picker coverage with the original assertions.
+- **Tested** Flutter clean, offline pub get with enforced lockfile, debug web build, format check on changed Dart files, analyzer without issues, 47 tests across nine controlled Flutter files including the isolated API. Windows desktop symlink creation required Developer Mode. The successful dependency run disabled Windows and Linux desktop generation for that process only. No platform files or signing configuration removed.
+- **Tested** R-PERF-1/3. Reviewed the query changes and reran `node test/postgres.cjs --benchmark` on isolated PostgreSQL, including local protocol fixtures, generated data and EXPLAIN ANALYZE. At 5,000 customers, 8,000 jobs and 10,000 payments, 100 calls each yielded the following p50 / p95 milliseconds under concurrent build load. Search 97.26 / 128.40, profile 14.20 / 20.93, dashboard 25.32 / 38.03, nearby 52.33 / 63.59 and finance 133.02 / 168.60. No speedup inferred across different loads. Backend unchanged in this review.
+- **Tested** R-SIZE-1/2. Release QA builds of d97b4d2 and the corrected application with the same toolchain, STERLING_QA=true, debug signing, matching plugin registration and API_BASE_URL=https://example.invalid/api/v1. Discarded initial baseline lacking GeneratedPluginRegistrant. Both corrected universal APKs have 550,560 compressed classes.dex bytes. Most of the change is native Dart AOT code. Material Icons shrank to 17,452 bytes and Cupertino to 848 before ZIP compression. Retained Gujarati. arm64 libflutter.so is 11,581,856 bytes, libapp.so 10,290,064 bytes. The earlier debug build comparison does not establish a release improvement.
+
+| QA release artifact | Before, bytes | After, bytes | Change, bytes |
+|---|---:|---:|---:|
+| Universal | 67,235,422 | 67,464,934 | +229,512 |
+| arm64 --analyze-size | 23,892,388 | 23,958,060 | +65,672 |
+| Split arm64-v8a | 23,653,724 | 23,719,396 | +65,672 |
+| Split armeabi-v7a | 21,803,636 | 21,836,536 | +32,900 |
+| Split x86_64 | 25,111,548 | 25,242,752 | +131,204 |
+| App Bundle | 64,220,404 | 64,305,665 | +85,261 |
+
+- **Waiting for external setup** R-SIZE-1 production signing requires private owner configuration. **Blocked** R-PERF-1 Android runtime, cold/warm start, frames and process memory were not measured during this review because no phone was connected.
+
+- **Tested** R-PERF-1/2 Chrome debug at 390 × 844. Owner and technician journeys passed. Reviewed job and search screenshots. Final `--performance` without Gradle builds, 107 generated customers, 100 warmed tab switches measured by Playwright click through field visibility p50/p95 245/282 ms, zero GETs and zero auth calls. 100 distinct settled phone queries through response body including debounce measured 495/546 ms, 100 GETs and zero auth calls. Verified preselection and switching to another record beyond 100. CDP JS heap bytes after collection before the loop, at 50/100 switches, then 50/100 searches were 37,485,704 / 42,643,176 / 43,122,488 / 44,213,040 / 44,899,196. Growth slowed but memory stability over longer sessions is unproven. Browser heap excludes native Android memory. Stopped loopback API and web servers, leaving the pre-existing isolated PostgreSQL service unchanged.

@@ -65,7 +65,15 @@ All V2 database changes use additive forward-only migrations (`202612200001_v2`,
 
 ---
 
+### Task 10 cleanup review
+
+- Removed the unregistered inventory REST controller, module and unused permission. Kept the service and DTOs for tested historical behavior, the V1 Dart client used by a local integration test, models, migrations and backup tables. No inventory routes or stock step returned to the app.
+- Replaced five separate customer dropdown implementations with one paginated picker. Removed the hard cutoff that excluded customers beyond page one. The original 100-row cap was introduced during optimization.
+- Restored the adaptive back-button font after inspecting the tree-shaken font and build warning. Kept existing platform support, release defaults and signing. No savings are attributed to comparing different ABIs.
+
 ## 4. Performance & Size Benchmarks
+
+**Tested** Task 10 QA release comparison with matching plugin registration. Universal APK grew 0.34% from 67,235,422 to 67,464,934 bytes. Split arm64 grew from 23,653,724 to 23,719,396 bytes. See the Task 10 verification in v2-progress.md for all matching formats and caveats. No Android runtime or signing verification in this review.
 
 * **5,000-customer / 8,000-job / 10,000-payment API benchmark (`postgres.cjs --benchmark`, S8–S9 & Task 01):**
   * S8 p50 / p95 (ms): Customer search `23.20 / 27.36`, Customer profile `16.18 / 22.94`, Dashboard summary `22.31 / 30.77`, Nearby search `179.68 / 282.93`, Finance report `25.01 / 48.95`.

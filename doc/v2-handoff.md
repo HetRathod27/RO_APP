@@ -1,3 +1,15 @@
+# Task 10 verification handoff — 21 December 2026
+
+Branch `improvement/sterling-v2`. Stop after Task 10. This verification supersedes the earlier Task 10 claims about the first-page cap, dependency removal, shrink settings and size savings.
+
+- **Implemented** e79570c updates api_client.dart, auth_interceptor.dart, secure_storage_service.dart, invoice_detail_screen.dart and job_detail_screen.dart to handle late reads and refresh financial details.
+- **Implemented** c361f63 restores the adaptive back-button font in pubspec.yaml and its lockfile, plus the prior Android release defaults in android/app/build.gradle.kts. No new signing setup.
+- **Implemented** 9a897c2 adds customer_picker.dart, updates customers_provider.dart, customer_list_screen.dart, service job, AMC, invoice, income and reminder forms, and extends business_test.dart. Reused the duplicate local cancellation case for a pending picker request. The seven unrelated untracked files remain local.
+- **Tested** 23a47cc adds `node tool/web_qa.cjs --performance` against the guarded loopback API and debug Flutter web build. Chrome owner and technician QA passed. Verified selection beyond 100 customers from 107 fixtures. Screenshots in the ignored mobile/build/browser-qa directory. Flutter clean, locked dependency resolution, format, analysis, 47 tests including isolated API and generated PostgreSQL workflow/benchmark passed. No uncontrolled live test. This review made no server code changes.
+- **Tested** matching QA release APKs, arm64 size analysis, per-ABI splits and App Bundle. The universal APK grew 0.34%. Chrome JS heap increased from 37.5 to 44.9 MB during the repeat-use run. Longer-term stability remains unverified. Exact sizes, Chrome and API results are in doc/v2-progress.md. These APKs use an intentionally invalid API host for measurement.
+- **Blocked** physical Android startup, frame timing, memory and runtime verification need a connected QA device. **Waiting for external setup** production signing needs the owner's private signing configuration. Existing Google setup is unchanged.
+- Resume only on a new assignment. Read AGENTS.md and doc/v2-task-rules.md, check status and local log, then follow the next user-specified task. For device verification, build side-by-side QA against an isolated reachable API and retain the original installation. No release, push or deployment performed.
+
 # Task 10 handoff — 21 December 2026
 
 Branch `improvement/sterling-v2`. Completed Task 10 (Performance optimization, build size analysis/shrinking, and dead-code/dependency cleanup).

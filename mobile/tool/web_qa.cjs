@@ -13,6 +13,7 @@ async function main(technician = false) {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
       serviceWorkers: "block",
+      ...(process.argv.includes('--service-owner')?{timezoneId:'America/Los_Angeles'}:{}),
       permissions: technician ? [] : ["geolocation"],
       geolocation: technician
           ? undefined
@@ -319,6 +320,151 @@ async function main(technician = false) {
       await btn.click();
       await pause(650);
     };
+    const pngBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
+      "base64",
+    );
+    if(process.argv.includes('--service-owner')){
+      const open=async (path,name)=>{
+        await page.goto(origin+'/#/'+path);
+        await pause(1100);
+        await snap(name);
+        console.log('Opened',name);
+      };
+      if(process.argv.includes('--history')){
+        const task=await api('jobs',{customerId:customer.id,roUnitId:unit.id,issueDescription:'Schedule inspection'});
+        const detail='jobs/'+task.id;
+        await open(detail,'unscheduled');
+        await go(/^Schedule visit$/);
+        await typeBox(page.getByRole('textbox'),'Customer requested morning');
+        await go('Confirm Reschedule');
+        const scheduled=await api(detail);
+        assert.ok(scheduled.scheduledAt);
+        assert.ok(scheduled.scheduleHistory.some(row=>row.reason==='Customer requested morning'));
+        await go('Assign Technician');
+        assert.match(await tree(),/Field Tech/);
+        await go(/Field Tech/);
+        await go(/^Assign$/);
+        assert.equal((await api(detail)).assignedTechnicianId,member.id);
+        await go(/^Cancel Job$/);
+        await typeBox(page.getByRole('textbox'),'Customer postponed');
+        await go('Confirm Cancellation');
+        const cancelled=await api(detail);
+        assert.equal(cancelled.status,'CANCELLED');
+        assert.ok(cancelled.statusHistory.some(row=>row.reason==='Customer postponed'));
+        await snap('cancelled');
+        await api('catalogue/defaults',{});
+        const activities=async()=> (await api('catalogue/activities')).filter(row=>row.category==='RO');
+        const prior=await activities();
+        await open('more','service-more');
+        await go(/^Service activities/);
+        await snap('activity-order');
+        await go('Change order');
+        assert.match(await tree(),/Move down/);
+        await page.getByText('Move down',{exact:true}).or(page.locator('[aria-label="Move down"]')).first().click();
+        await pause(750);
+        assert.equal((await activities())[1].id,prior[0].id);
+        assert.equal(failures.length,0);
+        console.log('Chrome schedule, assignment and cancellation passed');
+        return;
+      }
+      const image=new FormData();
+      image.append('photo',new Blob([pngBytes],{type:'image/png'}),'install.png');
+      const upload=await fetch(base+'products/'+unit.id+'/photos/'+randomUUID(),{method:'POST',headers:{Authorization:'Bearer '+token},body:image});
+      assert.ok(upload.ok,'Installation photo '+upload.status);
+      const installation=await api('jobs',{customerId:customer.id,roUnitId:unit.id,serviceType:'INSTALLATION',issueDescription:'Install purifier'});
+      await open('jobs/'+installation.id,'installation');
+      await go(/Start Service/);
+      await go(/Complete Service/);
+      await typeBox(page.getByRole('textbox',{name:/Pump No/}),'QA-PUMP');
+      await page.getByRole('checkbox',{name:/Cover/}).click();
+      await page.getByRole('button',{name:/Complete Service/}).last().click();
+      await pause(1100);
+      assert.equal((await api('jobs/'+installation.id)).status,'COMPLETED');
+      await snap('installed');
+      const plan=await api('amc',{customerId:customer.id,roUnitId:unit.id,startDate:'2020-01-01',endDate:'2040-01-01',amountPaise:12345,totalVisitsAllowed:2});
+      const visit=await api('jobs',{customerId:customer.id,roUnitId:unit.id,amcCovered:true,amcContractId:plan.id,serviceType:'REPAIR',issueDescription:'Valve repair'});
+      await open('jobs/'+visit.id,'repair');
+      assert.match(await tree(),/Unscheduled/);
+      await go(/Start Service/);
+      await go(/Complete Service/);
+      await snap('repair-work');
+      assert.match(await tree(),/Cover" \[checked\]/);
+      await page.getByRole('textbox',{name:/Pump No/}).click();
+      await pause(300);
+      assert.equal(await page.evaluate(()=>document.activeElement.value),'QA-PUMP');
+      await typeBox(page.getByRole('textbox',{name:/Identified problem/}),'Cracked valve');
+      await typeBox(page.getByRole('textbox',{name:/Repair work/}),'Fitted replacement');
+      await page.getByRole('button',{name:/Complete Service/}).last().click();
+      await pause(1200);
+      const completed=await api('jobs/'+visit.id);
+      assert.equal(completed.status,'COMPLETED');
+      assert.match(completed.completionNotes,/Cracked valve/);
+      assert.match(completed.completionNotes,/Fitted replacement/);
+      await open('amc/'+plan.id,'contract');
+      assert.match(await tree(),/1 visits used/);
+      assert.match(await tree(),/123.45/);
+      assert.equal((await api('amc/'+plan.id)).visitsUsed,1);
+      await open('jobs/create?customerId='+customer.id+'&roUnitId='+unit.id,'schedule');
+      await page.getByRole('switch',{name:/Schedule a time/}).click();
+      await pause(400);
+      await typeBox(page.getByRole('textbox'),'Unscheduled inspection');
+      await go(/Schedule Service Job/);
+      assert.doesNotMatch(await tree(),/GoError|Error scheduling/);
+      assert.match(page.url(),/jobs$/);
+      const created=(await api('jobs')).items.find(row=>row.issueDescription==='Unscheduled inspection');
+      assert.ok(created);
+      assert.equal(created.scheduledAt,null);
+      await open('jobs/calendar?filter=today','calendar');
+      assert.match(await tree(),/Check inlet/);
+      assert.doesNotMatch(await tree(),/Unscheduled inspection/);
+      for(const [offset,title] of [[-1,'Past filter'],[0,'Current filter'],[1,'Future filter']]){
+        await api('reminders',{category:'FILTER',customerId:customer.id,productId:unit.id,title,dueDate:new Date(Date.now()+offset*86400000).toISOString()});
+      }
+      await open('reminders','manual');
+      const filter=async name=>{
+        await page.getByRole('checkbox',{name,exact:true}).click();
+        await pause(650);
+      };
+      await filter('Today');
+      assert.match(await tree(),/Current filter/);
+      assert.doesNotMatch(await tree(),/Past filter|Future filter/);
+      await go('Edit reminder');
+      await page.getByRole('textbox').first().click();
+      await page.keyboard.press('Control+a');
+      await page.keyboard.insertText('Updated filter');
+      await go(/^Save$/);
+      assert.match(await tree(),/Updated filter/);
+      await go(/Mark done/);
+      await filter('Upcoming');
+      assert.match(await tree(),/Future filter/);
+      await go(/^Dismiss$/);
+      await filter('Overdue');
+      assert.match(await tree(),/Past filter/);
+      await go(/^Reschedule$/);
+      await go(/^OK$/i);
+      await go(/^OK$/i);
+      const moved=(await api('reminders')).find(row=>row.title==='Past filter');
+      assert.ok(Date.now()-Date.parse(moved.dueDate)<3600000);
+      await filter('Completed');
+      assert.match(await tree(),/Updated filter/);
+      const reminders=await api('reminders');
+      assert.ok(reminders.some(row=>row.title==='Updated filter'&&row.status==='COMPLETED'));
+      assert.ok(reminders.some(row=>row.title==='Future filter'&&row.status==='DISMISSED'));
+      await open('reminders/new','new-reminder');
+      await typeBox(page.getByRole('textbox'),'Owner call');
+      await go(/^Save$/);
+      assert.match(page.url(),/reminders$/);
+      assert.ok((await api('reminders')).some(row=>row.title==='Owner call'));
+      await open('amc/create?customerId='+customer.id,'create-amc');
+      await typeBox(page.getByRole('textbox',{name:/2500/}),'1200.25');
+      await go(/Issue AMC Contract/);
+      assert.match(page.url(),/amc$/);
+      assert.ok((await api('amc')).items.some(row=>String(row.amountPaise)==='120025'));
+      console.log('Service owner Chrome QA passed');
+      assert.equal(failures.length,0);
+      return;
+    }
     await check(/Home Tab/);
     await check(/Service visits today 3/);
     const homeTree = await tree();
@@ -470,10 +616,6 @@ async function main(technician = false) {
     const unitUrl = page.url();
     await go(/Product photos/);
     await pause(700);
-    const pngBytes = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
-      "base64",
-    );
     failNextPhotoUpload = true;
     allowNetworkFailure = true;
     const [chooser] = await Promise.all([
@@ -545,8 +687,8 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-main(true)
-  .then(() => main())
+(process.argv.includes('--service-owner')?main():main(true)
+  .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
     console.error(err.message.slice(0, 1200));
     process.exitCode = 1;

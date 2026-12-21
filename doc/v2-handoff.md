@@ -1,3 +1,14 @@
+# Task 05 handoff — 21 December 2026
+
+Branch improvement/sterling-v2. The user's Task 05 covers service management, AMC and manual reminders. This checkpoint supersedes older task numbering below.
+
+- 16df214 Implemented backend/src/jobs, amc, reminders and ro-units/catalogue.controller.ts, backend/prisma/schema.prisma, additive 202612210001_manual_reminder_links migration and backend/test/postgres.cjs. Includes transactional activity ordering, reminder link validation, expiry checks and concurrent AMC consumption.
+- 10fd8df Implemented mobile/lib/core/utils/date_formatter.dart, features/jobs, amc, reminders, shell/presentation/catalogue_screen.dart and mobile/test/service_management_test.dart. Includes India time, unscheduled visits, repair details, history actors, coverage selection, reminder categories, editing and date groups. Direct-link saves now return to the list.
+- 4b21cc3 Tested mobile/tool/web_qa.cjs on local headless Chrome at 390 × 844. Run node tool/web_qa.cjs with --service-owner, --service-owner --history and --service-tech separately using the setup below. Owner tests use a Los Angeles browser timezone and India business dates. Verified photo-backed installation, prefilled repair, AMC consumption and creation, calendar, schedule/assignment/cancellation, saved activity ordering, manual reminder lifecycle, technician service and reschedule request.
+- Tested Prisma validation, migration on empty and existing generated data, TypeScript, ESLint, formatting, Nest build, 37 backend unit and 6 E2E tests, full isolated PostgreSQL workflow, Flutter format/analyze, 33 Flutter tests with ISOLATED_QA=true including test/service_management_test.dart, debug web build and manual screenshot inspection. See doc/v2-progress.md for scope and doc/v2-decisions.md for date and history rules.
+- Deferred Android checks by user request. Photo checks used generated fixtures. Earlier finance optimization remains separate. Preserve the seven untracked workspace files including doc/v2-task-rules.md. Check the loopback services before restarting. PostgreSQL is the temporary sterlingv2qa cluster only.
+- Stop here. On the next assignment read its explicit scope and doc/v2-task-rules.md, run git status -sb and git log -10 --oneline, then use this checkpoint. The existing Task 06 checklist covers backup retention storage and Drive preparation. No Task 06 work was started.
+
 # Sterling V2 restart point
 
 Read AGENTS.md, doc/v2-spec.md, doc/v2-sessions.md, doc/v2-progress.md, doc/v2-decisions.md and this file. Use the local branch improvement/sterling-v2 from c3fe61c. Check git status -sb, git diff, git diff --cached and git log -8 --oneline before editing. Preserve both uncommitted work and the six original untracked files. Never pull, reset, clean, push or deploy. No physical device testing in this pass. Use Chrome on loopback.

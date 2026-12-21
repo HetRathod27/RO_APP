@@ -46,3 +46,9 @@ Training and QA use loopback Chrome only in this pass. Owners explicitly add pre
 Store one unconfirmed upload per user, tenant and product using private app storage or browser Cache Storage. Keep the original request ID across restarts. A missing verified backup counts as overdue. Debug web QA uses loopback HTTP and bundled fonts. Release HTTPS enforcement remains unchanged.
 
 The installation site overrides the customer's default address for visit directions. The visit schedule uses the India business day and excludes undated jobs. Today's service count covers non-installation visits, including repairs. Recent activity uses the three most recently updated visits of active customers. Backup retention controls use 1–31 daily, 1–52 weekly and 1–24 monthly periods. Policy changes apply when a subsequent backup is verified.
+
+## Task 05 — service management, AMC and manual reminders
+
+The current user request defines Task 05 as service workflows. The earlier finance optimization checklist entry remains separate. A missing appointment is stored as null. Calendar input represents Indian wall time and the API receives UTC. Today includes all pending reminders on the current Indian calendar day, overdue is earlier days and upcoming is later days. The dashboard Due filter combines today and overdue. Closed reminders retain their history. Previous reminders default to General. A visit can supply the product, installation address and customer links. Explicit mismatches are rejected.
+
+Repair diagnosis and work are labelled lines in completion notes so earlier visit readers continue to display them. RO component values remain distinct history records. A covered completion claims the job first and atomically increments the active contract if capacity remains. Two different jobs may consume two available visits concurrently. Rescheduling returns the job to the unassigned schedule. The owner can then assign a technician.

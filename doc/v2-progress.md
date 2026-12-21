@@ -54,7 +54,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-JOB-3|P0|date_formatter.dart, jobs.service.ts, schedule_calendar_screen.dart, job_detail_screen.dart|isolated_api_test.dart and business_test.dart|Tested|UTC storage with Asia/Kolkata business-day calendar and explicit Unscheduled handling when hasSchedule is false|
 |R-JOB-4|P0|jobs.service.ts|postgres.cjs|Tested|Idempotent job completion|
 |R-JOB-5|P0|customer_detail_screen.dart, field_reports.dart|Inspection|Implemented|No auto-reminders; last service dates shown|
-|R-ACT-1|P0|catalogue_screen.dart, catalogue.controller.ts|PostgreSQL and browser QA|Implemented|Add defaults, change order and active state|
+|R-ACT-1|P0|catalogue_screen.dart and catalogue.controller.ts|postgres.cjs|Tested|Owner defaults, editing, activation and category-scoped transactional ordering. Chrome ordering verification tracked separately|
 |R-ACT-2|P0|jobs.service.ts, work_sheet.dart|postgres.cjs|Tested|Activity nameSnapshot immutable after catalogue rename|
 |R-COMP-1|P0|work_sheet.dart, jobs.service.ts|postgres.cjs|Tested|Separate component fields + Cover/Opener + TDS|
 |R-COMP-2|P0|jobs.service.ts, ro_units|postgres.cjs|Tested|Component replacement history linked to product|
@@ -74,7 +74,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-WA-2|P0|pdf_receipt_generator.dart|flutter build web and flutter analyze|Implemented|share_plus XFile.fromData PDF + wa.me text fallback|
 |R-AMC-1|P1|amc.service.ts, amc screens|postgres.cjs|Tested|AMC creation, expiry, and customer/product linking|
 |R-AMC-2|P0|jobs.service.ts, amc.service.ts|postgres.cjs|Tested|Concurrent completion consumes 1 visit; schedule/cancel consumes 0|
-|R-REM-1|P1|reminders.service.ts, reminder screens|postgres.cjs|Tested|Manual reminders CRUD, status, and reschedule|
+|R-REM-1|P1|reminders.service.ts and Flutter reminder screens|postgres.cjs, service_management_test.dart and web_qa.cjs|Tested|Manual categories, consistent linked records, edit, reschedule, complete, dismiss and India-day filters|
 |R-NEAR-1|P1|reports.service.ts, field_reports.dart|postgres.cjs|Tested|Current GPS & site modes; device GPS blocked (no device)|
 |R-NEAR-2|P1|field_reports.dart, queries.ts|postgres.cjs|Tested|Decimal km radius and quick presets|
 |R-NEAR-3|P1|reports.service.ts|postgres.cjs|Tested|Tenant-scoped bounding box + SQL Haversine pagination|
@@ -258,3 +258,15 @@ See commit history `7b73a28..b5ed319`:
 |Task 10|Security Audit, Unused Code Cleanup & Clean Rebuilds (`R-PERM-1..3`, §16, §18)|Audit UI-vs-server RBAC parity, rate limiting, secret/log hygiene; remove verified dead files/deps/temp scripts; verify clean `npm ci` + `flutter clean && flutter pub get` builds|
 |Task 11|Android Emulator / Side-by-Side `.qa` Checks (`R-NAV-4`, `R-PHOTO-2`, `R-GPS-1..5`, `R-WA-1`, `R-PERF-1`)|Verify Android system back, camera/gallery/upload interruption, GPS off/denied/poor-accuracy flows, share sheet launch, cold start (`am start -W`) & profile frames on emulator (`ZD2229X3YQ` physical device marked `Blocked: no device` unless reconnected)|
 |Task 12|External Credentials, Release Signing, APK Size & Final Audit (`R-SIZE-1`, `R-SIZE-2`, `R-BRAND-2`, `R-BAK-6`, §20–21)|Integrate compatible `android/key.properties`, production HTTPS URL, owner logo/UPI/review/address & Drive OAuth; measure release/split/arm64/AAB sizes; complete physical-device sign-off and finalize `doc/sterling-v2-final-audit.md`|
+
+## Task 05 — service management and AMC, 21 December 2026
+
+- Implemented R-JOB-1…4, R-COMP-1…2, R-ACT-1…2. Optional appointments, India time, repair diagnosis and work, owner scheduling, actor attribution, activity order, retained component identifiers and flags. R-JOB-5 manual reminders only.
+- Tested R-AMC-1…2 on PostgreSQL. Confirmed correct machine association, contract amount and history, assignment boundary, installation blocked before photo, owner installation with all eight component fields, repair replacing only the pump, retained old row, reschedule and cancellation history, no visits used on cancellation, duplicate completion and distinct concurrent completions, exhausted/expired rejection, cancellation while in progress and no automatic reminders.
+- Tested R-REM-1 on PostgreSQL. Checked customer, site and product linkage, cross-business read/write protection, reminder editing and rescheduling, completion and dismissal. All eight migrations applied to empty QA. Upgrade retained the 28 existing reminders as General.
+- Tested backend Prisma validation, TypeScript, ESLint, formatting, Nest build, 37 unit tests, 6 E2E tests and node test/postgres.cjs. Test environment used the temporary sterlingv2qa cluster and generated fixtures.
+- Deferred physical Android verification by request. Android timings and sizes not measured. The earlier finance benchmark task is outside this assignment.
+
+- Tested Flutter analysis, format check on 17 changed Dart files and 33 selected tests including the isolated API, date boundaries, nullable history, contract parsing, English/Gujarati screens and dashboard links. The original dashboard test caught a reminder title regression. The category now has its own line and the original assertion passed.
+- Tested debug Flutter Web in headless Chrome at 390 × 844 using generated fixtures. Owner browser timezone America/Los_Angeles. Verified photo-backed installation, prefilled pump and cover on the next visit, repair diagnosis and work, one covered completion, creating a ₹1,200.25 contract, undated job creation, daily calendar exclusion, setting the first appointment, assignment and cancellation with persisted reasons. Checked direct-link saves return to the corresponding list. Reminder checks covered creation, editing, rescheduling, due-day groups, dismissal and completion. Technician Chrome verified assigned-only views, service checklist, TDS, successful completion, reschedule request and forbidden billing route. Screenshots under mobile/build/browser-qa are local generated artifacts.
+- Tested Chrome activity ordering by moving the first RO activity down and checking its new position through the API. Server ordering verified independently for RO, solar and geyser. Implementation commits 16df214 and 10fd8df. Browser checks 4b21cc3. Task 05 stops here.

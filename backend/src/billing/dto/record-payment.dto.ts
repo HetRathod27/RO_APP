@@ -8,10 +8,14 @@ import {
   NotEquals,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PaymentMethod } from '@prisma/client';
+import { PaymentMethod, PaymentType } from '@prisma/client';
 
 export class RecordPaymentDto {
   @IsOptional() @IsUUID('4') requestId?: string;
+  @ApiPropertyOptional({ enum: ['RECEIPT', 'REFUND', 'CORRECTION'] })
+  @IsOptional()
+  @IsEnum(PaymentType)
+  type?: PaymentType;
   @ApiProperty({
     example: 180000,
     description:

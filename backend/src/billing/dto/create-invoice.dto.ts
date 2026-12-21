@@ -60,6 +60,15 @@ export class CreateInvoiceDto {
   @Min(0)
   taxAmountPaise?: number = 0;
 
+  @ApiPropertyOptional({
+    example: 0,
+    description: 'Optional tax rate in basis points (e.g. 1800 = 18.00%)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  taxPercentBps?: number;
+
   @ApiProperty({ type: [InvoiceLineItemDto] })
   @IsArray()
   @ArrayMinSize(1, { message: 'Invoice must contain at least one line item' })

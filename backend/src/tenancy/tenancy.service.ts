@@ -50,6 +50,7 @@ export class TenancyService {
               reviewUrl: dto.reviewUrl ?? '',
               address: dto.address ?? '',
               phones: dto.phones ?? '',
+              signature: dto.signature ?? '',
               terms: dto.terms ?? '',
             }
           : undefined,

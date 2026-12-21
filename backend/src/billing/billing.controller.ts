@@ -32,6 +32,17 @@ export class BillingController {
   constructor(private readonly billingService: BillingService) {}
 
   @Requires('finance.record')
+  @Get('income')
+  @ApiOperation({ summary: 'List unallocated recorded income or advance payments' })
+  listUnallocatedIncome(
+    @CurrentUser('businessId') businessId: string,
+    @Query('customerId') customerId?: string,
+    @Query('jobId') jobId?: string,
+  ) {
+    return this.billingService.listUnallocatedIncome(businessId, customerId, jobId);
+  }
+
+  @Requires('finance.record')
   @Post('income')
   income(@CurrentUser() user: AuthenticatedUser, @Body() dto: IncomeDto) {
     return this.billingService.income(user.businessId, user.userId, dto);

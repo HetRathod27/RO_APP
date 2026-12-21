@@ -65,7 +65,7 @@ describe('BillingService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('should calculate paise correctly and format sequential receipt number', async () => {
+    it('should calculate paise correctly, support taxPercentBps and format sequential receipt number', async () => {
       prisma.customer.findFirst.mockResolvedValue({ id: 'cust-1', businessId });
       prisma.business.update.mockResolvedValue({ id: 'biz-1', invoiceSequence: 5 });
 
@@ -87,6 +87,18 @@ describe('BillingService', () => {
       expect(result.subtotalPaise).toBe(BigInt(130000));
       expect(result.totalPaise).toBe(BigInt(131800));
       expect(result.receiptNumber).toMatch(/^REC-[A-Z0-9-]+-00005$/);
+
+      const percentResult = await service.createInvoice(businessId, userId, {
+        customerId: 'cust-1',
+        discountPaise: 5000,
+        taxPercentBps: 500, // 5.00% of (130000 - 5000 = 125000) = 6250
+        lineItems: [
+          { description: 'Filter', quantity: 2, unitRatePaise: 50000 },
+          { description: 'Labour', quantity: 1, unitRatePaise: 30000 },
+        ],
+      });
+      expect(percentResult.taxAmountPaise).toBe(BigInt(6250));
+      expect(percentResult.totalPaise).toBe(BigInt(131250));
     });
   });
 

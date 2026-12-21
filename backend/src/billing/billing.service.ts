@@ -23,6 +23,30 @@ export class BillingService {
     if (!jobs.length) throw new NotFoundException('Job not found');
   }
 
+  async listUnallocatedIncome(businessId: string, customerId?: string, jobId?: string) {
+    return this.prisma.payment.findMany({
+      where: {
+        businessId,
+        invoiceId: null,
+        allocation: null,
+        amountPaise: { gt: 0 },
+        ...(customerId ? { customerId } : {}),
+        ...(jobId ? { jobId } : {}),
+      },
+      orderBy: [{ paidAt: 'desc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        customerId: true,
+        jobId: true,
+        type: true,
+        method: true,
+        amountPaise: true,
+        paidAt: true,
+        notes: true,
+      },
+    });
+  }
+
   async income(businessId: string, recordedByUserId: string, dto: IncomeDto) {
     return this.prisma.$transaction(async (tx) => {
       await this.lockJob(tx, businessId, dto.customerId, dto.jobId);
@@ -71,9 +95,14 @@ export class BillingService {
       };
     });
 
-    const taxAmountPaise = BigInt(dto.taxAmountPaise ?? 0);
     const discountPaise = BigInt(dto.discountPaise ?? 0);
     if (discountPaise > subtotalPaise) throw new BadRequestException('Excess discount');
+    const taxAmountPaise =
+      dto.taxAmountPaise && dto.taxAmountPaise > 0
+        ? BigInt(dto.taxAmountPaise)
+        : dto.taxPercentBps && dto.taxPercentBps > 0
+          ? ((subtotalPaise - discountPaise) * BigInt(dto.taxPercentBps) + 5000n) / 10000n
+          : 0n;
     const totalPaise = subtotalPaise - discountPaise + taxAmountPaise;
 
     // 4. Sequential receipt number generation and invoice creation in transaction (D-019)
@@ -108,13 +137,26 @@ export class BillingService {
         ? await tx.serviceJob.findFirst({
             where: { businessId, id: dto.serviceJobId },
             select: {
+              kind: true,
+              serviceType: true,
               roUnit: {
-                select: { site: true, components: { where: { businessId, replacedAt: null } } },
+                select: {
+                  brand: true,
+                  category: true,
+                  model: true,
+                  color: true,
+                  capacityLitres: true,
+                  geyserType: true,
+                  serialNumber: true,
+                  site: true,
+                  components: { where: { businessId, replacedAt: null } },
+                },
               },
             },
           })
         : null;
       const site = source?.roUnit?.site;
+      const unit = source?.roUnit;
       const invoice = await tx.invoice.create({
         data: {
           businessId,
@@ -134,6 +176,7 @@ export class BillingService {
             phone: customer.phone,
             address: [
               site?.lines ?? customer.address,
+              site?.area,
               site?.city ?? customer.city,
               site?.pincode ?? customer.pincode,
             ]
@@ -142,6 +185,19 @@ export class BillingService {
             reference: [customer.referenceSource, customer.referrerName]
               .filter(Boolean)
               .join(' · '),
+            serviceType: source?.kind ?? source?.serviceType ?? null,
+            taxPercentBps: dto.taxPercentBps ?? 0,
+            product: unit
+              ? {
+                  brand: unit.brand,
+                  category: unit.category,
+                  model: unit.model,
+                  color: unit.color,
+                  capacityLitres: unit.capacityLitres,
+                  geyserType: unit.geyserType,
+                  serialNumber: unit.serialNumber,
+                }
+              : null,
             components: Object.fromEntries(
               (source?.roUnit?.components ?? []).map((c) => [
                 c.type,
@@ -188,9 +244,12 @@ export class BillingService {
       if (
         !Number.isSafeInteger(dto.amountPaise) ||
         !dto.amountPaise ||
-        (dto.amountPaise > 0 && dto.referencePaymentId)
+        (dto.amountPaise > 0 && dto.referencePaymentId) ||
+        (dto.type &&
+          ((dto.amountPaise > 0 && dto.type !== 'RECEIPT') ||
+            (dto.amountPaise < 0 && dto.type !== 'REFUND' && dto.type !== 'CORRECTION')))
       )
-        throw new BadRequestException('Invalid payment amount or reference');
+        throw new BadRequestException('Invalid payment amount, type, or reference');
       const invoice = await tx.invoice.findFirst({
         where: { id: invoiceId, businessId },
       });
@@ -263,7 +322,8 @@ export class BillingService {
           customerId: invoice.customerId,
           jobId: invoice.serviceJobId,
           requestId: dto.requestId,
-          type: amountPaise < 0n ? 'REFUND' : 'RECEIPT',
+          type:
+            amountPaise < 0n ? (dto.type === 'CORRECTION' ? 'CORRECTION' : 'REFUND') : 'RECEIPT',
           balanceBefore: invoice.totalPaise - invoice.paidAmountPaise,
           balanceAfter: invoice.totalPaise - invoice.paidAmountPaise - amountPaise,
           method: dto.method,

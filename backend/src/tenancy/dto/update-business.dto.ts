@@ -12,6 +12,7 @@ export class UpdateBusinessDto {
   reviewUrl?: string;
   @IsOptional() @IsString() @MaxLength(350) address?: string;
   @IsOptional() @IsString() @MaxLength(90) phones?: string;
+  @IsOptional() @IsString() @MaxLength(90) signature?: string;
   @IsOptional() @IsString() @MaxLength(900) terms?: string;
   @ApiProperty({ example: 'PureAqua Services Private Limited' })
   @IsString()

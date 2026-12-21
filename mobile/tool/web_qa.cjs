@@ -189,8 +189,10 @@ async function main(technician = false) {
       discountPaise: 5000,
       requestId: randomUUID(),
     });
-    await api("backups/setup", {});
-    await api("backups", {});
+    if (!process.argv.includes('--backup')) {
+      await api("backups/setup", {});
+      await api("backups", {});
+    }
     const pause = (ms) => page.waitForTimeout(ms);
     async function snap(name) {
       await pause(600);
@@ -324,6 +326,37 @@ async function main(technician = false) {
       "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
       "base64",
     );
+    if(process.argv.includes('--backup')){
+      await page.goto(origin+'/#/more');
+      await pause(1100);
+      await go('Backup and recovery');
+      await go('Enable daily backups');
+      // Never capture the one-time recovery key in logs, screenshots or traces.
+      await go('I saved it');
+      await go('Back up now');
+      await pause(1000);
+      await snap('backup-summary');
+      const text=await tree();
+      assert.match(text,/Last verified local backup/);
+      assert.match(text,/Local storage used: [1-9]/);
+      assert.match(text,/Server setup required/);
+      await go('Back up now');
+      await pause(1000);
+      await snap('backup-now');
+      await go(/Backups to keep/);
+      await go('Save');
+      await go('Refresh');
+      await check('Export encrypted backup');
+      const event=page.waitForEvent('download');
+      await go('Export encrypted backup');
+      const download=await event;
+      assert.match(download.suggestedFilename(),/\.swb$/);
+      assert.equal(await download.failure(),null);
+      assert.doesNotMatch(await tree(), /Could not save|request failed/);
+      assert.deepEqual(failures,[]);
+      console.log('Backup Chrome QA passed');
+      return;
+    }
     if(process.argv.includes('--analytics')){
       await api('amc',{customerId:customer.id,roUnitId:unit.id,startDate:'2020-01-01',endDate:'2040-01-01',totalVisitsAllowed:3,amountPaise:10000});
       await go(/Nearby customers/i);
@@ -869,7 +902,7 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-(process.argv.includes('--service-owner')||process.argv.includes('--analytics')?main():main(true)
+(process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
     console.error(err.message.slice(0, 1200));

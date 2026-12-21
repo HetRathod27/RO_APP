@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/network/api_client.dart';
 import 'package:dio/dio.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
@@ -15,11 +17,30 @@ class BackupScreen extends ConsumerStatefulWidget {
 
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   late Future<Map> request = load();
+  int page = 1;
+  final scroll = ScrollController();
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
   Future<Map> load() async =>
-      await ref.read(apiClientProvider).get('/backups') as Map;
+      await ref
+              .read(apiClientProvider)
+              .get('/backups', queryParameters: {'page': page})
+          as Map;
+  void historyPage(int next) {
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() {
+      page = next;
+      request = load();
+    });
+  }
+
   bool busy = false;
   bool get gu => Localizations.localeOf(context).languageCode == 'gu';
-  Future<void> exportBackup(String id) async {
+  Future<void> exportBackup(String id, {bool drive = false}) async {
     if (busy) return;
     setState(() => busy = true);
     try {
@@ -27,8 +48,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           .read(apiClientProvider)
           .dio
           .get<Uint8List>(
-            '/backups/$id/download',
-            options: Options(responseType: ResponseType.bytes),
+            drive ? '/backups/$id/drive-download' : '/backups/$id/download',
+            options: Options(
+              responseType: ResponseType.bytes,
+              receiveTimeout: const Duration(minutes: 10),
+            ),
           );
       if (!mounted) return;
       final fileName = 'Sterling-$id.swb';
@@ -55,7 +79,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       }
     } finally {
       if (mounted) {
-        setState(() => busy = false);
+        setState(() {
+          busy = false;
+          request = load();
+        });
       }
     }
   }
@@ -145,16 +172,120 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
+  Future<void> updateDrive(String action) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .post('/backups/$action', data: <String, dynamic>{});
+      if (!mounted) return;
+      if (action == 'drive/connect') {
+        final url = Uri.parse(response['url']);
+        if (url.scheme != 'https') throw const FormatException();
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(gu ? 'Google Drive જોડો' : 'Connect Google Drive'),
+            content: Text(
+              gu
+                  ? 'બૅકઅપ માટેનું ખાતું પસંદ કરો. પરવાનગી આપ્યા પછી અહીં પાછા આવીને રિફ્રેશ કરો.'
+                  : 'Choose your backup account. After granting access, return here and refresh.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final opened = await launchUrl(
+                    url,
+                    mode: LaunchMode.externalApplication,
+                  );
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (!opened && mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          gu ? 'બ્રાઉઝર ખૂલ્યું નથી' : 'Could not open browser',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: Text(gu ? 'આગળ વધો' : 'Continue'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              gu ? 'ફરી પ્રયાસ કરો' : 'Drive request failed. Try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          request = load();
+        });
+      }
+    }
+  }
+
+  String status(String? value) {
+    final names = <String, (String, String)>{
+      'VERIFIED': ('Verified', 'ચકાસેલ'),
+      'RUNNING': ('In progress', 'ચાલુ'),
+      'EXPIRED': ('Expired', 'સમાપ્ત'),
+      'FAILED': ('Failed', 'નિષ્ફળ'),
+      'QUEUED': ('Queued', 'બાકી'),
+      'UPLOADING': ('Uploading', 'અપલોડ ચાલુ'),
+      'RETRY': ('Retry scheduled', 'ફરી પ્રયાસ થશે'),
+      'QUOTA': ('Drive storage full', 'Drive માં જગ્યા નથી'),
+      'RECONNECT': ('Reconnect Drive', 'Drive ફરી જોડો'),
+      'MISMATCH': ('File mismatch', 'ફાઇલ મેળ ખાતી નથી'),
+      'TRANSFER': ('Transfer failed', 'ટ્રાન્સફર નિષ્ફળ'),
+      'MISSING': ('File missing', 'ફાઇલ મળી નથી'),
+      'DISK_FULL': ('Server storage full', 'સર્વરમાં જગ્યા નથી'),
+      'INTEGRITY': ('Verification failed', 'ચકાસણી નિષ્ફળ'),
+      'INTERRUPTED': ('Interrupted', 'અધૂરું'),
+      'EXPORT': ('Check server and photo storage', 'સર્વર અને ફોટા તપાસો'),
+    };
+    final pair = names[value];
+    return pair == null
+        ? '–'
+        : gu
+        ? pair.$2
+        : pair.$1;
+  }
+
+  String? pendingId;
   Future<void> start(bool setup) async {
     if (busy) return;
     setState(() => busy = true);
     try {
-      final result = await ref
+      final response = await ref
           .read(apiClientProvider)
+          .dio
           .post(
             setup ? '/backups/setup' : '/backups',
-            data: <String, dynamic>{},
+            data: <String, dynamic>{
+              if (!setup) 'requestId': pendingId ??= newRequestId(),
+            },
+            options: Options(receiveTimeout: const Duration(minutes: 6)),
           );
+      page = 1;
+      pendingId = null;
+      final result = response.data;
       if (!mounted) return;
       if (setup) {
         await showDialog<void>(
@@ -211,7 +342,20 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(gu ? 'બેકઅપ' : 'Backups')),
+    appBar: AppBar(
+      title: Text(gu ? 'બેકઅપ' : 'Backups'),
+      actions: [
+        IconButton(
+          tooltip: gu ? 'રિફ્રેશ' : 'Refresh',
+          onPressed: busy
+              ? null
+              : () => setState(() {
+                  request = load();
+                }),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
     body: FutureBuilder<Map>(
       future: request,
       builder: (context, snapshot) {
@@ -232,18 +376,17 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         final available = snapshot.data!['available'] == true;
         final limits = snapshot.data!['retention'] as Map?;
         final runs = snapshot.data!['runs'] as List;
-        final verified = runs.where((r) => r['status'] == 'VERIFIED');
-        final size = verified.fold<int>(
-          0,
-          (total, r) => total + (r['size'] as int? ?? 0),
-        );
+        final data = snapshot.data!;
+        final connected = data['driveConnected'] == true;
+        final drive = data['driveAvailable'] == true;
         return ListView(
+          controller: scroll,
           padding: const EdgeInsets.all(16),
           children: [
             Text(
               gu
-                  ? 'સર્વર પર સ્થાનિક બેકઅપ. ઑફસાઇટ નકલની ચકાસણી બાકી છે.'
-                  : 'Local server backups. Offsite recovery is unverified.',
+                  ? 'દૈનિક બૅકઅપ સર્વર ચાલુ હોય ત્યારે જ થાય છે.'
+                  : 'Daily backups require the server to be running.',
             ),
             if (!available)
               Text(gu ? 'સર્વર પર કી સેટ કરો' : 'Server key required')
@@ -267,37 +410,148 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 trailing: const Icon(Icons.edit_outlined),
                 onTap: busy ? null : () => retention(limits),
               ),
-            if (verified.isNotEmpty)
+            if (data['lastVerified'] != null)
               ListTile(
                 title: Text(
-                  gu ? 'છેલ્લું ચકાસેલ બૅકઅપ' : 'Last verified in this list',
+                  gu ? 'છેલ્લું ચકાસેલ બૅકઅપ' : 'Last verified local backup',
                 ),
                 subtitle: Text(
-                  DateFormatter.formatDateTime(verified.first['finishedAt']),
+                  DateFormatter.formatDateTime(data['lastVerified']),
                 ),
               ),
             Text(
               gu
-                  ? 'આ યાદીમાં ચકાસેલ બૅકઅપનું કદ: $size B'
-                  : 'Verified backups in this list: $size B',
+                  ? 'સર્વર પર વપરાયેલ જગ્યા: ${data['storageBytes']} B'
+                  : 'Local storage used: ${data['storageBytes']} B',
             ),
-            if (busy) const LinearProgressIndicator(),
-            for (final run in snapshot.data!['runs'] as List)
+            if (!setup) ...[
               ListTile(
-                trailing: run['status'] == 'VERIFIED' && run['size'] != null
-                    ? IconButton(
-                        tooltip: gu ? 'નિકાસ' : 'Export encrypted backup',
-                        icon: const Icon(Icons.download_outlined),
-                        onPressed: busy ? null : () => exportBackup(run['id']),
-                      )
-                    : null,
-                leading: Icon(
-                  run['status'] == 'VERIFIED'
-                      ? Icons.verified_outlined
-                      : Icons.info_outline,
+                title: const Text('Google Drive'),
+                subtitle: Text(
+                  !drive
+                      ? (gu ? 'સર્વર સેટઅપ બાકી છે' : 'Server setup required')
+                      : connected
+                      ? (gu
+                            ? 'જોડાયેલ · દરેક નકલની સ્થિતિ નીચે જુઓ'
+                            : 'Connected · Check each upload below')
+                      : (gu ? 'જોડાયેલ નથી' : 'Not connected'),
                 ),
+              ),
+              if (data['driveWarning'] != null)
+                Text(
+                  gu
+                      ? 'જૂની નકલો સાફ થઈ નથી'
+                      : 'Older copies could not be removed',
+                ),
+              Wrap(
+                children: [
+                  if (drive)
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => updateDrive('drive/connect'),
+                      child: Text(
+                        connected
+                            ? (gu ? 'ફરી જોડો' : 'Reconnect')
+                            : (gu ? 'Drive જોડો' : 'Connect Drive'),
+                      ),
+                    ),
+                  if (connected)
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => updateDrive('drive/disconnect'),
+                      child: Text(gu ? 'Drive અલગ કરો' : 'Disconnect Drive'),
+                    ),
+                ],
+              ),
+            ],
+            if (busy) const LinearProgressIndicator(),
+            if (runs.isEmpty) Text(gu ? 'બૅકઅપ નથી' : 'No backups yet'),
+            for (final run in runs)
+              ListTile(
                 title: Text(DateFormatter.formatDateTime(run['createdAt'])),
-                subtitle: Text("${run['status']} · ${run['size'] ?? '-'} B"),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        "${gu ? 'સ્થાનિક' : 'Local'} · ${status(run['status'])}",
+                        if (run['size'] != null) "${run['size']} B",
+                        if (run['error'] != null) status(run['error']),
+                      ].join(' · '),
+                    ),
+                    if (run['driveStatus'] != null)
+                      Text(
+                        [
+                          'Drive',
+                          status(run['driveStatus']),
+                          if (run['driveError'] != null)
+                            status(run['driveError']),
+                          if (run['driveStatus'] == 'RETRY' &&
+                              run['driveRetryAt'] != null)
+                            DateFormatter.formatDateTime(run['driveRetryAt']),
+                        ].join(' · '),
+                      ),
+                    Wrap(
+                      children: [
+                        if (run['status'] == 'VERIFIED' && run['size'] != null)
+                          IconButton(
+                            tooltip: gu ? 'નિકાસ' : 'Export encrypted backup',
+                            icon: const Icon(Icons.download_outlined),
+                            onPressed: busy
+                                ? null
+                                : () => exportBackup(run['id']),
+                          ),
+                        if (connected && drive && run['remote'] == true)
+                          IconButton(
+                            tooltip: gu
+                                ? 'Drive પરથી ઉતારો'
+                                : 'Download from Drive',
+                            icon: const Icon(Icons.cloud_download_outlined),
+                            onPressed: busy
+                                ? null
+                                : () => exportBackup(run['id'], drive: true),
+                          ),
+                        if (connected &&
+                            drive &&
+                            run['status'] == 'VERIFIED' &&
+                            [
+                              null,
+                              'FAILED',
+                              'RETRY',
+                              'EXPIRED',
+                            ].contains(run['driveStatus']))
+                          TextButton(
+                            onPressed: busy
+                                ? null
+                                : () => updateDrive("${run['id']}/retry"),
+                            child: Text(
+                              gu ? 'Drive પર મોકલો' : 'Upload to Drive',
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            if (page > 1 || data['hasMore'] == true)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: busy || page == 1
+                        ? null
+                        : () => historyPage(page - 1),
+                    child: Text(gu ? 'નવી નકલો' : 'Newer'),
+                  ),
+                  TextButton(
+                    onPressed: busy || data['hasMore'] != true
+                        ? null
+                        : () => historyPage(page + 1),
+                    child: Text(gu ? 'જૂની નકલો' : 'Older'),
+                  ),
+                ],
               ),
           ],
         );

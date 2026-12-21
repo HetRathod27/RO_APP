@@ -1,3 +1,19 @@
+# Task 06 handoff — 21 December 2026
+
+Branch `improvement/sterling-v2`. Completed Task 06 (Billing and financial workflows), superseding older task numbering below.
+
+- **Commits added in Task 06:**
+  - `3c6a00d` — `billing: expose unallocated income, product snapshot, tax %, signature and corrections` (`backend/src/billing/*`, `backend/src/tenancy/*`, `backend/test/postgres.cjs`).
+  - `5ed0dae` — `mobile: complete billing creation, linked income, QR/PDF memos, ledger corrections and Chrome QA` (`en_strings.dart`, `gu_strings.dart`, `billing_repository.dart`, `invoice_model.dart`, `create_invoice_screen.dart`, `invoice_detail_screen.dart`, `pdf_receipt_generator.dart`, `record_payment_dialog.dart`, `settings_screen.dart`, `mobile/test/billing_workflow_test.dart`, `mobile/tool/web_qa.cjs`).
+- **Verified checks (isolated PostgreSQL `127.0.0.1:55483`, API `127.0.0.1:35483`, Chrome `127.0.0.1:35484`):**
+  - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, `node test/postgres.cjs` (`Last customer page, phone search, summary in ms: 159`, `PostgreSQL workflow passed`).
+  - Flutter: `dart format` (`0 changed`), `flutter analyze --no-pub` (`0 issues`), 35/35 unit/widget tests (including `test/billing_workflow_test.dart`), `isolated_api_test.dart` (`All tests passed!`), debug web build, sample EN / 2-page GU / paid zero-QR PDF generation & PNG visual inspection (`build/qa-pdfs/pages/`).
+  - Chrome QA: `node tool/web_qa.cjs` (`Technician Chrome QA passed` & `Chrome QA passed` — receipt/payment Settings save, unbilled ₹100.00 service income linking banner, multi-item receipt + discount + 10% tax, UPI & Review QRs, partial -> paid UPI QR omission -> ₹50.00 `CORRECTION` regenerating QR, EN/GU share toggle; visually inspected `billing-create.png`, `billing-detail.png`, `billing-correction.png`).
+- **Blocked / remaining external or later-task items:**
+  - Physical Android printing, WhatsApp share-sheet handoff, camera/GPS denial prompts remain `Blocked` (no physical device connected).
+  - Remaining unassigned checklist items: `analytics.ts` finance SQL optimization (`R-PERF-3`), backup retention full-disk usage & Google Drive OAuth (`R-BAK-4/6`), Nearby/Reports browser E2E (`R-NEAR-*`, `R-REP-*`), resilience/security cleanup, emulator checks, and release signing (`R-SIZE-1`).
+- **Next action:** On the next assignment, read its explicit scope and `doc/v2-task-rules.md`, inspect `git status -sb` & `git log -10 --oneline`, and reuse isolated `sterlingv2qa` (`55483`). Note the `35483` daemon was stopped cleanly before ending Task 06.
+
 # Task 05 handoff — 21 December 2026
 
 Branch improvement/sterling-v2. The user's Task 05 covers service management, AMC and manual reminders. This checkpoint supersedes older task numbering below.

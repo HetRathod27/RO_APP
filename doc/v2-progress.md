@@ -58,20 +58,20 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-ACT-2|P0|jobs.service.ts, work_sheet.dart|postgres.cjs|Tested|Activity nameSnapshot immutable after catalogue rename|
 |R-COMP-1|P0|work_sheet.dart, jobs.service.ts|postgres.cjs|Tested|Separate component fields + Cover/Opener + TDS|
 |R-COMP-2|P0|jobs.service.ts, ro_units|postgres.cjs|Tested|Component replacement history linked to product|
-|R-BILL-1|P0|pdf_receipt_generator.dart, invoice_detail_screen.dart|business_test.dart|Tested|Header, memo table, components, discount, tax, advance, QR, terms|
-|R-BILL-2|P0|pdf_receipt_generator.dart|business_test.dart|Tested|Gujarati rasterized PDF generated; physical printing blocked (no device)|
-|R-BILL-3|P0|pdf_receipt_generator.dart|Inspection|Implemented|Service and sales receipt wording; no GST claim|
+|R-BILL-1|P0|pdf_receipt_generator.dart, invoice_detail_screen.dart, billing.service.ts|business_test.dart, billing_workflow_test.dart and web_qa.cjs|Tested|Header, memo table, product/components, discount, tax %, advance, signature, QRs, terms|
+|R-BILL-2|P0|pdf_receipt_generator.dart|billing_workflow_test.dart and pymupdf inspection|Tested|EN and 2-page long-name/address Gujarati PDFs inspected as PNGs; repeated table header verified; physical printing blocked|
+|R-BILL-3|P0|create_invoice_screen.dart, pdf_receipt_generator.dart, billing.service.ts|billing_workflow_test.dart and web_qa.cjs|Tested|Cash/Debit Memo & Service/Sales Receipt wording, no GST claim, optional integer-bps tax %|
 |R-BILL-4|P0|billing.service.ts|postgres.cjs|Tested|Atomic Business.invoiceSequence + requestId idempotency (409)|
-|R-BILL-5|P0|billing.service.ts, invoice_model.dart|postgres.cjs|Tested|Immutable receiptSnapshot and payment/refund ledger|
-|R-LEDGER-1|P0|billing.service.ts|postgres.cjs and isolated_api_test.dart|Tested|Advance, allocation without double-count, refund cap, concurrency|
+|R-BILL-5|P0|billing.service.ts, invoice_model.dart|postgres.cjs|Tested|Immutable receiptSnapshot (product, components, settings, ref) and payment/refund/correction ledger|
+|R-LEDGER-1|P0|billing.service.ts, record_payment_dialog.dart|postgres.cjs, isolated_api_test.dart, billing_workflow_test.dart and web_qa.cjs|Tested|Unallocated service income/advance linked without double-count, refund/correction cap, concurrency|
 |R-LEDGER-2|P0|billing.controller.ts, roles.guard.ts|postgres.cjs|Tested|Technician 403 enforced on billing/payment/income endpoints|
-|R-LEDGER-3|P0|billing.service.ts, schema.prisma|postgres.cjs|Implemented|Actor, timestamp, reversal link, and snapshot persisted|
-|R-QR-1|P0|settings_screen.dart, update-business.dto.ts|postgres.cjs|Tested|UPI/payee/review URL validated and omitted when absent|
-|R-QR-2|P0|invoice_model.dart, pdf_receipt_generator.dart|business_test.dart|Tested|Exact integer-paise UPI URI; null when balance is 0|
-|R-QR-3|P0|pdf_receipt_generator.dart|business_test.dart|Tested|Local QR + UPI ID line rendered|
-|R-QR-4|P0|pdf_receipt_generator.dart, update-business.dto.ts|postgres.cjs and business_test.dart|Tested|Review URL validated and rendered as QR|
-|R-WA-1|P0|pdf_receipt_generator.dart, invoice_detail_screen.dart|business_test.dart|Tested|EN/GU message prepared with PDF; device WhatsApp handoff blocked (no device)|
-|R-WA-2|P0|pdf_receipt_generator.dart|flutter build web and flutter analyze|Implemented|share_plus XFile.fromData PDF + wa.me text fallback|
+|R-LEDGER-3|P0|billing.service.ts, schema.prisma, billing_workflow_test.dart|postgres.cjs and billing_workflow_test.dart|Tested|Actor, timestamp, balanceBefore/After, CORRECTION/REFUND reversal link, snapshot persisted|
+|R-QR-1|P0|settings_screen.dart, update-business.dto.ts|postgres.cjs and web_qa.cjs|Tested|UPI/payee/review URL/signature configured in Settings & omitted when absent|
+|R-QR-2|P0|invoice_model.dart, invoice_detail_screen.dart, pdf_receipt_generator.dart|business_test.dart, billing_workflow_test.dart and web_qa.cjs|Tested|Exact integer-paise UPI URI; regenerated on correction balance; omitted when paid (0)|
+|R-QR-3|P0|invoice_detail_screen.dart, pdf_receipt_generator.dart|billing_workflow_test.dart and web_qa.cjs|Tested|Local QR in PDF & on-screen receipt preview paired with UPI ID & balance line|
+|R-QR-4|P0|pdf_receipt_generator.dart, invoice_detail_screen.dart, update-business.dto.ts|postgres.cjs, billing_workflow_test.dart and web_qa.cjs|Tested|Review URL validated and rendered as QR in both UI preview and PDF|
+|R-WA-1|P0|pdf_receipt_generator.dart, invoice_detail_screen.dart|business_test.dart, billing_workflow_test.dart and web_qa.cjs|Tested|EN/GU per-share language toggle + PDF & WhatsApp text prepared; device WhatsApp handoff blocked (no device)|
+|R-WA-2|P0|pdf_receipt_generator.dart|flutter build web and flutter analyze|Implemented|share_plus XFile.fromData PDF + wa.me text fallback; no auto-send in tests|
 |R-AMC-1|P1|amc.service.ts, amc screens|postgres.cjs|Tested|AMC creation, expiry, and customer/product linking|
 |R-AMC-2|P0|jobs.service.ts, amc.service.ts|postgres.cjs|Tested|Concurrent completion consumes 1 visit; schedule/cancel consumes 0|
 |R-REM-1|P1|reminders.service.ts and Flutter reminder screens|postgres.cjs, service_management_test.dart and web_qa.cjs|Tested|Manual categories, consistent linked records, edit, reschedule, complete, dismiss and India-day filters|
@@ -270,3 +270,19 @@ See commit history `7b73a28..b5ed319`:
 - Tested Flutter analysis, format check on 17 changed Dart files and 33 selected tests including the isolated API, date boundaries, nullable history, contract parsing, English/Gujarati screens and dashboard links. The original dashboard test caught a reminder title regression. The category now has its own line and the original assertion passed.
 - Tested debug Flutter Web in headless Chrome at 390 × 844 using generated fixtures. Owner browser timezone America/Los_Angeles. Verified photo-backed installation, prefilled pump and cover on the next visit, repair diagnosis and work, one covered completion, creating a ₹1,200.25 contract, undated job creation, daily calendar exclusion, setting the first appointment, assignment and cancellation with persisted reasons. Checked direct-link saves return to the corresponding list. Reminder checks covered creation, editing, rescheduling, due-day groups, dismissal and completion. Technician Chrome verified assigned-only views, service checklist, TDS, successful completion, reschedule request and forbidden billing route. Screenshots under mobile/build/browser-qa are local generated artifacts.
 - Tested Chrome activity ordering by moving the first RO activity down and checking its new position through the API. Server ordering verified independently for RO, solar and geyser. Implementation commits 16df214 and 10fd8df. Browser checks 4b21cc3. Task 05 stops here.
+
+## Task 06 — Billing and Financial Workflows, 21 December 2026
+
+- **Backend (`3c6a00d`):**
+  - Added `GET /api/v1/invoices/income` (`BillingController` & `BillingService.listUnallocatedIncome`) scoped by `businessId` + optional `customerId`/`jobId` and guarded by `finance.record` (`403` for technicians) to surface unallocated pre-recorded income/advance prior to billing.
+  - Extended `CreateInvoiceDto` (`taxPercentBps`) and `BillingService.createInvoice` to compute exact integer basis-point tax when supplied, snapshot `product` details (`brand`, `category`, `model`, `color`, `capacityLitres`, `geyserType`, `serialNumber`), `serviceType`, and `site.area` into `receiptSnapshot`, and validate total >= pre-recorded unallocated income (`400` if below).
+  - Extended `RecordPaymentDto` (`type`) and `BillingService.recordPayment` to record explicit `CORRECTION` vs `REFUND` negative entries with original-payment & balance caps; added `signature` setting in `UpdateBusinessDto` / `TenancyService` (`receiptSettings`).
+- **Mobile & PDF (`5ed0dae`):**
+  - Updated `CreateInvoiceScreen` to use `customerPickerProvider`, load customer service visits + unallocated income (`₹500.00` banner showing automatic linking without double-counting), support integer-bps `Optional tax (%)`, and localized labels (including missing `'unit_price'` -> `Rate` / `ભાવ` in `en_strings.dart` & `gu_strings.dart`).
+  - Updated `InvoiceDetailScreen` to show `receiptSnapshot` reference, product & component blocks, Subtotal/Discount/Tax/Advance/Paid/Balance, on-screen `Barcode.qrCode` UPI Payment QR (omitted when paid, regenerated when correction re-opens balance) & Google Review QR, bilingual EN/GU share toggle, and `ADVANCE`/`INCOME`/`REFUND`/`CORRECTION` badges.
+  - Localized `RecordPaymentDialog` (`Payment`/`Refund`/`Correction`, all 6 `PaymentMethod` enums, refundable remaining check) and added `Authorized signatory` to `SettingsScreen`.
+  - Updated `PdfReceiptGenerator` to include Cash/Debit Memo header, customer reference, product line, 2-column technical component grid (`[x]`/`[ ]`), repeated table headers across multi-page receipts, optional tax %, signatory, payment QR + UPI ID line, and review QR.
+- **Verified (isolated PostgreSQL `127.0.0.1:55483`, API `35483`, Chrome `35484`):**
+  - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, and `node test/postgres.cjs` passed (`Last customer page, phone search, summary in ms: 159`, `PostgreSQL workflow passed`).
+  - Flutter & Chrome: `dart format` (`0 changed`), `flutter analyze --no-pub` (`0 issues`), 35/35 unit/widget tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`, `service_management_test.dart`, plus new `billing_workflow_test.dart`), `isolated_api_test.dart` (`All tests passed!`), debug web build, and `node tool/web_qa.cjs` (`Technician Chrome QA passed` & `Chrome QA passed` — Settings UPI/Review/Signatory save, linked ₹100.00 unbilled income on receipt creation, multi-item + discount + 10% tax = ₹825.00, QR visibility, partial -> paid QR omission -> ₹50.00 `CORRECTION` regenerating QR & EN/GU chip).
+  - Visually inspected `en_memo.pdf_1.png`, 2-page `gu_multipage.pdf_1.png`/`2.png`, `paid_zero.pdf_1.png` (rendered at 150 DPI via `pymupdf`), plus `billing-create.png`, `billing-detail.png`, `billing-correction.png`. Physical PDF printing and WhatsApp share-sheet handoffs remain `Blocked` (no physical device).

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/loading_indicator.dart';
@@ -91,22 +90,18 @@ class AMCListScreen extends ConsumerWidget {
                   final contracts = contractsAsync.value;
                   if (contracts == null) {
                     if (contractsAsync.hasError) {
-                      return Center(
-                        child: Text('Error: ${contractsAsync.error}'),
-                      );
+                      return Center(child: Text(context.tr('load_failed')));
                     }
-                    return const LoadingIndicator(
-                      message: 'Loading contracts...',
-                    );
+                    return LoadingIndicator(message: context.tr('loading_amc'));
                   }
                   if (contracts.isEmpty) {
                     return EmptyStateView(
                       icon: Icons.verified_user_outlined,
-                      title: 'No AMC Contracts Found',
+                      title: context.tr('no_contracts'),
                       subtitle: selectedFilter != null
-                          ? 'No contracts match this filter.'
-                          : 'Issue maintenance contracts with visit allowances.',
-                      actionText: 'Create AMC Contract',
+                          ? context.tr('no_contract_matches')
+                          : context.tr('amc_intro'),
+                      actionText: context.tr('new_amc'),
                       onAction: () => context.push('/amc/create'),
                     );
                   }
@@ -128,7 +123,7 @@ class AMCListScreen extends ConsumerWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    amc.customerName ?? 'Customer',
+                                    amc.customerName ?? context.tr('customer'),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 15,
@@ -149,7 +144,7 @@ class AMCListScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '${DateFormatter.formatDate(amc.startDate)} → ${DateFormatter.formatDate(amc.endDate)}',
+                                  '${context.displayDate(amc.startDate)} → ${context.displayDate(amc.endDate)}',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppColors.textSecondary,
@@ -159,8 +154,10 @@ class AMCListScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 12),
 
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              runSpacing: 8,
+                              spacing: 10,
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
@@ -172,7 +169,9 @@ class AMCListScreen extends ConsumerWidget {
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    'Visits: ${amc.visitsUsed} / ${amc.totalVisitsAllowed} Used (${amc.remainingVisits} Left)',
+                                    gu
+                                        ? 'મુલાકાતો: ${amc.visitsUsed} / ${amc.totalVisitsAllowed} · બાકી ${amc.remainingVisits}'
+                                        : 'Visits: ${amc.visitsUsed} / ${amc.totalVisitsAllowed} Used (${amc.remainingVisits} Left)',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,

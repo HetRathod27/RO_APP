@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/confirmation_dialog.dart';
@@ -21,10 +20,9 @@ class AMCDetailScreen extends ConsumerWidget {
   Future<void> _cancelContract(BuildContext context, WidgetRef ref) async {
     final confirmed = await ConfirmationDialog.show(
       context: context,
-      title: 'Cancel AMC Contract',
-      message:
-          'Are you sure you want to cancel this AMC contract? No further service visits will be covered.',
-      confirmText: 'Cancel Contract',
+      title: context.tr('cancel_amc'),
+      message: context.tr('cancel_amc_help'),
+      confirmText: context.tr('cancel_contract'),
       isDestructive: true,
     );
 
@@ -46,9 +44,8 @@ class AMCDetailScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text(context.tr('ui_amc_contract_details'))),
       body: contractAsync.when(
-        loading: () =>
-            const LoadingIndicator(message: 'Loading contract specs...'),
-        error: (err, _) => Center(child: Text('Error: $err')),
+        loading: () => LoadingIndicator(message: context.tr('loading_amc')),
+        error: (err, _) => Center(child: Text(context.tr('load_failed'))),
         data: (amc) {
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -64,7 +61,8 @@ class AMCDetailScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              amc.customerName ?? 'Customer Contract',
+                              amc.customerName ??
+                                  context.tr('contract_details'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -91,7 +89,7 @@ class AMCDetailScreen extends ConsumerWidget {
                       _RowItem(
                         label: context.tr('ui_contract_period'),
                         value:
-                            '${DateFormatter.formatDate(amc.startDate)} to ${DateFormatter.formatDate(amc.endDate)}',
+                            '${context.displayDate(amc.startDate)} → ${context.displayDate(amc.endDate)}',
                       ),
                       _RowItem(
                         label: context.tr('ui_total_visits_allowed'),
@@ -139,9 +137,7 @@ class AMCDetailScreen extends ConsumerWidget {
                                       'gu'
                                   ? 'સમય નક્કી નથી'
                                   : 'Unscheduled')
-                            : DateFormatter.formatDateTime(
-                                visit['scheduledAt'],
-                              ),
+                            : context.displayDateTime(visit['scheduledAt']),
                       ),
                       trailing: StatusBadge.fromJobStatus(visit['status']),
                       onTap: () => context.push('/jobs/${visit['id']}'),

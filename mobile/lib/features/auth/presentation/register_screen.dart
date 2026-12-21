@@ -34,7 +34,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final success = await ref.read(authProvider.notifier).register(
+    final success = await ref
+        .read(authProvider.notifier)
+        .register(
           name: _nameController.text,
           businessName: _businessNameController.text,
           email: _emailController.text,
@@ -52,9 +54,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(context.tr('register')),
-      ),
+      appBar: AppBar(title: Text(context.tr('register'))),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -73,8 +73,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Get started with full multi-tenant RO operations management.',
+                  Text(
+                    context.tr('registration_hint'),
                     style: TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -92,12 +92,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+                          const Icon(
+                            Icons.error_outline,
+                            color: AppColors.error,
+                            size: 20,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              authState.errorMessage!,
-                              style: const TextStyle(color: AppColors.error, fontSize: 13),
+                              authState.errorMessage!.startsWith(
+                                    'Session expired',
+                                  )
+                                  ? context.tr('session_ended')
+                                  : context.tr('sign_up_problem'),
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ],
@@ -110,11 +121,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   AppTextField(
                     controller: _businessNameController,
                     label: context.tr('business_name'),
-                    hint: 'e.g. Sterling Aqua Solutions',
-                    prefix: const Icon(Icons.business_outlined, size: 20, color: AppColors.textSecondary),
+                    hint: context.tr('example_business'),
+                    prefix: const Icon(
+                      Icons.business_outlined,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return 'Business name is required';
+                        return context.tr('business_required');
                       }
                       return null;
                     },
@@ -125,11 +140,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   AppTextField(
                     controller: _nameController,
                     label: context.tr('owner_name'),
-                    hint: 'e.g. Rajesh Patel',
-                    prefix: const Icon(Icons.person_outline, size: 20, color: AppColors.textSecondary),
+                    hint: context.tr('example_owner'),
+                    prefix: const Icon(
+                      Icons.person_outline,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return 'Owner name is required';
+                        return context.tr('owner_required');
                       }
                       return null;
                     },
@@ -142,13 +161,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     label: context.tr('email'),
                     hint: 'rajesh@example.com',
                     keyboardType: TextInputType.emailAddress,
-                    prefix: const Icon(Icons.email_outlined, size: 20, color: AppColors.textSecondary),
+                    prefix: const Icon(
+                      Icons.email_outlined,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return 'Email address is required';
+                        return context.tr('email_needed');
                       }
                       if (!val.contains('@') || !val.contains('.')) {
-                        return 'Enter a valid email address';
+                        return context.tr('valid_email');
                       }
                       return null;
                     },
@@ -159,23 +182,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   AppTextField(
                     controller: _passwordController,
                     label: context.tr('password'),
-                    hint: 'Min 8 chars with 1 number/letter',
+                    hint: context.tr('password_hint'),
                     obscureText: _obscurePassword,
-                    prefix: const Icon(Icons.lock_outline, size: 20, color: AppColors.textSecondary),
+                    prefix: const Icon(
+                      Icons.lock_outline,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
                     suffix: IconButton(
                       icon: Icon(
-                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
                         size: 20,
                         color: AppColors.textSecondary,
                       ),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                     validator: (val) {
                       if (val == null || val.isEmpty) {
-                        return 'Password is required';
+                        return context.tr('password_needed');
                       }
                       if (val.length < 8) {
-                        return 'Password must be at least 8 characters';
+                        return context.tr('password_length');
                       }
                       return null;
                     },
@@ -209,4 +239,3 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 }
-

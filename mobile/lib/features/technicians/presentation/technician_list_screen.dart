@@ -35,11 +35,15 @@ class TechnicianListScreen extends ConsumerWidget {
     final newStatus = currentlyActive ? 'INACTIVE' : 'ACTIVE';
     final confirmed = await ConfirmationDialog.show(
       context: context,
-      title: currentlyActive ? 'Deactivate Technician' : 'Activate Technician',
+      title: currentlyActive
+          ? context.tr('deactivate_tech')
+          : context.tr('activate_tech'),
       message: currentlyActive
-          ? 'Deactivating will prevent this technician from accessing the system and receiving new jobs.'
-          : 'Activate this technician for service job assignments?',
-      confirmText: currentlyActive ? 'Deactivate' : 'Activate',
+          ? context.tr('deactivate_help')
+          : context.tr('activate_help'),
+      confirmText: currentlyActive
+          ? context.tr('deactivate_action')
+          : context.tr('activate_action'),
       isDestructive: currentlyActive,
     );
 
@@ -76,15 +80,15 @@ class TechnicianListScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(techniciansListProvider),
         child: techniciansAsync.when(
-          loading: () => const LoadingIndicator(message: 'Loading staff...'),
-          error: (err, _) => Center(child: Text('Error: $err')),
+          loading: () => LoadingIndicator(message: context.tr('loading_staff')),
+          error: (err, _) => Center(child: Text(context.tr('load_failed'))),
           data: (techs) {
             if (techs.isEmpty) {
               return EmptyStateView(
                 icon: Icons.engineering_outlined,
-                title: 'No Technicians Onboarded',
-                subtitle: 'Add field staff to assign service tickets.',
-                actionText: 'Onboard Technician',
+                title: context.tr('no_techs'),
+                subtitle: context.tr('staff_intro'),
+                actionText: context.tr('onboard'),
                 onAction: () => context.push('/technicians/create'),
               );
             }
@@ -142,7 +146,9 @@ class TechnicianListScreen extends ConsumerWidget {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    tech.status,
+                                    context.tr(
+                                      tech.isActive ? 'ACTIVE' : 'INACTIVE',
+                                    ),
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -200,7 +206,9 @@ class TechnicianListScreen extends ConsumerWidget {
                           PopupMenuItem(
                             value: 'toggle_status',
                             child: Text(
-                              tech.isActive ? 'Deactivate' : 'Activate',
+                              tech.isActive
+                                  ? context.tr('deactivate_action')
+                                  : context.tr('activate_action'),
                             ),
                           ),
                         ],

@@ -5,7 +5,8 @@ const { mkdirSync } = require("node:fs");
 const assert = require("node:assert/strict");
 const origin = "http://127.0.0.1:35484";
 const base = "http://127.0.0.1:35483/api/v1/";
-const out = "build/browser-qa";
+const visual = process.argv.find(arg=>['--before','--after'].includes(arg));
+const out = visual ? 'build/browser-qa/'+visual.slice(2) : 'build/browser-qa';
 mkdirSync(out, { recursive: true });
 async function main(technician = false) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -294,12 +295,12 @@ async function main(technician = false) {
       await pause(700);
       await page.getByRole("button", { name: /Request Reschedule/ }).first().click();
       await pause(400);
-      await page.getByRole("textbox", { name: /Enter detailed reason/ }).click();
+      await page.getByRole("textbox", { name: /Enter a reason/ }).first().click();
       await pause(150);
       await page.keyboard.insertText("Customer asked tomorrow");
       await page.getByRole("button", { name: /Submit Request/ }).first().click();
       await pause(900);
-      assert.match(await tree(), /Waiting for business owner/);
+      assert.match(await tree(), /Waiting for the owner to confirm a new time/);
       // Blocked owner URL must redirect back to /dashboard
       await page.goto(origin + "/#/invoices");
       await page.waitForSelector("flutter-view", { timeout: 40000 });
@@ -326,6 +327,45 @@ async function main(technician = false) {
       "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
       "base64",
     );
+    if(visual){
+      const view = async (route,name) => {
+        await page.goto(origin+'/#/'+route);
+        await pause(550);
+        await snap(name);
+      };
+      const sizes=[[360,800],[390,844],[412,915],[1280,900]];
+      for(const [width,height] of sizes){
+        await page.setViewportSize({width,height});
+        await view('dashboard','home-'+width);
+        await view('customers','customers-'+width);
+      }
+      await page.setViewportSize({width:360,height:800});
+      for(const [route,label] of [
+        ['customers/create','add-customer'],['customers/'+customer.id,'customer'],
+        ['ro-units/'+unit.id,'product'],['jobs','jobs'],['jobs/create','schedule'],
+        ['jobs/calendar','calendar'],['invoices','billing'],['invoices/create','bill'],
+        ['amc','amc'],['reminders','reminders'],['technicians','staff'],
+        ['more','more'],['settings','settings']
+      ])await view(route,label);
+      await page.getByRole('radio',{name:/Gujarati/}).click();
+      await pause(900);
+      await page.reload();
+      await page.waitForSelector('flutter-view',{timeout:40000});
+      await pause(2300);
+      if(await semantics.count())await semantics.evaluate(el=>el.click());
+      await snap('gu-reloaded');
+      assert.match(await tree(),/સેટિંગ્સ/);
+      for(const [width,height] of sizes.slice(0,3)){
+        await page.setViewportSize({width,height});
+        await view('dashboard','gu-home-'+width);
+        await view('jobs/create','gu-job-'+width);
+      }
+      await view('more','gu-more');
+      await view('customers/'+customer.id,'gu-customer');
+      assert.deepEqual(failures,[]);
+      console.log('Visual checks and Gujarati persistence passed',visual);
+      return;
+    }
     if(process.argv.includes('--backup')){
       await page.goto(origin+'/#/more');
       await pause(1100);
@@ -570,7 +610,7 @@ async function main(technician = false) {
       return;
     }
     await check(/Home Tab/);
-    await check(/Service visits today 3/);
+    await check(/3\s*Service visits today|Service visits today 3/);
     const homeTree = await tree();
     assert.match(homeTree, /Add Customer/);
     assert.match(homeTree, /Schedule Job/);
@@ -816,6 +856,7 @@ async function main(technician = false) {
         await pause(300);
         await typeBox(page.getByRole("textbox").nth(3), "RO Filter");
         await page.getByRole("textbox").nth(4).click();
+        await pause(150);
         await page.keyboard.press("Control+a");
         await page.keyboard.press("Backspace");
         await page.keyboard.insertText("2");
@@ -823,10 +864,12 @@ async function main(technician = false) {
         await page.mouse.wheel(0, 450);
         await pause(300);
         await page.getByRole("textbox").nth(6).click();
+        await pause(150);
         await page.keyboard.press("Control+a");
         await page.keyboard.press("Backspace");
         await page.keyboard.insertText("50");
         await page.getByRole("textbox").nth(7).click();
+        await pause(150);
         await page.keyboard.press("Control+a");
         await page.keyboard.press("Backspace");
         await page.keyboard.insertText("10");
@@ -902,7 +945,7 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-(process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
+(visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
     console.error(err.message.slice(0, 1200));

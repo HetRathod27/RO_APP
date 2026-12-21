@@ -103,11 +103,9 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
       return;
     }
     if (_selectedCustomerId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a customer for this service job'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.tr('select_customer'))));
       return;
     }
 
@@ -159,7 +157,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error scheduling job: $e'),
+          content: Text(context.tr('save_failed')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -202,7 +200,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
               const SizedBox(height: 6),
               customersAsync.when(
                 loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text('Error: $e'),
+                error: (e, _) => Text(context.tr('load_failed')),
                 data: (customers) {
                   return DropdownButtonFormField<String>(
                     value: _selectedCustomerId,
@@ -230,7 +228,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                       });
                     },
                     validator: (val) =>
-                        val == null ? 'Customer is required' : null,
+                        val == null ? context.tr('select_customer') : null,
                   );
                 },
               ),
@@ -244,14 +242,14 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                             ? 'ઉત્પાદન *'
                             : 'ઉત્પાદન (વૈકલ્પિક)')
                       : (kind == 'INSTALLATION'
-                            ? 'Product *'
-                            : 'Product (optional)'),
+                            ? context.tr('product_required')
+                            : context.tr('product_optional')),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
                 unitsAsync.when(
                   loading: () => const LinearProgressIndicator(),
-                  error: (e, _) => Text('Error: $e'),
+                  error: (e, _) => Text(context.tr('load_failed')),
                   data: (units) {
                     return DropdownButtonFormField<String>(
                       key: ValueKey(_selectedCustomerId),
@@ -267,15 +265,19 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                         context.tr('ui_select_purifier_unit_optional'),
                       ),
                       items: [
-                        const DropdownMenuItem(
+                        DropdownMenuItem(
                           value: null,
-                          child: Text('None / General Service'),
+                          child: Text(context.tr('no_product')),
                         ),
                         ...units.map((u) {
                           return DropdownMenuItem(
                             value: u.id,
                             child: Text(
-                              [u.displayName, u.siteAddress, u.serialNumber]
+                              [
+                                    context.productName(u.displayName),
+                                    u.siteAddress,
+                                    u.serialNumber,
+                                  ]
                                   .whereType<String>()
                                   .where((s) => s.isNotEmpty)
                                   .join(' · '),
@@ -299,12 +301,11 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
               AppTextField(
                 controller: _descriptionController,
                 label: context.tr('ui_service_description_reported_issue'),
-                hint:
-                    'e.g. Low water flow, membrane change, periodic servicing',
+                hint: context.tr('problem_example'),
                 maxLines: 3,
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Description is required';
+                    return context.tr('description_needed');
                   }
                   return null;
                 },
@@ -350,7 +351,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                DateFormatter.calendarDate(_scheduledDate),
+                                context.calendarDate(_scheduledDate),
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -414,7 +415,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                         onPressed: () => ref.invalidate(
                           coverageProvider(_selectedCustomerId ?? ''),
                         ),
-                        child: const Text('Retry loading AMC'),
+                        child: Text(context.tr('retry_amc')),
                       ),
                       data: (all) {
                         final gu =
@@ -462,7 +463,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                               DropdownMenuItem(
                                 value: a.id,
                                 child: Text(
-                                  'AMC ${a.id.substring(0, 6)} · ${DateFormatter.formatDate(a.endDate)} · ${a.remainingVisits}',
+                                  'AMC ${a.id.substring(0, 6)} · ${context.displayDate(a.endDate)} · ${a.remainingVisits}',
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -470,7 +471,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                           validator: (_) =>
                               _contractId != null &&
                                   !eligible.any((a) => a.id == _contractId)
-                              ? 'Select coverage again'
+                              ? context.tr('choose_amc')
                               : null,
                           onChanged: (v) =>
                               setState(() => _contractId = v == '' ? null : v),

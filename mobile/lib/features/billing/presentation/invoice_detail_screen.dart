@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/widgets.dart' show Barcode, BarcodeBar;
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/loading_indicator.dart';
@@ -67,7 +66,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error: $e'),
+              content: Text(context.tr('action_failed')),
               backgroundColor: AppColors.error,
             ),
           );
@@ -105,7 +104,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Error: $e'),
+                        content: Text(context.tr('action_failed')),
                         backgroundColor: AppColors.error,
                       ),
                     );
@@ -117,8 +116,8 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
         ],
       ),
       body: invoiceAsync.when(
-        loading: () => const LoadingIndicator(message: 'Loading receipt...'),
-        error: (err, _) => Center(child: Text('Error: $err')),
+        loading: () => LoadingIndicator(message: context.tr('loading_bill')),
+        error: (err, _) => Center(child: Text(context.tr('load_failed'))),
         data: (invoice) {
           final snap = invoice.snapshot;
           final address =
@@ -155,7 +154,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${appGu ? 'તારીખ' : 'Date'}: ${DateFormatter.formatDate(invoice.createdAt)}',
+                        '${appGu ? 'તારીખ' : 'Date'}: ${context.displayDate(invoice.createdAt)}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.textSecondary,
@@ -232,7 +231,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                         for (final e in components.entries)
                           Chip(
                             label: Text(
-                              '${_componentLabel(e.key, appGu)}: ${e.value == true || e.value == 'true'
+                              '${context.tr(e.key)}: ${e.value == true || e.value == 'true'
                                   ? '✓'
                                   : e.value == false || e.value == 'false'
                                   ? '—'
@@ -440,7 +439,8 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                 const SizedBox(height: 16),
 
                 // Per-receipt PDF & WhatsApp Language Selector
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       appGu ? 'રસીદ ભાષા:' : 'Receipt language:',
@@ -516,7 +516,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Error: $e'),
+                            content: Text(context.tr('action_failed')),
                             backgroundColor: AppColors.error,
                           ),
                         );
@@ -582,7 +582,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                           WrapCrossAlignment.center,
                                       children: [
                                         Text(
-                                          p.paymentMethod,
+                                          context.tr(p.paymentMethod),
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w600,
                                             fontSize: 13,
@@ -605,7 +605,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                                   BorderRadius.circular(4),
                                             ),
                                             child: Text(
-                                              badge,
+                                              context.tr(badge),
                                               style: TextStyle(
                                                 color: p.isRefund
                                                     ? AppColors.error
@@ -618,7 +618,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                       ],
                                     ),
                                     Text(
-                                      DateFormatter.formatDateTime(p.createdAt),
+                                      context.displayDateTime(p.createdAt),
                                       style: const TextStyle(
                                         fontSize: 11,
                                         color: AppColors.textMuted,
@@ -626,7 +626,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                                     ),
                                     if (p.notes != null && p.notes!.isNotEmpty)
                                       Text(
-                                        'Ref: ${p.notes}',
+                                        '${context.tr('ref_label')}: ${p.notes}',
                                         style: const TextStyle(
                                           fontSize: 11,
                                           color: AppColors.textSecondary,
@@ -657,20 +657,6 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
         },
       ),
     );
-  }
-
-  static String _componentLabel(String key, bool gu) {
-    return switch (key) {
-      'PUMP' => 'Pump No.',
-      'MEMBRANE' => 'Mem. No.',
-      'ALK_B12' => 'Alk. B12 No.',
-      'EXTERNAL_FILTER' => 'Ex. Filter No.',
-      'SMPS' => 'SMPS No.',
-      'COVER' => gu ? 'કવર' : 'Cover',
-      'OPENER' => gu ? 'ઓપનર' : 'Opener',
-      'TDS' => 'TDS',
-      _ => key,
-    };
   }
 }
 

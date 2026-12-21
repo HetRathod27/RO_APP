@@ -79,11 +79,9 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
     if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCustomerId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a customer for this AMC contract'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.tr('select_customer'))));
       return;
     }
 
@@ -125,7 +123,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error creating AMC: $e'),
+          content: Text(context.tr('save_failed')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -155,7 +153,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
               const SizedBox(height: 6),
               customersAsync.when(
                 loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text('Error: $e'),
+                error: (e, _) => Text(context.tr('load_failed')),
                 data: (customers) {
                   return DropdownButtonFormField<String>(
                     isExpanded: true,
@@ -181,7 +179,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                       _unit = null;
                     }),
                     validator: (val) =>
-                        val == null ? 'Customer is required' : null,
+                        val == null ? context.tr('select_customer') : null,
                   );
                 },
               ),
@@ -216,7 +214,11 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                             DropdownMenuItem(
                               value: u.id,
                               child: Text(
-                                [u.displayName, u.siteAddress, u.serialNumber]
+                                [
+                                      context.productName(u.displayName),
+                                      u.siteAddress,
+                                      u.serialNumber,
+                                    ]
                                     .whereType<String>()
                                     .where((s) => s.isNotEmpty)
                                     .join(' · '),
@@ -262,7 +264,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  DateFormatter.calendarDate(_startDate),
+                                  context.calendarDate(_startDate),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -310,7 +312,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  DateFormatter.calendarDate(_endDate),
+                                  context.calendarDate(_endDate),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -335,14 +337,14 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
               AppTextField(
                 controller: _visitsController,
                 label: context.tr('ui_total_free_covered_visits'),
-                hint: 'e.g. 3',
+                hint: context.tr('sample_visits'),
                 keyboardType: TextInputType.number,
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Visits count required';
+                    return context.tr('visits_required');
                   }
                   final num = int.tryParse(val.trim());
-                  if (num == null || num <= 0) return 'Must be 1 or more';
+                  if (num == null || num <= 0) return context.tr('positive');
                   return null;
                 },
               ),
@@ -361,7 +363,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                   return null;
                 },
                 label: context.tr('ui_contract_fee_inr_optional'),
-                hint: 'e.g. 2500',
+                hint: context.tr('amc_rate'),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -381,8 +383,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
               AppTextField(
                 controller: _notesController,
                 label: context.tr('ui_contract_terms_notes'),
-                hint:
-                    'e.g. Includes 3 filter cleanings and 1 membrane replacement',
+                hint: context.tr('amc_notes'),
                 maxLines: 3,
               ),
               const SizedBox(height: 28),

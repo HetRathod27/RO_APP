@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../app/localization/app_localization.dart';
-import '../../../core/utils/date_formatter.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
@@ -415,9 +414,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                 title: Text(
                   gu ? 'છેલ્લું ચકાસેલ બૅકઅપ' : 'Last verified local backup',
                 ),
-                subtitle: Text(
-                  DateFormatter.formatDateTime(data['lastVerified']),
-                ),
+                subtitle: Text(context.displayDateTime(data['lastVerified'])),
               ),
             Text(
               gu
@@ -470,7 +467,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             if (runs.isEmpty) Text(gu ? 'બૅકઅપ નથી' : 'No backups yet'),
             for (final run in runs)
               ListTile(
-                title: Text(DateFormatter.formatDateTime(run['createdAt'])),
+                title: Text(context.displayDateTime(run['createdAt'])),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -490,7 +487,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             status(run['driveError']),
                           if (run['driveStatus'] == 'RETRY' &&
                               run['driveRetryAt'] != null)
-                            DateFormatter.formatDateTime(run['driveRetryAt']),
+                            context.displayDateTime(run['driveRetryAt']),
                         ].join(' · '),
                       ),
                     Wrap(

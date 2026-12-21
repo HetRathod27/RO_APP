@@ -1,3 +1,4 @@
+import 'package:sterling_ro/app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/date_formatter.dart';
@@ -72,8 +73,8 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text(
-        'Reschedule Service Job',
+      title: Text(
+        context.tr('change_time'),
         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
       ),
       content: SingleChildScrollView(
@@ -83,8 +84,8 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Choose the new time in India. Assign a technician again after rescheduling.',
+              Text(
+                context.tr('change_time_help'),
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 16),
@@ -107,7 +108,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        DateFormatter.calendarDate(_newDate),
+                        context.calendarDate(_newDate),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const Icon(
@@ -155,13 +156,12 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
 
               AppTextField(
                 controller: _reasonController,
-                label: 'Reason for Rescheduling *',
-                hint:
-                    'Customer requested evening slot, technician delayed, etc.',
+                label: context.tr('reason_label'),
+                hint: context.tr('reason_example'),
                 maxLines: 2,
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Reason is mandatory';
+                    return context.tr('reason_needed');
                   }
                   return null;
                 },
@@ -173,8 +173,8 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: const Text(
-            'Cancel',
+          child: Text(
+            context.tr('cancel'),
             style: TextStyle(color: AppColors.textSecondary),
           ),
         ),
@@ -202,7 +202,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
               });
             }
           },
-          child: const Text('Confirm Reschedule'),
+          child: Text(context.tr('confirm_time')),
         ),
       ],
     );

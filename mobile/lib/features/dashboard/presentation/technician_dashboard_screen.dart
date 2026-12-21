@@ -1,3 +1,5 @@
+import 'package:sterling_ro/app/localization/app_localization.dart';
+import '../../../core/widgets/sterling_mark.dart';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -5,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../jobs/providers/jobs_provider.dart';
-import '../../../core/utils/date_formatter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../auth/providers/auth_provider.dart';
 
@@ -21,7 +22,9 @@ class TechnicianDashboardScreen extends ConsumerWidget {
     final work = ref.watch(assignedVisitsProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(user?.name ?? ''),
+        leading: const Center(child: SterlingMark(size: 32)),
+        titleSpacing: 0,
+        title: Text(user?.name ?? 'Sterling Water Solutions'),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_outlined),
@@ -94,7 +97,7 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                   subtitle: Text(
                     [
                       if (j.hasSchedule)
-                        DateFormatter.formatDateTime(j.scheduledAt)
+                        context.displayDateTime(j.scheduledAt)
                       else
                         (gu ? 'સમય નક્કી નથી' : 'Unscheduled'),
                       if (j.customerAddress != null) j.customerAddress!,

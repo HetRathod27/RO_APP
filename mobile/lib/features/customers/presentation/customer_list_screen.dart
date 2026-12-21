@@ -168,9 +168,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                                 color: AppColors.error,
                               ),
                               const SizedBox(height: 12),
-                              Text(
-                                'Error loading customers: ${customersAsync.error}',
-                              ),
+                              Text(context.tr('load_failed')),
                               const SizedBox(height: 12),
                               ElevatedButton(
                                 onPressed: () =>
@@ -182,8 +180,8 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                         ),
                       );
                     }
-                    return const LoadingIndicator(
-                      message: 'Loading customers...',
+                    return LoadingIndicator(
+                      message: context.tr('loading_customers'),
                     );
                   }
                   final customers = [...first, ...extra];
@@ -191,12 +189,12 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                   if (customers.isEmpty) {
                     return EmptyStateView(
                       icon: Icons.people_outline_rounded,
-                      title: 'No Customers Found',
+                      title: context.tr('no_customers'),
                       subtitle:
                           ref.watch(customerSearchQueryProvider).isNotEmpty
-                          ? 'Try adjusting your search query.'
+                          ? context.tr('search_again')
                           : isOwner
-                          ? 'Start by registering your first customer.'
+                          ? context.tr('first_customer')
                           : (Localizations.localeOf(context).languageCode ==
                                     'gu'
                                 ? 'તમને સોંપેલ મુલાકાતોના ગ્રાહકો અહીં દેખાશે.'

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/loading_indicator.dart';
@@ -94,22 +93,20 @@ class InvoiceListScreen extends ConsumerWidget {
                   final invoices = invoicesAsync.value;
                   if (invoices == null) {
                     if (invoicesAsync.hasError) {
-                      return Center(
-                        child: Text('Error: ${invoicesAsync.error}'),
-                      );
+                      return Center(child: Text(context.tr('load_failed')));
                     }
-                    return const LoadingIndicator(
-                      message: 'Loading receipts ledger...',
+                    return LoadingIndicator(
+                      message: context.tr('loading_bill'),
                     );
                   }
                   if (invoices.isEmpty) {
                     return EmptyStateView(
                       icon: Icons.receipt_long_outlined,
-                      title: 'No Service Receipts Found',
+                      title: context.tr('no_bills'),
                       subtitle: selectedFilter != null
-                          ? 'No receipts match this filter.'
-                          : 'Generate sequential service receipts for customers.',
-                      actionText: 'Generate Receipt',
+                          ? context.tr('no_bill_matches')
+                          : context.tr('bill_intro'),
+                      actionText: context.tr('bill_action'),
                       onAction: () => context.push('/invoices/create'),
                     );
                   }
@@ -142,7 +139,7 @@ class InvoiceListScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              inv.customerName ?? 'Customer',
+                              inv.customerName ?? context.tr('customer'),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
@@ -158,7 +155,7 @@ class InvoiceListScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  DateFormatter.formatDate(inv.createdAt),
+                                  context.displayDate(inv.createdAt),
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppColors.textSecondary,

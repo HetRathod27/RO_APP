@@ -1,5 +1,5 @@
+import 'package:sterling_ro/app/localization/app_localization.dart';
 import 'dart:async';
-import '../../core/utils/date_formatter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'breakdowns.dart';
@@ -460,7 +460,7 @@ class _FieldReportState extends ConsumerState<FieldReport> {
                         for (final e in {
                           ...names,
                           for (final k in (data['methods'] as Map).keys)
-                            k.toString(): k.toString(),
+                            k.toString(): context.tr(k.toString()),
                         }.entries)
                           ListTile(
                             title: Text(e.value),
@@ -526,6 +526,7 @@ class _FieldReportState extends ConsumerState<FieldReport> {
                                         a['serialNumber'],
                                       ]
                                       .whereType<String>()
+                                      .map(context.productName)
                                       .where((part) => part.trim().isNotEmpty)
                                       .join(' · '),
                                 ),
@@ -534,16 +535,14 @@ class _FieldReportState extends ConsumerState<FieldReport> {
                                     ? (gu
                                           ? 'સર્વિસ કરેલ નથી'
                                           : 'No service history')
-                                    : "${gu ? 'છેલ્લી સર્વિસ' : 'Last service'} · ${DateFormatter.formatDate(a['lastService'])} · ${elapsed(a['daysSinceService'])}",
+                                    : "${gu ? 'છેલ્લી સર્વિસ' : 'Last service'} · ${context.displayDate(a['lastService'])} · ${elapsed(a['daysSinceService'])}",
                               ),
                               if (a['pending'] == true)
                                 Text(
                                   [
                                     "${gu ? 'બાકી મુલાકાતો' : 'Pending visits'} · ${a['pendingCount']}",
                                     if (a['nextVisit'] != null)
-                                      DateFormatter.formatDateTime(
-                                        a['nextVisit'],
-                                      )
+                                      context.displayDateTime(a['nextVisit'])
                                     else
                                       gu ? 'સમય નક્કી નથી' : 'Unscheduled',
                                   ].join(' · '),

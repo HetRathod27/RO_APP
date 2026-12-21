@@ -64,9 +64,9 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
       setState(() => _isLoading = false);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load customer')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.tr('load_failed'))));
         context.pop();
       }
     }
@@ -152,7 +152,7 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error saving customer: $e'),
+          content: Text(context.tr('save_failed')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -184,7 +184,7 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
                     AppTextField(
                       controller: _nameController,
                       label: context.tr('ui_customer_full_name'),
-                      hint: 'e.g. Ramesh Shah',
+                      hint: context.tr('example_customer'),
                       prefix: const Icon(
                         Icons.person_outline,
                         size: 20,
@@ -220,7 +220,13 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
                           ),
                         ),
                       ),
-                      validator: PhoneValidator.validate,
+                      validator: (v) => PhoneValidator.validate(v) == null
+                          ? null
+                          : context.tr(
+                              v == null || v.trim().isEmpty
+                                  ? 'phone_required'
+                                  : 'phone_invalid',
+                            ),
                     ),
                     const SizedBox(height: 16),
 
@@ -257,7 +263,7 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
                           child: AppTextField(
                             controller: _cityController,
                             label: context.tr('ui_city'),
-                            hint: 'Ahmedabad',
+                            hint: context.tr('example_city'),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -277,7 +283,7 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
                     AppTextField(
                       controller: _notesController,
                       label: context.tr('ui_service_location_notes'),
-                      hint: 'e.g. Call before arrival, 2nd floor',
+                      hint: context.tr('example_note'),
                       maxLines: 2,
                     ),
                     DropdownButtonFormField<String>(

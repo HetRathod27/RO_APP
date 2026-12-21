@@ -1,3 +1,4 @@
+import 'package:sterling_ro/app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -201,7 +202,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                       return DropdownMenuItem(
                         value: p.id,
                         child: Text(
-                          '${p.paymentMethod} - ${CurrencyFormatter.formatPaise(p.amountPaise)} (${gu ? 'બાકી' : 'rem'} ${CurrencyFormatter.formatPaise(rem)})',
+                          '${context.tr(p.paymentMethod)} - ${CurrencyFormatter.formatPaise(p.amountPaise)} (${gu ? 'બાકી' : 'rem'} ${CurrencyFormatter.formatPaise(rem)})',
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13),
                         ),

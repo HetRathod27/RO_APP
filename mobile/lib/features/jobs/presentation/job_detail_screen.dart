@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/loading_indicator.dart';
@@ -77,10 +76,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       'CARD',
                       'OTHER',
                     ])
-                      DropdownMenuItem(
-                        value: v,
-                        child: Text(v.replaceAll('_', ' ')),
-                      ),
+                      DropdownMenuItem(value: v, child: Text(context.tr(v))),
                   ],
                   onChanged: (v) => method = v!,
                 ),
@@ -218,7 +214,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Action failed: $e'),
+            content: Text(context.tr('action_failed')),
             backgroundColor: AppColors.error,
           ),
         );
@@ -247,8 +243,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   Future<void> _handleRequestReschedule() async {
     final reason = await TransitionReasonDialog.show(
       context: context,
-      title: 'Request Job Reschedule',
-      actionLabel: 'Submit Request',
+      title: context.tr('reschedule_request'),
+      actionLabel: context.tr('submit_request'),
     );
     if (reason != null && reason.isNotEmpty) {
       await _updateStatus('RESCHEDULE_REQUIRED', reason: reason);
@@ -258,8 +254,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   Future<void> _handleCancelJob() async {
     final reason = await TransitionReasonDialog.show(
       context: context,
-      title: 'Cancel Service Job',
-      actionLabel: 'Confirm Cancellation',
+      title: context.tr('cancel_visit'),
+      actionLabel: context.tr('confirm_cancel'),
       isDestructive: true,
     );
     if (reason != null && reason.isNotEmpty) {
@@ -290,7 +286,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Reschedule failed: $e'),
+              content: Text(context.tr('save_failed')),
               backgroundColor: AppColors.error,
             ),
           );
@@ -317,7 +313,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Assignment failed: $e'),
+              content: Text(context.tr('save_failed')),
               backgroundColor: AppColors.error,
             ),
           );
@@ -338,9 +334,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text(context.tr('ui_job_details_workflow'))),
       body: jobAsync.when(
-        loading: () =>
-            const LoadingIndicator(message: 'Loading job execution sheet...'),
-        error: (err, _) => Center(child: Text('Error loading job: $err')),
+        loading: () => LoadingIndicator(message: context.tr('loading_job')),
+        error: (err, _) => Center(child: Text(context.tr('load_failed'))),
         data: (job) {
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -368,7 +363,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       const Divider(height: 24),
                       _DetailItem(
                         label: context.tr('ui_customer'),
-                        value: job.customerName ?? 'Customer',
+                        value: job.customerName ?? context.tr('customer'),
                       ),
                       if (job.customerPhone != null) ...[
                         Row(
@@ -551,7 +546,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       _DetailItem(
                         label: context.tr('ui_scheduled_time'),
                         value: job.hasSchedule
-                            ? DateFormatter.formatDateTime(job.scheduledAt)
+                            ? context.displayDateTime(job.scheduledAt)
                             : (Localizations.localeOf(context).languageCode ==
                                       'gu'
                                   ? 'સમય નક્કી નથી'
@@ -559,11 +554,13 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       ),
                       _DetailItem(
                         label: context.tr('ui_technician_assigned'),
-                        value: job.technicianName ?? 'Unassigned',
+                        value: job.technicianName ?? context.tr('unassigned'),
                       ),
                       _DetailItem(
                         label: context.tr('ui_amc_covered'),
-                        value: job.amcCovered ? 'Yes (Contract Visit)' : 'No',
+                        value: job.amcCovered
+                            ? context.tr('contract_visit')
+                            : context.tr('no_label'),
                       ),
                     ],
                   ),
@@ -641,7 +638,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                             ),
                             subtitle: prev['updatedAt'] != null
                                 ? Text(
-                                    DateFormatter.formatDateTime(
+                                    context.displayDateTime(
                                       DateTime.tryParse(
                                         prev['updatedAt'].toString(),
                                       )?.toLocal(),
@@ -711,8 +708,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         Localizations.localeOf(context).languageCode == 'gu'
                             ? 'મુલાકાતનો સમય નક્કી કરો'
                             : job.hasSchedule
-                            ? 'Reschedule visit'
-                            : 'Schedule visit',
+                            ? context.tr('reschedule_visit')
+                            : context.tr('schedule_visit'),
                       ),
                     ),
                   // If SCHEDULED
@@ -830,7 +827,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   if (job.status == 'RESCHEDULE_REQUIRED') ...[
                     if (isOwner) ...[
                       AppButton(
-                        text: 'Set New Schedule (Owner)',
+                        text: context.tr('new_schedule'),
                         icon: Icons.calendar_month_rounded,
                         isLoading: _isActionLoading,
                         onPressed: () =>
@@ -851,8 +848,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: AppColors.warningBorder),
                         ),
-                        child: const Text(
-                          'Reschedule request has been submitted. Waiting for business owner to confirm the new appointment slot.',
+                        child: Text(
+                          context.tr('reschedule_sent'),
                           style: TextStyle(
                             color: Color(0xFF92400E),
                             fontSize: 13,
@@ -890,8 +887,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                         Expanded(
                           child: Text(
                             job.status == 'COMPLETED'
-                                ? 'Service completed.'
-                                : 'Service cancelled.',
+                                ? context.tr('completed_visit')
+                                : context.tr('cancelled_visit'),
                             style: TextStyle(
                               color: job.status == 'COMPLETED'
                                   ? AppColors.success
@@ -925,9 +922,9 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                 if (job.partsUsed.isEmpty)
                   AppCard(
                     padding: const EdgeInsets.all(16),
-                    child: const Center(
+                    child: Center(
                       child: Text(
-                        'No parts recorded for this job.',
+                        context.tr('no_parts'),
                         style: TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 13,
@@ -964,7 +961,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'Qty: ${part.quantityUsed}',
+                              '${context.tr('part_qty')}: ${part.quantityUsed}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primary,
@@ -979,8 +976,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
                 // Audit History Timeline
                 if (job.statusHistory.isNotEmpty) ...[
-                  const Text(
-                    'Status Audit Trail',
+                  Text(
+                    context.tr('status_history'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -1013,16 +1010,14 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                                     if (sh.reason != null &&
                                         sh.reason!.isNotEmpty)
                                       Text(
-                                        'Reason: ${sh.reason}',
+                                        '${context.tr('visit_reason')}: ${sh.reason}',
                                         style: const TextStyle(
                                           fontSize: 12,
                                           color: AppColors.textSecondary,
                                         ),
                                       ),
                                     Text(
-                                      DateFormatter.formatDateTime(
-                                        sh.changedAt,
-                                      ),
+                                      context.displayDateTime(sh.changedAt),
                                       style: const TextStyle(
                                         fontSize: 11,
                                         color: AppColors.textMuted,
@@ -1042,8 +1037,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
                 // Schedule History Timeline
                 if (job.scheduleHistory.isNotEmpty) ...[
-                  const Text(
-                    'Schedule Changes Audit Trail',
+                  Text(
+                    context.tr('visit_history'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
@@ -1057,21 +1052,21 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                             children: [
                               if (sch.actor != null) Text(sch.actor!),
                               Text(
-                                '${sch.previousScheduledAt == null ? (Localizations.localeOf(context).languageCode == 'gu' ? 'સમય નક્કી નથી' : 'Unscheduled') : DateFormatter.formatDateTime(sch.previousScheduledAt)} – ${DateFormatter.formatDateTime(sch.newScheduledAt)}',
+                                '${sch.previousScheduledAt == null ? (Localizations.localeOf(context).languageCode == 'gu' ? 'સમય નક્કી નથી' : 'Unscheduled') : context.displayDateTime(sch.previousScheduledAt)} – ${context.displayDateTime(sch.newScheduledAt)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                 ),
                               ),
                               Text(
-                                'Reason: ${sch.reason}',
+                                '${context.tr('visit_reason')}: ${sch.reason}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
                               Text(
-                                DateFormatter.formatDateTime(sch.changedAt),
+                                context.displayDateTime(sch.changedAt),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.textMuted,

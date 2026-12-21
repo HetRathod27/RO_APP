@@ -54,8 +54,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ref.read(apiClientProvider).updateBaseUrl(url);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Server URL updated!'),
+          SnackBar(
+            content: Text(context.tr('address_updated')),
             backgroundColor: AppColors.success,
           ),
         );
@@ -131,7 +131,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _userProfile['name'] ?? 'User',
+                                  _userProfile['name'] ??
+                                      context.tr('user_label'),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
@@ -155,7 +156,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    _userProfile['role'] ?? 'TECHNICIAN',
+                                    context.tr(
+                                      _userProfile['role'] == 'OWNER'
+                                          ? 'role_owner'
+                                          : 'role_tech',
+                                    ),
                                     style: const TextStyle(
                                       color: AppColors.primary,
                                       fontSize: 11,
@@ -178,7 +183,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        _userProfile['businessName'] ?? 'Business Workspace',
+                        _userProfile['businessName'] ?? context.tr('workspace'),
                         style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 15,
@@ -246,21 +251,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Emulator: http://10.0.2.2:3000/api/v1\nPhysical Phone: http://<YOUR_PC_IP>:3000/api/v1',
-                          style: TextStyle(
-                            color: AppColors.textTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
                         AppTextField(
                           controller: _urlController,
-                          label: 'Base URL',
+                          label: context.tr('server_address'),
                         ),
                         const SizedBox(height: 12),
                         AppButton(
-                          text: 'Update Server URL',
+                          text: context.tr('server_update'),
                           variant: AppButtonVariant.secondary,
                           onPressed: _saveBaseUrl,
                         ),
@@ -268,24 +265,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                 const SizedBox(height: 16),
-
-                // App Version info
-                Center(
-                  child: Column(
-                    children: [
-                      Text(
-                        '${loc.translate('app_title')} v1.0.0',
-                        style: const TextStyle(
-                          color: AppColors.textTertiary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
 
                 // Logout Button
                 AppButton(

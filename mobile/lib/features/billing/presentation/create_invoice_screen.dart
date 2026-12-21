@@ -255,8 +255,8 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
           SnackBar(
             content: Text(
               _gu
-                  ? 'રસીદ બનાવવામાં ભૂલ આવી: $e'
-                  : 'Failed to create receipt: $e',
+                  ? 'રસીદ બની નથી. વિગતો તપાસો.'
+                  : 'Could not create the receipt. Check the details.',
             ),
             backgroundColor: AppColors.error,
           ),
@@ -351,7 +351,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
-                                '${gu ? 'સંદર્ભ' : 'Ref.'}: ${selectedCustomer.referenceSource}${selectedCustomer.referrerName != null ? ' · ${selectedCustomer.referrerName}' : ''}',
+                                '${gu ? 'સંદર્ભ' : 'Ref.'}: ${context.tr(selectedCustomer.referenceSource!)}${selectedCustomer.referrerName != null ? ' · ${selectedCustomer.referrerName}' : ''}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
@@ -364,7 +364,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
                     error: (err, _) => Text(
-                      'Error loading customers: $err',
+                      context.tr('load_failed'),
                       style: const TextStyle(color: AppColors.error),
                     ),
                   ),
@@ -506,7 +506,7 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     AppTextField(
                       controller: item.descriptionController,
                       label: loc.translate('item_description'),
-                      hint: 'e.g. Sediment Filter / Service Charge',
+                      hint: context.tr('example_charge'),
                       validator: (val) => (val == null || val.trim().isEmpty)
                           ? (gu ? 'જરૂરી છે' : 'Required')
                           : null,

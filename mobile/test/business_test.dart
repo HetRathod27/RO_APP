@@ -300,6 +300,7 @@ void main() {
       await c.read(authProvider.notifier).restored;
       expect(c.read(authProvider).isTechnician, isTrue);
       expect(c.read(localeProvider).languageCode, 'gu');
+      await StorageService.setLanguage('en');
       await StorageService.clearSession();
     },
   );
@@ -326,7 +327,7 @@ void main() {
     container.read(authProvider.notifier).handleSessionExpired();
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/login');
-    expect(find.text('Session expired. Please log in again.'), findsOneWidget);
+    expect(find.text('Please sign in again.'), findsOneWidget);
   });
   const capture = bool.fromEnvironment('CAPTURE');
   if (Platform.isWindows && File('C:/Windows/Fonts/Nirmala.ttc').existsSync()) {
@@ -349,77 +350,82 @@ void main() {
   }
   for (final lang in ['en', 'gu']) {
     for (final role in ['OWNER', 'TECHNICIAN']) {
-      testWidgets('compact routes $lang $role', (tester) async {
-        tester.view.physicalSize = const Size(360, 740);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        final container = ProviderContainer(
-          overrides: [
-            apiClientProvider.overrideWithValue(FixtureClient()),
-            authProvider.overrideWith(() => SignedIn(role)),
-          ],
-        );
-        addTearDown(container.dispose);
-        final router = container.read(routerProvider);
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: RepaintBoundary(key: key, child: const SterlingROApp()),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await container.read(localeProvider.notifier).setLocale(lang);
-        for (final path in [
-          '/dashboard',
-          '/jobs',
-          '/jobs/job12345',
-          '/customers',
-          '/customers/customer',
-          '/ro-units/unit',
-          '/settings',
-          if (role == 'OWNER') ...[
-            '/login',
-            '/register',
-            '/jobs/create?customerId=customer',
-            '/jobs/calendar',
-            '/customers/create',
-            '/customers/customer/edit',
-            '/ro-units/create?customerId=customer',
-            '/ro-units/unit/edit?customerId=customer',
-            '/technicians',
-            '/technicians/create',
-            '/amc',
-            '/amc/contract',
-            '/amc/create?customerId=customer',
-            '/invoices',
-            '/invoices/create',
-            '/invoices/invoice',
-            '/reminders',
-            '/reminders/create',
-            '/more',
-          ],
-        ]) {
-          router.go(path);
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('compact routes $lang $role at $scale', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          tester.view.physicalSize = const Size(360, 740);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final container = ProviderContainer(
+            overrides: [
+              apiClientProvider.overrideWithValue(FixtureClient()),
+              authProvider.overrideWith(() => SignedIn(role)),
+            ],
+          );
+          addTearDown(container.dispose);
+          final router = container.read(routerProvider);
+          final key = GlobalKey();
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: RepaintBoundary(key: key, child: const SterlingROApp()),
+            ),
+          );
           await tester.pumpAndSettle();
-          expect(find.byType(ErrorWidget), findsNothing, reason: path);
-          if (capture) {
-            await tester.runAsync(() async {
-              final image =
-                  await (key.currentContext!.findRenderObject()!
-                          as RenderRepaintBoundary)
-                      .toImage();
-              final bytes = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              File(
-                'build/$role-$lang${path.split('?').first.replaceAll('/', '-')}.png',
-              ).writeAsBytesSync(bytes!.buffer.asUint8List());
-              image.dispose();
-            });
+          await container.read(localeProvider.notifier).setLocale(lang);
+          for (final path in [
+            '/dashboard',
+            '/jobs',
+            '/jobs/job12345',
+            '/customers',
+            '/customers/customer',
+            '/ro-units/unit',
+            '/settings',
+            if (role == 'OWNER') ...[
+              '/login',
+              '/register',
+              '/jobs/create?customerId=customer',
+              '/jobs/calendar',
+              '/customers/create',
+              '/customers/customer/edit',
+              '/ro-units/create?customerId=customer',
+              '/ro-units/unit/edit?customerId=customer',
+              '/technicians',
+              '/technicians/create',
+              '/amc',
+              '/amc/contract',
+              '/amc/create?customerId=customer',
+              '/invoices',
+              '/invoices/create',
+              '/invoices/invoice',
+              '/reminders',
+              '/reminders/create',
+              '/more',
+            ],
+          ]) {
+            router.go(path);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: path);
+            expect(find.byType(ErrorWidget), findsNothing, reason: path);
+            if (capture) {
+              await tester.runAsync(() async {
+                final image =
+                    await (key.currentContext!.findRenderObject()!
+                            as RenderRepaintBoundary)
+                        .toImage();
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                File(
+                  'build/$role-$lang${path.split('?').first.replaceAll('/', '-')}.png',
+                ).writeAsBytesSync(bytes!.buffer.asUint8List());
+                image.dispose();
+              });
+            }
           }
-        }
-      });
+        });
+      }
     }
   }
   testWidgets('technician UI hides owner controls and blocks owner routes', (

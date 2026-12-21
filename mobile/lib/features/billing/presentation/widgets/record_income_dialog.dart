@@ -240,10 +240,7 @@ class _RecordIncomeDialogState extends ConsumerState<RecordIncomeDialog> {
                   'CARD',
                   'OTHER',
                 ])
-                  DropdownMenuItem(
-                    value: v,
-                    child: Text(v.replaceAll('_', ' ')),
-                  ),
+                  DropdownMenuItem(value: v, child: Text(context.tr(v))),
               ],
               onChanged: _saving
                   ? null

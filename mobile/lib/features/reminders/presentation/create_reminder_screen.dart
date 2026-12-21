@@ -112,8 +112,8 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reminder created successfully!'),
+          SnackBar(
+            content: Text(context.tr('reminder_saved')),
             backgroundColor: AppColors.success,
           ),
         );
@@ -127,7 +127,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to create reminder: $e'),
+            content: Text(context.tr('save_failed')),
             backgroundColor: AppColors.error,
           ),
         );
@@ -174,9 +174,9 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                   AppTextField(
                     controller: _titleController,
                     label: '${loc.translate('reminder_title')} *',
-                    hint: 'e.g. Check membrane TDS, annual filter replacement',
+                    hint: context.tr('reminder_example'),
                     validator: (val) => (val == null || val.trim().isEmpty)
-                        ? 'Title is required'
+                        ? context.tr('title_needed')
                         : null,
                   ),
                   const SizedBox(height: 16),
@@ -184,7 +184,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                     controller: _descriptionController,
                     label:
                         '${loc.translate('notes')} (${loc.translate('optional')})',
-                    hint: 'Specific customer instructions, phone notes...',
+                    hint: context.tr('reminder_notes'),
                     maxLines: 3,
                   ),
                 ],
@@ -211,7 +211,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _pickDate,
                           icon: const Icon(Icons.calendar_today, size: 18),
-                          label: Text(DateFormatter.calendarDate(_dueDate)),
+                          label: Text(context.calendarDate(_dueDate)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -248,16 +248,16 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                         isExpanded: true,
                         initialValue: _selectedCustomerId,
                         decoration: InputDecoration(
-                          hintText: 'None / General Reminder',
+                          hintText: context.tr('general_reminder'),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
                           prefixIcon: const Icon(Icons.person_outline),
                         ),
                         items: [
-                          const DropdownMenuItem<String>(
+                          DropdownMenuItem<String>(
                             value: null,
-                            child: Text('None (General Task)'),
+                            child: Text(context.tr('general_task')),
                           ),
                           ...customers.map((c) {
                             return DropdownMenuItem<String>(
@@ -279,7 +279,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
                     error: (err, _) => Text(
-                      'Error: $err',
+                      context.tr('load_failed'),
                       style: const TextStyle(color: AppColors.error),
                     ),
                   ),
@@ -387,7 +387,9 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                                 for (final unit in units)
                                   DropdownMenuItem(
                                     value: unit.id,
-                                    child: Text(unit.displayName),
+                                    child: Text(
+                                      context.productName(unit.displayName),
+                                    ),
                                   ),
                               ],
                               onChanged: (v) => setState(() => _productId = v),

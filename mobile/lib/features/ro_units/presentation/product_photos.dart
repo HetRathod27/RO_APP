@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../../../core/constants/app_colors.dart';
 import 'pending_io.dart' if (dart.library.js_interop) 'pending_web.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -215,7 +216,21 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
               child: InteractiveViewer(child: photo(bytes(id, 'full'))),
             ),
           ),
-          child: photo(thumbs.putIfAbsent(id, () => bytes(id, 'thumb'))),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: ClipRRect(
+              borderRadius: AppLayout.corners,
+              child: ColoredBox(
+                color: AppColors.surfaceDim,
+                child: AspectRatio(
+                  aspectRatio: 4 / 3,
+                  child: photo(
+                    thumbs.putIfAbsent(id, () => bytes(id, 'thumb')),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
       if (ref.watch(authProvider).isOwner) ...[
@@ -288,7 +303,12 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
   Widget photo(Future<Uint8List> data) => FutureBuilder<Uint8List>(
     future: data,
     builder: (context, snapshot) => snapshot.hasData
-        ? Image.memory(snapshot.data!)
+        ? Image.memory(
+            snapshot.data!,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.broken_image_outlined),
+          )
         : snapshot.hasError
         ? const Icon(Icons.broken_image)
         : const LinearProgressIndicator(),

@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/empty_state_view.dart';
 import '../../../core/widgets/loading_indicator.dart';
@@ -129,22 +128,20 @@ class JobListScreen extends ConsumerWidget {
                   final jobs = jobsAsync.value;
                   if (jobs == null) {
                     if (jobsAsync.hasError) {
-                      return Center(
-                        child: Text('Error loading jobs: ${jobsAsync.error}'),
-                      );
+                      return Center(child: Text(context.tr('load_failed')));
                     }
-                    return const LoadingIndicator(message: 'Loading jobs...');
+                    return LoadingIndicator(message: context.tr('loading_job'));
                   }
                   if (jobs.isEmpty) {
                     return EmptyStateView(
                       icon: Icons.task_alt_rounded,
-                      title: 'No Service Jobs Found',
+                      title: context.tr('no_jobs'),
                       subtitle: selectedFilter != null
-                          ? 'No jobs match this status filter.'
+                          ? context.tr('no_matching_jobs')
                           : owner
-                          ? 'Schedule your first service job.'
-                          : 'No visits assigned.',
-                      actionText: owner ? 'Schedule Job' : null,
+                          ? context.tr('first_visit')
+                          : context.tr('no_assignments'),
+                      actionText: owner ? context.tr('schedule_job') : null,
                       onAction: !owner
                           ? null
                           : () => context.push('/jobs/create'),
@@ -172,7 +169,7 @@ class JobListScreen extends ConsumerWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    job.customerName ?? 'Customer',
+                                    job.customerName ?? context.tr('customer'),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 15,
@@ -208,9 +205,7 @@ class JobListScreen extends ConsumerWidget {
                                 const SizedBox(width: 4),
                                 Text(
                                   job.hasSchedule
-                                      ? DateFormatter.formatDateTime(
-                                          job.scheduledAt,
-                                        )
+                                      ? context.displayDateTime(job.scheduledAt)
                                       : (Localizations.localeOf(
                                                   context,
                                                 ).languageCode ==
@@ -258,7 +253,7 @@ class JobListScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
-                                    'Tech: ${job.technicianName}',
+                                    '${context.tr('role_tech')}: ${job.technicianName}',
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,

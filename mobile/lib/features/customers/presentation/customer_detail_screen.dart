@@ -8,7 +8,6 @@ import '../../ro_units/models/ro_unit_model.dart';
 import '../../ro_units/presentation/product_photos.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../app/localization/app_localization.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/utils/phone_validator.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
@@ -203,7 +202,7 @@ class CustomerDetailScreen extends ConsumerWidget {
       ),
       body: customerAsync.when(
         loading: () =>
-            const LoadingIndicator(message: 'Loading customer profile...'),
+            LoadingIndicator(message: context.tr('loading_customer')),
         error: (err, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -216,19 +215,11 @@ class CustomerDetailScreen extends ConsumerWidget {
                   color: AppColors.error,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Failed to load customer profile',
+                Text(
+                  context.tr('load_failed'),
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  err.toString(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () {
@@ -309,14 +300,6 @@ class CustomerDetailScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                          ),
-                          IconButton(
-                            tooltip: 'Call',
-                            icon: const Icon(
-                              Icons.call,
-                              color: AppColors.primary,
-                            ),
-                            onPressed: () => _makeCall(customer.phone),
                           ),
                         ],
                       ),
@@ -747,7 +730,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                                   for (final a in contracts)
                                     ListTile(
                                       title: Text(
-                                        'AMC · ${DateFormatter.formatDate(a.endDate)}',
+                                        'AMC · ${context.displayDate(a.endDate)}',
                                       ),
                                       subtitle: Text(
                                         '${a.remainingVisits} ${gu ? "મુલાકાત બાકી" : "visits remaining"}',
@@ -779,7 +762,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                         ListTile(
                           title: Text(visit.description),
                           subtitle: Text(
-                            DateFormatter.formatDateTime(visit.scheduledAt),
+                            context.displayDateTime(visit.scheduledAt),
                           ),
                           trailing: Icon(
                             visit.isCompleted
@@ -815,14 +798,14 @@ class CustomerDetailScreen extends ConsumerWidget {
 
                 unitsAsync.when(
                   loading: () => const LoadingIndicator(),
-                  error: (e, _) => Text('Could not load units: $e'),
+                  error: (e, _) => Text(context.tr('load_failed')),
                   data: (units) {
                     if (units.isEmpty) {
                       return AppCard(
                         padding: const EdgeInsets.all(20),
                         child: Center(
                           child: Column(
-                            children: const [
+                            children: [
                               Icon(
                                 Icons.water_drop_outlined,
                                 size: 36,
@@ -830,7 +813,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                               ),
                               SizedBox(height: 8),
                               Text(
-                                'No RO Units registered for this customer yet.',
+                                context.tr('no_products'),
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
                                   fontSize: 13,
@@ -991,8 +974,8 @@ class _ProductTileState extends ConsumerState<_ProductTile> {
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: SizedBox(
-              width: 44,
-              height: 44,
+              width: 64,
+              height: 64,
               child: _thumb != null
                   ? FutureBuilder<Response<Uint8List>>(
                       future: _thumb,
@@ -1000,7 +983,9 @@ class _ProductTileState extends ConsumerState<_ProductTile> {
                           ? Image.memory(
                               snapshot.data!.data!,
                               fit: BoxFit.cover,
-                              cacheWidth: 132,
+                              cacheWidth: 192,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.broken_image_outlined),
                             )
                           : ColoredBox(
                               color: AppColors.secondary.withOpacity(0.1),
@@ -1027,7 +1012,7 @@ class _ProductTileState extends ConsumerState<_ProductTile> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  unit.displayName.trim(),
+                  context.productName(unit.displayName).trim(),
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
@@ -1050,7 +1035,7 @@ class _ProductTileState extends ConsumerState<_ProductTile> {
                   [
                     if (unit.serialNumber != null) 'S/N: ${unit.serialNumber}',
                     if (unit.installationDate != null)
-                      DateFormatter.formatDate(unit.installationDate),
+                      context.displayDate(unit.installationDate),
                     if (unit.status != 'ACTIVE')
                       unit.status == 'REPLACED'
                           ? (widget.gu ? 'બદલાયેલ' : 'Replaced')

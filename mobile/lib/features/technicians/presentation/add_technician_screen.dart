@@ -55,7 +55,7 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error adding technician: $e'),
+          content: Text(context.tr('save_failed')),
           backgroundColor: AppColors.error,
         ),
       );
@@ -79,7 +79,7 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
               AppTextField(
                 controller: _nameController,
                 label: context.tr('ui_technician_full_name'),
-                hint: 'e.g. Suresh Kumar',
+                hint: context.tr('example_tech'),
                 prefix: const Icon(
                   Icons.person_outline,
                   size: 20,
@@ -87,7 +87,7 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Name is required';
+                    return context.tr('name_needed');
                   }
                   return null;
                 },
@@ -109,7 +109,13 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
-                validator: PhoneValidator.validate,
+                validator: (v) => PhoneValidator.validate(v) == null
+                    ? null
+                    : context.tr(
+                        v == null || v.trim().isEmpty
+                            ? 'phone_required'
+                            : 'phone_invalid',
+                      ),
               ),
               const SizedBox(height: 16),
 
@@ -125,10 +131,10 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Email is required';
+                    return context.tr('email_needed');
                   }
                   if (!val.contains('@') || !val.contains('.')) {
-                    return 'Valid email is required';
+                    return context.tr('valid_email');
                   }
                   return null;
                 },
@@ -138,7 +144,7 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
               AppTextField(
                 controller: _passwordController,
                 label: context.tr('ui_temporary_login_password'),
-                hint: 'Min 8 characters',
+                hint: context.tr('password_length'),
                 obscureText: true,
                 prefix: const Icon(
                   Icons.lock_outline,
@@ -146,8 +152,12 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
                   color: AppColors.textSecondary,
                 ),
                 validator: (val) {
-                  if (val == null || val.isEmpty) return 'Password is required';
-                  if (val.length < 8) return 'Minimum 8 characters';
+                  if (val == null || val.isEmpty) {
+                    return context.tr('password_needed');
+                  }
+                  if (val.length < 8) {
+                    return context.tr('password_length');
+                  }
                   return null;
                 },
               ),

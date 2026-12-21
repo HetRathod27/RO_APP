@@ -7,7 +7,6 @@ import 'product_photos.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/confirmation_dialog.dart';
@@ -22,10 +21,9 @@ class ROUnitDetailScreen extends ConsumerWidget {
   Future<void> _archiveUnit(BuildContext context, WidgetRef ref) async {
     final confirmed = await ConfirmationDialog.show(
       context: context,
-      title: 'Archive RO Purifier',
-      message:
-          'Are you sure you want to archive this RO unit? Historical service logs will remain intact.',
-      confirmText: 'Archive',
+      title: context.tr('archive_product'),
+      message: context.tr('archive_help'),
+      confirmText: context.tr('archive_action'),
       isDestructive: true,
     );
 
@@ -83,9 +81,8 @@ class ROUnitDetailScreen extends ConsumerWidget {
         ],
       ),
       body: unitAsync.when(
-        loading: () =>
-            const LoadingIndicator(message: 'Loading purifier specs...'),
-        error: (err, _) => Center(child: Text('Error: $err')),
+        loading: () => LoadingIndicator(message: context.tr('loading_product')),
+        error: (err, _) => Center(child: Text(context.tr('load_failed'))),
         data: (unit) {
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -125,7 +122,7 @@ class ROUnitDetailScreen extends ConsumerWidget {
                                 ),
                                 if (unit.model != null)
                                   Text(
-                                    'Model: ${unit.model}',
+                                    '${context.tr('model_label')}: ${unit.model}',
                                     style: const TextStyle(
                                       fontSize: 13,
                                       color: AppColors.textSecondary,
@@ -170,7 +167,7 @@ class ROUnitDetailScreen extends ConsumerWidget {
                       if (unit.category == 'RO' && unit.color != null)
                         _DetailRow(
                           label: context.tr('colour'),
-                          value: unit.color!,
+                          value: context.tr(unit.color!),
                         ),
                       if (unit.category == 'SOLAR' &&
                           unit.capacityLitres != null)
@@ -185,11 +182,13 @@ class ROUnitDetailScreen extends ConsumerWidget {
                         ),
                       _DetailRow(
                         label: context.tr('ui_serial_number'),
-                        value: unit.serialNumber ?? 'Not specified',
+                        value:
+                            unit.serialNumber ??
+                            context.tr('unspecified_value'),
                       ),
                       _DetailRow(
                         label: context.tr('ui_installation_date'),
-                        value: DateFormatter.formatDate(unit.installationDate),
+                        value: context.displayDate(unit.installationDate),
                       ),
                       if (unit.siteAddress != null || unit.address != null)
                         _DetailRow(
@@ -271,7 +270,7 @@ class ROUnitDetailScreen extends ConsumerWidget {
                         ListTile(
                           title: Text(visit.description),
                           subtitle: Text(
-                            DateFormatter.formatDateTime(visit.scheduledAt),
+                            context.displayDateTime(visit.scheduledAt),
                           ),
                           trailing: Icon(
                             visit.isCompleted

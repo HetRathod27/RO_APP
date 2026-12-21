@@ -1,3 +1,4 @@
+import '../../../core/widgets/sterling_mark.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,16 +51,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Server Configuration',
+        title: Text(
+          context.tr('connection'),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Select or enter backend API URL:',
+            Text(
+              context.tr('server_hint'),
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
@@ -76,12 +77,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               runSpacing: 6,
               children: [
                 ActionChip(
-                  label: const Text('USB (adb reverse)'),
+                  label: Text(context.tr('usb')),
                   onPressed: () =>
                       controller.text = 'http://localhost:3000/api/v1',
                 ),
                 ActionChip(
-                  label: const Text('Emulator'),
+                  label: Text(context.tr('emulator')),
                   onPressed: () =>
                       controller.text = 'http://10.0.2.2:3000/api/v1',
                 ),
@@ -92,7 +93,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(context.tr('cancel')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(minimumSize: const Size(80, 36)),
@@ -103,13 +104,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Server connected to: $newUrl'),
+                    content: Text(context.tr('address_updated')),
                     backgroundColor: AppColors.success,
                   ),
                 );
               }
             },
-            child: const Text('Save'),
+            child: Text(context.tr('save')),
           ),
         ],
       ),
@@ -132,7 +133,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Icons.settings_ethernet_rounded,
                 color: AppColors.textSecondary,
               ),
-              tooltip: 'Server Connection',
+              tooltip: context.tr('connection'),
               onPressed: () => _showServerConfigDialog(context),
             ),
         ],
@@ -147,29 +148,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // App Brand Logo & Title
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color.fromRGBO(0, 100, 111, 0.2),
-                            blurRadius: 16,
-                            offset: Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.water_drop_rounded,
-                        size: 40,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                  const Center(child: SterlingMark(size: 72)),
+                  const SizedBox(height: 16),
                   Text(
                     context.tr('app_title'),
                     textAlign: TextAlign.center,
@@ -210,7 +190,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              authState.errorMessage!,
+                              authState.errorMessage!.startsWith(
+                                    'Session expired',
+                                  )
+                                  ? context.tr('session_ended')
+                                  : context.tr('sign_in_problem'),
                               style: const TextStyle(
                                 color: AppColors.error,
                                 fontSize: 13,
@@ -236,10 +220,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
-                        return 'Email address is required';
+                        return context.tr('email_needed');
                       }
                       if (!val.contains('@') || !val.contains('.')) {
-                        return 'Enter a valid email address';
+                        return context.tr('valid_email');
                       }
                       return null;
                     },
@@ -270,10 +254,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     validator: (val) {
                       if (val == null || val.isEmpty) {
-                        return 'Password is required';
+                        return context.tr('password_needed');
                       }
                       if (val.length < 8) {
-                        return 'Password must be at least 8 characters';
+                        return context.tr('password_length');
                       }
                       return null;
                     },

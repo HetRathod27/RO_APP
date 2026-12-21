@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../models/ro_unit_model.dart';
@@ -81,9 +80,9 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
       setState(() => _isLoading = false);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to load purifier')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.tr('load_failed'))));
         context.pop();
       }
     }
@@ -171,7 +170,10 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
       if (mounted) context.pop();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(context.tr('save_failed')),
+          backgroundColor: AppColors.error,
+        ),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -262,7 +264,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                             DropdownMenuItem(
                               value: u.id,
                               child: Text(
-                                u.displayName,
+                                context.productName(u.displayName),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -327,7 +329,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                       AppTextField(
                         controller: colour,
                         label: context.tr('colour'),
-                        hint: 'White, Black, Blue...',
+                        hint: context.tr('colour_example'),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
@@ -336,7 +338,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                         children: [
                           for (final c in ['Black', 'White', 'Blue', 'Grey'])
                             ChoiceChip(
-                              label: Text(c),
+                              label: Text(context.tr(c)),
                               selected: colour.text.trim() == c,
                               onSelected: (_) =>
                                   setState(() => colour.text = c),
@@ -475,8 +477,8 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                                             ).languageCode ==
                                             'gu'
                                         ? 'તારીખ પસંદ કરો'
-                                        : 'Select date')
-                                  : DateFormatter.formatDate(_installationDate),
+                                        : context.tr('choose_date'))
+                                  : context.displayDate(_installationDate),
                               style: const TextStyle(
                                 fontSize: 15,
                                 color: AppColors.textPrimary,
@@ -504,7 +506,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                     AppTextField(
                       controller: _notesController,
                       label: context.tr('ui_technical_remarks'),
-                      hint: 'e.g. Membrane type 80 GPD, Raw TDS 650',
+                      hint: context.tr('unit_note'),
                       maxLines: 2,
                     ),
                     const SizedBox(height: 28),

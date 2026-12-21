@@ -118,7 +118,7 @@ class RemindersListScreen extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Error: ${remindersAsync.error}',
+                            context.tr('load_failed'),
                             style: const TextStyle(color: AppColors.error),
                           ),
                           const SizedBox(height: 8),
@@ -130,14 +130,13 @@ class RemindersListScreen extends ConsumerWidget {
                       ),
                     );
                   }
-                  return const Center(child: CircularProgressIndicator());
+                  return Center(child: CircularProgressIndicator());
                 }
                 if (reminders.isEmpty) {
                   return EmptyStateView(
                     icon: Icons.notifications_off_outlined,
-                    title: 'No reminders',
-                    subtitle:
-                        'Create follow-ups, membrane checks, or service alerts.',
+                    title: context.tr('no_reminders'),
+                    subtitle: context.tr('reminder_intro'),
                   );
                 }
 
@@ -364,7 +363,7 @@ class _ReminderCard extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                DateFormatter.formatDateTime(reminder.dueDate),
+                context.displayDateTime(reminder.dueDate),
                 style: TextStyle(
                   fontSize: 13,
                   color: isOverdue ? AppColors.error : AppColors.textSecondary,

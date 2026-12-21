@@ -1,3 +1,5 @@
+import 'package:sterling_ro/app/localization/en_strings.dart';
+import 'package:sterling_ro/app/localization/gu_strings.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'dart:typed_data';
@@ -142,7 +144,7 @@ class PdfReceiptGenerator {
     await line(invoice.setting('address'));
     await line(invoice.setting('phones'));
     await line(
-      "${label('CASH / DEBIT MEMO · Service & Sales Receipt', 'કેશ / ડેબિટ મેમો · સર્વિસ અને વેચાણ રસીદ')}   ${invoice.invoiceNumber}    ${DateFormatter.formatDate(invoice.createdAt)}",
+      "${label('CASH / DEBIT MEMO · Service & Sales Receipt', 'કેશ / ડેબિટ મેમો · સર્વિસ અને વેચાણ રસીદ')}   ${invoice.invoiceNumber}    ${DateFormatter.formatDate(invoice.createdAt, gu: gu)}",
       size: 12,
     );
     await line(
@@ -207,18 +209,7 @@ class PdfReceiptGenerator {
       final compRows = <pw.TableRow>[];
       String fmtComp(MapEntry<String, dynamic> e) {
         final value = e.value.toString();
-        final title =
-            const {
-              'PUMP': 'Pump No.',
-              'MEMBRANE': 'Membrane No.',
-              'ALK_B12': 'Alk. B12 No.',
-              'EXTERNAL_FILTER': 'Ex. Filter No.',
-              'SMPS': 'SMPS No.',
-              'COVER': 'Cover',
-              'OPENER': 'Opener',
-              'TDS': 'TDS',
-            }[e.key] ??
-            e.key;
+        final title = (gu ? guStrings : enStrings)[e.key] ?? e.key;
         final val = value == 'true'
             ? '[x]'
             : value == 'false'
@@ -274,7 +265,10 @@ class PdfReceiptGenerator {
       );
     }
     final methods = invoice.payments
-        .map((e) => e.paymentMethod)
+        .map(
+          (e) =>
+              (gu ? guStrings : enStrings)[e.paymentMethod] ?? e.paymentMethod,
+        )
         .toSet()
         .join(' / ');
     if (methods.isNotEmpty) {

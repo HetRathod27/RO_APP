@@ -1,3 +1,4 @@
+import 'package:sterling_ro/app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/app_text_field.dart';
@@ -48,25 +49,28 @@ class _TransitionReasonDialogState extends State<TransitionReasonDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+      title: Text(
+        widget.title,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+      ),
       content: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'A mandatory reason is required for this action and will be permanently recorded in the audit trail.',
+            Text(
+              context.tr('reason_help'),
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
             AppTextField(
               controller: _reasonController,
-              hint: 'Enter detailed reason...',
+              hint: context.tr('enter_reason'),
               maxLines: 3,
               validator: (val) {
                 if (val == null || val.trim().isEmpty) {
-                  return 'Reason cannot be empty';
+                  return context.tr('reason_needed');
                 }
                 return null;
               },
@@ -77,14 +81,21 @@ class _TransitionReasonDialogState extends State<TransitionReasonDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          child: Text(
+            context.tr('cancel'),
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: widget.isDestructive ? AppColors.error : AppColors.primary,
+            backgroundColor: widget.isDestructive
+                ? AppColors.error
+                : AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
           onPressed: () {
             if (_formKey.currentState!.validate()) {
@@ -97,4 +108,3 @@ class _TransitionReasonDialogState extends State<TransitionReasonDialog> {
     );
   }
 }
-

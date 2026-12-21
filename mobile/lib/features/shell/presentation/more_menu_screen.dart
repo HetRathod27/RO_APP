@@ -1,5 +1,6 @@
 import '../../amc/providers/amc_provider.dart';
-import '../../billing/providers/billing_provider.dart';
+import '../../../app/localization/locale_provider.dart';
+import '../../../core/widgets/confirmation_dialog.dart';
 import '../../reminders/providers/reminders_provider.dart';
 import '../../reports/field_reports.dart';
 import 'backup_screen.dart';
@@ -13,199 +14,135 @@ import '../../../core/constants/app_colors.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/app_card.dart';
 
-class MoreMenuScreen extends ConsumerStatefulWidget {
+class MoreMenuScreen extends ConsumerWidget {
   const MoreMenuScreen({super.key});
-
   @override
-  ConsumerState<MoreMenuScreen> createState() => _MoreMenuScreenState();
-}
-
-class _MoreMenuScreenState extends ConsumerState<MoreMenuScreen> {
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalization.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
     final isOwner = ref.watch(authProvider.select((s) => s.isOwner));
     final gu = Localizations.localeOf(context).languageCode == 'gu';
-
+    void open(Widget screen) => Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+    Widget item(IconData icon, String title, VoidCallback tap) => ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: tap,
+    );
+    Widget group(String title, List<Widget> rows) => Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            child: Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(color: AppColors.primary),
+            ),
+          ),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: ListTile.divideTiles(
+                context: context,
+                tiles: rows,
+              ).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(loc.translate('nav_more'))),
+      appBar: AppBar(title: Text(context.tr('nav_more'))),
       body: ListView(
         key: const PageStorageKey('more-menu-scroll'),
         padding: const EdgeInsets.all(16),
         children: [
           if (isOwner) ...[
-            for (final models in [true, false])
-              ListTile(
-                leading: Icon(
-                  models ? Icons.water_drop_outlined : Icons.checklist,
-                ),
-                title: Text(
-                  models
-                      ? (gu ? 'આરઓ મોડલ' : 'RO models')
-                      : (gu ? 'સર્વિસ કાર્યો' : 'Service activities'),
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => CatalogueScreen(models: models),
-                  ),
-                ),
+            group(context.tr('group_field'), [
+              item(
+                Icons.near_me_outlined,
+                gu ? 'નજીકના ગ્રાહકો' : 'Nearby customers',
+                () => open(const FieldReport(nearby: true)),
               ),
-            ListTile(
-              leading: const Icon(Icons.backup_outlined),
-              title: Text(
-                gu ? 'બેકઅપ અને પુનઃપ્રાપ્તિ' : 'Backup and recovery',
+              item(
+                Icons.calendar_month_outlined,
+                context.tr('calendar_title'),
+                () => context.push('/jobs/calendar'),
               ),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+              item(
+                Icons.notifications_none_rounded,
+                context.tr('reminders_title'),
+                () {
+                  ref
+                      .read(reminderFilterStatusProvider.notifier)
+                      .setStatus(null);
+                  context.push('/reminders');
+                },
               ),
-            ),
-            for (final nearby in [true, false])
-              ListTile(
-                leading: Icon(
-                  nearby ? Icons.near_me_outlined : Icons.bar_chart,
-                ),
-                title: Text(
-                  nearby
-                      ? (gu ? 'નજીકના ગ્રાહકો' : 'Nearby customers')
-                      : (gu ? 'અહેવાલ' : 'Reports'),
-                ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => FieldReport(nearby: nearby),
-                  ),
-                ),
-              ),
-            // AMC Contracts
-            _MenuTile(
-              icon: Icons.assignment_outlined,
-              iconColor: AppColors.primary,
-              title: loc.translate('amc_title'),
-              subtitle: 'Annual maintenance contracts & visit counts',
-              onTap: () {
+              item(Icons.verified_user_outlined, context.tr('amc_title'), () {
                 ref.read(amcFilterProvider.notifier).setFilter(null);
                 context.push('/amc');
-              },
-            ),
-            const SizedBox(height: 12),
-
-            // Invoices & Billing
-            _MenuTile(
-              icon: Icons.receipt_long_outlined,
-              iconColor: AppColors.secondary,
-              title: loc.translate('billing_title'),
-              subtitle: 'Service receipts, payments & PDF downloads',
-              onTap: () {
-                ref.read(invoiceFilterProvider.notifier).setFilter(null);
-                context.go('/invoices');
-              },
-            ),
-            const SizedBox(height: 12),
-
-            // Reminders
-            _MenuTile(
-              icon: Icons.notifications_active_outlined,
-              iconColor: AppColors.warning,
-              title: loc.translate('reminders_title'),
-              subtitle: 'Follow-ups, filter alerts & due dates',
-              onTap: () {
-                ref.read(reminderFilterStatusProvider.notifier).setStatus(null);
-                context.push('/reminders');
-              },
-            ),
-            const SizedBox(height: 12),
-
-            // Technicians (Owner/Admin only)
-            if (isOwner) ...[
-              _MenuTile(
-                icon: Icons.engineering_outlined,
-                iconColor: AppColors.textPrimary,
-                title: 'Technicians Team',
-                subtitle: 'Manage field engineers, contact & access',
-                onTap: () => context.push('/technicians'),
+              }),
+            ]),
+            group(context.tr('group_business'), [
+              item(
+                Icons.bar_chart_rounded,
+                gu ? 'અહેવાલ' : 'Reports',
+                () => open(const FieldReport(nearby: false)),
               ),
-              const SizedBox(height: 12),
-            ],
-
-            // Calendar View for Jobs
-            _MenuTile(
-              icon: Icons.calendar_month_outlined,
-              iconColor: AppColors.primaryLight,
-              title: 'Schedule Calendar',
-              subtitle: 'Day and week dispatch schedule',
-              onTap: () => context.push('/jobs/calendar'),
+              item(
+                Icons.engineering_outlined,
+                context.tr('staff_label'),
+                () => context.push('/technicians'),
+              ),
+              item(
+                Icons.water_drop_outlined,
+                gu ? 'આરઓ મોડલ' : 'RO models',
+                () => open(const CatalogueScreen(models: true)),
+              ),
+              item(
+                Icons.checklist,
+                gu ? 'સર્વિસ કાર્યો' : 'Service activities',
+                () => open(const CatalogueScreen(models: false)),
+              ),
+              item(
+                Icons.backup_outlined,
+                gu ? 'બેકઅપ અને પુનઃપ્રાપ્તિ' : 'Backup and recovery',
+                () => open(const BackupScreen()),
+              ),
+            ]),
+          ],
+          group(context.tr('group_account'), [
+            item(
+              Icons.settings_outlined,
+              context.tr('settings_title'),
+              () => context.push('/settings'),
             ),
-            const SizedBox(height: 12),
-          ], // Settings
-          _MenuTile(
-            icon: Icons.settings_outlined,
-            iconColor: AppColors.textSecondary,
-            title: loc.translate('settings_title'),
-            subtitle: 'Language (English/Gujarati), Server URL, Profile',
-            onTap: () => context.push('/settings'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MenuTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _MenuTile({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(10),
+            item(
+              Icons.translate,
+              gu ? 'ભાષા · English' : 'Language · ગુજરાતી',
+              () =>
+                  ref.read(localeProvider.notifier).setLocale(gu ? 'en' : 'gu'),
             ),
-            child: Icon(icon, color: iconColor, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right, color: AppColors.textTertiary),
+            item(Icons.logout, context.tr('logout'), () async {
+              final ok = await ConfirmationDialog.show(
+                context: context,
+                title: context.tr('logout'),
+                message: context.tr('logout_confirm'),
+                confirmText: context.tr('logout'),
+                isDestructive: true,
+              );
+              if (ok && context.mounted) {
+                await ref.read(authNotifierProvider.notifier).logout();
+                if (context.mounted) context.go('/login');
+              }
+            }),
+          ]),
         ],
       ),
     );

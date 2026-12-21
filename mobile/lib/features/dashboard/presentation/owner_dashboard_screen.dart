@@ -1,3 +1,4 @@
+import '../../../core/widgets/sterling_mark.dart';
 import '../../shell/presentation/backup_screen.dart';
 import '../../reports/field_reports.dart';
 import '../../billing/presentation/widgets/record_income_dialog.dart';
@@ -37,40 +38,18 @@ class OwnerDashboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              user?.businessName ?? 'Sterling Water Solutions',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            Text(
-              user?.name ?? '',
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
+        toolbarHeight: 68,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(child: SterlingMark(size: 34)),
+        ),
+        titleSpacing: AppLayout.gap,
+        title: Text(
+          user?.businessName ?? context.tr('app_title'),
+          maxLines: 2,
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.near_me_outlined),
-            tooltip: Localizations.localeOf(context).languageCode == 'gu'
-                ? 'નજીકના ગ્રાહકો'
-                : 'Nearby customers',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => const FieldReport(nearby: true),
-              ),
-            ),
-          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
             onPressed: () => ref.refresh(dashboardSummaryProvider),
@@ -125,9 +104,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
                   ),
                 );
               }
-              return const LoadingIndicator(
-                message: 'Loading operations overview...',
-              );
+              return LoadingIndicator(message: context.tr('loading_day'));
             }
 
             return SingleChildScrollView(
@@ -165,6 +142,50 @@ class OwnerDashboardScreen extends ConsumerWidget {
                         }
                       },
                     ),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: AppColors.ocean,
+                      borderRadius: AppLayout.corners,
+                    ),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _MetricCard(
+                              title: gu
+                                  ? 'આજનાં ઇન્સ્ટોલેશન'
+                                  : 'Installations today',
+                              value: '${summary.installations}',
+                              icon: Icons.today,
+                              color: AppColors.aqua,
+                              onTap: () => context.push(
+                                '/jobs/calendar?filter=installations',
+                              ),
+                            ),
+                          ),
+                          const VerticalDivider(
+                            width: 1,
+                            indent: 14,
+                            endIndent: 14,
+                            color: AppColors.secondaryContainer,
+                          ),
+                          Expanded(
+                            child: _MetricCard(
+                              title: gu ? 'આજની સેવા' : 'Service visits today',
+                              value: '${summary.todayServices}',
+                              icon: Icons.build_outlined,
+                              color: AppColors.aqua,
+                              onTap: () => context.push(
+                                '/jobs/calendar?filter=services',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   // Quick Action Buttons (All 5 required shortcuts)
                   IntrinsicHeight(
                     child: Row(
@@ -211,7 +232,7 @@ class OwnerDashboardScreen extends ConsumerWidget {
                         child: _QuickActionButton(
                           icon: Icons.receipt_long_rounded,
                           label: context.tr('create_invoice'),
-                          color: const Color(0xFF0284C7),
+                          color: AppColors.info,
                           onTap: () => context.push('/invoices/create'),
                         ),
                       ),
@@ -226,38 +247,13 @@ class OwnerDashboardScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _MetricCard(
-                          title: gu
-                              ? 'આજનાં ઇન્સ્ટોલેશન'
-                              : 'Installations today',
-                          value: '${summary.installations}',
-                          icon: Icons.today,
-                          color: AppColors.primary,
-                          onTap: () => context.push(
-                            '/jobs/calendar?filter=installations',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _MetricCard(
-                          title: gu ? 'આજની સેવા' : 'Service visits today',
-                          value: '${summary.todayServices}',
-                          icon: Icons.build_outlined,
-                          color: AppColors.primary,
-                          onTap: () =>
-                              context.push('/jobs/calendar?filter=services'),
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 12),
+
                   AppCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
                     child: Column(
                       children: [
                         ListTile(
@@ -335,7 +331,12 @@ class OwnerDashboardScreen extends ConsumerWidget {
                         ])
                           ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(row.$1, color: AppColors.primary),
+                            leading: Icon(
+                              row.$1,
+                              color: row.$1 == Icons.schedule && row.$3 > 0
+                                  ? AppColors.error
+                                  : AppColors.primary,
+                            ),
                             title: Text(row.$2),
                             trailing: Text(
                               '${row.$3}',
@@ -398,42 +399,39 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: AppLayout.corners,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      value,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.headlineLarge?.copyWith(color: Colors.white),
+                    ),
                   ),
-                ),
+                  Icon(icon, color: color, size: 22),
+                ],
               ),
-              const SizedBox(width: 6),
-              Icon(icon, size: 20, color: color),
+              const SizedBox(height: 4),
+              Text(
+                title,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(color: Colors.white),
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-              letterSpacing: -0.5,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -454,32 +452,29 @@ class _QuickActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.2)),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: color,
+    return Material(
+      color: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        side: BorderSide(color: AppColors.border),
+        borderRadius: AppLayout.corners,
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppLayout.corners,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 23),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

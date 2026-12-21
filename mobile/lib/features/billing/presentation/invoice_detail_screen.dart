@@ -1,3 +1,5 @@
+import '../../customers/providers/customers_provider.dart';
+import '../../jobs/providers/jobs_provider.dart';
 import '../../../app/localization/app_localization.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +52,9 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
             );
         ref.invalidate(invoiceDetailProvider(widget.invoiceId));
         ref.invalidate(invoiceListProvider);
+        ref.invalidate(customerDetailProvider(invoice.customerId));
+        final jobId = invoice.serviceJobId;
+        if (jobId != null) ref.invalidate(jobDetailProvider(jobId));
         ref.invalidate(dashboardSummaryProvider);
         if (context.mounted) {
           final gu = Localizations.localeOf(context).languageCode == 'gu';

@@ -140,6 +140,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       ),
     );
     if (recorded == true && mounted) {
+      ref.invalidate(jobDetailProvider(widget.jobId));
+      ref.invalidate(customerDetailProvider(customerId));
       ref.invalidate(dashboardSummaryProvider);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(gu ? 'ચુકવણી નોંધાઈ' : 'Payment recorded')),

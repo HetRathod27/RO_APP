@@ -6,6 +6,7 @@ class StorageService {
     aOptions: AndroidOptions(resetOnError: true),
   );
   static String? _cachedAccessToken;
+  static int _sessionVersion = 0;
   static String? _cachedLanguage;
 
   static const _keyAccessToken = 'auth_access_token';
@@ -24,15 +25,19 @@ class StorageService {
     required String accessToken,
     required String refreshToken,
   }) async {
-    _cachedAccessToken = accessToken;
+    final version = ++_sessionVersion;
+    _cachedAccessToken = null;
     await _storage.write(key: _keyAccessToken, value: accessToken);
     await _storage.write(key: _keyRefreshToken, value: refreshToken);
+    if (_sessionVersion == version) _cachedAccessToken = accessToken;
   }
 
   static Future<String?> getAccessToken() async {
     final cached = _cachedAccessToken;
     if (cached != null) return cached;
+    final version = _sessionVersion;
     final stored = await _storage.read(key: _keyAccessToken);
+    if (version != _sessionVersion) return _cachedAccessToken;
     _cachedAccessToken = stored;
     return stored;
   }
@@ -80,8 +85,7 @@ class StorageService {
     if (cached != null) return cached;
     final prefs = await SharedPreferences.getInstance();
     final lang = prefs.getString(_keyLanguage) ?? 'en';
-    _cachedLanguage = lang;
-    return lang;
+    return _cachedLanguage ??= lang;
   }
 
   static Future<void> setLanguage(String lang) async {
@@ -101,6 +105,7 @@ class StorageService {
   }
 
   static Future<void> clearSession() async {
+    _sessionVersion++;
     _cachedAccessToken = null;
     await _storage.delete(key: _keyAccessToken);
     await _storage.delete(key: _keyRefreshToken);

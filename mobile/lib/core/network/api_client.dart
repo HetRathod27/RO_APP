@@ -169,6 +169,8 @@ class ApiClient {
         data: data,
         queryParameters: queryParameters,
       );
+      // A GET started during the mutation may still hold the previous balance.
+      _reads.clear();
       return response.data;
     } on DioException catch (e) {
       throw _handleDioError(e);
@@ -190,6 +192,8 @@ class ApiClient {
         data: data,
         queryParameters: queryParameters,
       );
+      // A GET started during the mutation may still hold the previous balance.
+      _reads.clear();
       return response.data;
     } on DioException catch (e) {
       throw _handleDioError(e);
@@ -211,6 +215,8 @@ class ApiClient {
         data: data,
         queryParameters: queryParameters,
       );
+      // A GET started during the mutation may still hold the previous balance.
+      _reads.clear();
       return response.data;
     } on DioException catch (e) {
       throw _handleDioError(e);

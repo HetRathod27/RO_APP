@@ -34,6 +34,11 @@ class AuthInterceptor extends Interceptor {
     if (!options.headers.containsKey('Authorization') ||
         options.headers['Authorization'] == null) {
       final token = await StorageService.getAccessToken();
+      if (options.extra['session'] != _session) {
+        return handler.reject(
+          DioException(requestOptions: options, type: DioExceptionType.cancel),
+        );
+      }
       if (token != null && token.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $token';
       }

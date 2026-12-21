@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/utils/date_formatter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'breakdowns.dart';
@@ -184,6 +185,8 @@ class _FieldReportState extends ConsumerState<FieldReport> {
   late DateTime from = DateTime(today.year, today.month, 1),
       to = DateTime(today.year, today.month, today.day);
   int page = 1;
+  String? radiusError;
+  int searchId = 0;
   String filter = 'all';
   double? lat, lng;
   bool get gu => Localizations.localeOf(context).languageCode == 'gu';
@@ -206,10 +209,13 @@ class _FieldReportState extends ConsumerState<FieldReport> {
           )
           as Map;
     }
+    final id = ++searchId;
+    final distance = double.parse(radius.text.trim());
     lat ??= (widget.site?['latitude'] as num?)?.toDouble();
     lng ??= (widget.site?['longitude'] as num?)?.toDouble();
     if (lat == null || lng == null) {
       final pos = await locate();
+      if (!mounted || id != searchId) return {};
       lat = pos.latitude;
       lng = pos.longitude;
     }
@@ -219,15 +225,32 @@ class _FieldReportState extends ConsumerState<FieldReport> {
             'latitude': lat,
             'longitude': lng,
             'page': page,
-            'radius': radius.text.trim(),
+            'radius': distance,
             'filter': filter,
           },
         )
         as Map;
   }
 
+  String elapsed(int days) {
+    if (days == 0) return gu ? 'આજે' : 'Today';
+    if (days == 1) return gu ? 'ગઈકાલે' : 'Yesterday';
+    return gu ? '$days દિવસ પહેલાં' : '$days days ago';
+  }
+
   void reload([int next = 1]) {
+    if (widget.nearby) {
+      final km = double.tryParse(radius.text.trim());
+      if (km == null || !km.isFinite || km < 0.01 || km > 500) {
+        setState(() {
+          radiusError = gu ? '0.01 થી 500 કિમી લખો' : 'Enter 0.01 to 500 km';
+          result = null;
+        });
+        return;
+      }
+    }
     setState(() {
+      radiusError = null;
       page = next;
       result = load();
     });
@@ -240,260 +263,353 @@ class _FieldReportState extends ConsumerState<FieldReport> {
         : (gu ? 'અહેવાલ' : 'Reports');
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (widget.nearby) ...[
-            TextField(
-              controller: radius,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      body: Theme(
+        data: Theme.of(context).copyWith(
+          visualDensity: VisualDensity.standard,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        ),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (widget.nearby) ...[
+              if (widget.site != null)
+                Text(
+                  [
+                    widget.site!['label'],
+                    widget.site!['lines'],
+                    widget.site!['area'],
+                    widget.site!['city'],
+                  ].whereType<String>().join(', '),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              TextField(
+                controller: radius,
+                onSubmitted: (_) => reload(),
+                onChanged: (_) => setState(() {
+                  searchId++;
+                  result = null;
+                  radiusError = null;
+                }),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  errorText: radiusError,
+                  labelText: gu
+                      ? 'સીધું અંતર (કિમી)'
+                      : 'Straight-line radius (km)',
+                ),
               ),
-              decoration: InputDecoration(
-                labelText: gu
-                    ? 'સીધું અંતર (કિમી)'
-                    : 'Straight-line radius (km)',
-              ),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: filter,
-              items: [
-                for (final key in [
-                  'all',
-                  'pending',
-                  'amc',
-                  'never',
-                  '3',
-                  '6',
-                  '12',
-                ])
-                  DropdownMenuItem(
-                    value: key,
-                    child: Text(
-                      (gu
-                              ? {
-                                  'all': 'બધા',
-                                  'pending': 'બાકી મુલાકાત',
-                                  'amc': 'ચાલુ AMC',
-                                  'never': 'સર્વિસ કરેલ નથી',
-                                }
-                              : {
-                                  'all': 'All',
-                                  'pending': 'Pending visits',
-                                  'amc': 'Active AMC',
-                                  'never': 'No service yet',
-                                })[key] ??
-                          (gu
-                              ? 'સર્વિસને $key મહિનાથી વધુ'
-                              : 'Last service > $key months'),
-                    ),
-                  ),
-              ],
-              onChanged: (v) => filter = v!,
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () {
-                if (widget.site == null) {
-                  lat = null;
-                  lng = null;
-                }
-                reload();
-              },
-              icon: const Icon(Icons.near_me_outlined),
-              label: Text(
-                widget.site == null
-                    ? (gu ? 'અહીંથી શોધો' : 'Search from my location')
-                    : (gu ? 'આ સરનામેથી શોધો' : 'Search from this address'),
-              ),
-            ),
-          ] else ...[
-            OutlinedButton.icon(
-              icon: const Icon(Icons.date_range),
-              label: Text('${date(from)} – ${date(to)}'),
-              onPressed: () async {
-                final picked = await showDateRangePicker(
-                  context: context,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(today.year + 1),
-                  initialDateRange: DateTimeRange(start: from, end: to),
-                );
-                if (picked != null && mounted) {
-                  from = picked.start;
-                  to = picked.end;
-                  reload();
-                }
-              },
-            ),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final e in {
-                  gu ? 'આજે' : 'Today': today,
-                  gu ? 'આ અઠવાડિયું' : 'Week': today.subtract(
-                    Duration(days: today.weekday - 1),
-                  ),
-                  gu ? 'આ મહિનો' : 'Month': DateTime(today.year, today.month),
-                  gu ? 'આ વર્ષ' : 'Year': DateTime(today.year),
-                }.entries)
-                  TextButton(
-                    onPressed: () {
-                      to = DateTime(today.year, today.month, today.day);
-                      from = DateTime(e.value.year, e.value.month, e.value.day);
-                      reload();
-                    },
-                    child: Text(e.key),
-                  ),
-              ],
-            ),
-          ],
-          if (result != null)
-            FutureBuilder<Map>(
-              future: result,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const LinearProgressIndicator();
-                }
-                if (snapshot.hasError) {
-                  return TextButton(
-                    onPressed: () => reload(page),
-                    child: Text(
-                      gu
-                          ? 'વિગતો અને પરવાનગી તપાસીને ફરી પ્રયાસ કરો'
-                          : 'Check input and permissions, then retry',
-                    ),
-                  );
-                }
-                final data = snapshot.data!;
-                if (!widget.nearby) {
-                  final names = gu
-                      ? {
-                          'billed': 'બિલ',
-                          'collections': 'વસૂલાત',
-                          'unbilled': 'બિલ વગરની આવક',
-                          'outstanding': 'બાકી રકમ',
-                          'discounts': 'ડિસ્કાઉન્ટ',
-                          'refunds': 'પરત ચૂકવેલ',
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final km in [1, 2, 5, 10])
+                    TextButton(
+                      onPressed: () {
+                        radius.text = km.toString();
+                        if (lat != null) {
+                          reload();
+                        } else {
+                          setState(() {
+                            radiusError = null;
+                          });
                         }
-                      : {
-                          'billed': 'Billed sales',
-                          'collections': 'Collections',
-                          'unbilled': 'Unbilled income',
-                          'outstanding': 'Outstanding',
-                          'discounts': 'Discounts',
-                          'refunds': 'Refunds',
-                        };
-                  return Column(
-                    children: [
-                      for (final e in {
-                        ...names,
-                        for (final k in (data['methods'] as Map).keys)
-                          k.toString(): k.toString(),
-                      }.entries)
-                        ListTile(
-                          title: Text(e.value),
-                          subtitle: Text(
-                            CurrencyFormatter.formatPaise(
-                              data[e.key] ?? data['methods'][e.key],
+                      },
+                      child: Text('$km km'),
+                    ),
+                ],
+              ),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: filter,
+                items: [
+                  for (final key in [
+                    'all',
+                    'pending',
+                    'amc',
+                    'never',
+                    '3',
+                    '6',
+                    '12',
+                  ])
+                    DropdownMenuItem(
+                      value: key,
+                      child: Text(
+                        (gu
+                                ? {
+                                    'all': 'બધા',
+                                    'pending': 'બાકી મુલાકાત',
+                                    'amc': 'ચાલુ AMC',
+                                    'never': 'સર્વિસ કરેલ નથી',
+                                  }
+                                : {
+                                    'all': 'All',
+                                    'pending': 'Pending visits',
+                                    'amc': 'Active AMC',
+                                    'never': 'No service yet',
+                                  })[key] ??
+                            (gu
+                                ? 'સર્વિસને $key મહિનાથી વધુ'
+                                : 'Last service > $key months'),
+                      ),
+                    ),
+                ],
+                onChanged: (v) {
+                  filter = v!;
+                  if (lat != null) reload();
+                },
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () {
+                  if (widget.site == null) {
+                    lat = null;
+                    lng = null;
+                  }
+                  reload();
+                },
+                icon: const Icon(Icons.near_me_outlined),
+                label: Text(
+                  widget.site == null
+                      ? (gu ? 'અહીંથી શોધો' : 'Search from my location')
+                      : (gu ? 'આ સરનામેથી શોધો' : 'Search from this address'),
+                ),
+              ),
+            ] else ...[
+              OutlinedButton.icon(
+                icon: const Icon(Icons.date_range),
+                label: Text('${date(from)} – ${date(to)}'),
+                onPressed: () async {
+                  final picked = await showDateRangePicker(
+                    context: context,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(today.year + 1),
+                    initialDateRange: DateTimeRange(start: from, end: to),
+                  );
+                  if (picked != null && mounted) {
+                    from = picked.start;
+                    to = picked.end;
+                    reload();
+                  }
+                },
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final e in {
+                    gu ? 'આજે' : 'Today': today,
+                    gu ? 'આ અઠવાડિયું' : 'Week': today.subtract(
+                      Duration(days: today.weekday - 1),
+                    ),
+                    gu ? 'આ મહિનો' : 'Month': DateTime(today.year, today.month),
+                    gu ? 'આ વર્ષ' : 'Year': DateTime(today.year),
+                  }.entries)
+                    TextButton(
+                      onPressed: () {
+                        to = DateTime(today.year, today.month, today.day);
+                        from = DateTime(
+                          e.value.year,
+                          e.value.month,
+                          e.value.day,
+                        );
+                        reload();
+                      },
+                      child: Text(e.key),
+                    ),
+                ],
+              ),
+            ],
+            if (result != null)
+              FutureBuilder<Map>(
+                future: result,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const LinearProgressIndicator();
+                  }
+                  if (snapshot.hasError) {
+                    return TextButton(
+                      onPressed: () => reload(page),
+                      child: Text(
+                        gu
+                            ? 'વિગતો અને પરવાનગી તપાસીને ફરી પ્રયાસ કરો'
+                            : 'Check input and permissions, then retry',
+                      ),
+                    );
+                  }
+                  final data = snapshot.data!;
+                  if (!widget.nearby) {
+                    final names = gu
+                        ? {
+                            'billed': 'બિલ',
+                            'collections': 'વસૂલાત',
+                            'unbilled': 'બિલ વગરની આવક',
+                            'outstanding': 'બાકી રકમ',
+                            'discounts': 'ડિસ્કાઉન્ટ',
+                            'refunds': 'પરત ચૂકવેલ',
+                          }
+                        : {
+                            'billed': 'Billed sales',
+                            'collections': 'Collections',
+                            'unbilled': 'Unbilled income',
+                            'outstanding': 'Outstanding',
+                            'discounts': 'Discounts',
+                            'refunds': 'Refunds',
+                          };
+                    return Column(
+                      children: [
+                        for (final e in {
+                          ...names,
+                          for (final k in (data['methods'] as Map).keys)
+                            k.toString(): k.toString(),
+                        }.entries)
+                          ListTile(
+                            title: Text(e.value),
+                            subtitle: Text(
+                              CurrencyFormatter.formatPaise(
+                                data[e.key] ?? data['methods'][e.key],
+                              ),
                             ),
                           ),
+                        Text(
+                          gu
+                              ? 'બિલની તારીખ મુજબ વેચાણ અને તેની બાકી રકમ. ઇન્સ્ટોલેશનનું બિલ ઉત્પાદન વેચાણમાં અને સર્વિસ તથા સમારકામનું બિલ સેવા આવકમાં ગણાય છે. ચુકવણીની તારીખ મુજબ પરત રકમ બાદની વસૂલાત. બિલ વગરની આવક વસૂલાતમાં સામેલ છે.'
+                              : 'Sales and outstanding use invoice dates. Installations count as product sales. Service and repair bills count as service revenue. Collections use payment dates, include unallocated income and subtract refunds.',
                         ),
+                        ReportGroups(
+                          rows: data['groups'] as List? ?? const [],
+                          onMonth: (month) {
+                            final last = DateTime(
+                              month.year,
+                              month.month + 1,
+                              0,
+                            );
+                            if (month.isAfter(from)) from = month;
+                            if (last.isBefore(to)) to = last;
+                            reload();
+                          },
+                          gu: gu,
+                        ),
+                      ],
+                    );
+                  }
+                  final items = data['items'] as List;
+                  return Column(
+                    children: [
                       Text(
                         gu
-                            ? 'બિલની તારીખ મુજબ વેચાણ અને તેની બાકી રકમ. ચુકવણીની તારીખ મુજબ પરત રકમ બાદની વસૂલાત. બિલ વગરની આવક વસૂલાતમાં સામેલ છે.'
-                            : 'Sales and outstanding use the invoice date. Collections use the payment date, net of refunds, and include unbilled income.',
+                            ? "સ્થાન વગરના ગ્રાહકો: ${data['missing']}"
+                            : "Customers without a saved location: ${data['missing']}",
                       ),
-                      ReportGroups(
-                        rows: data['groups'] as List? ?? const [],
-                        gu: gu,
+                      if (items.isEmpty)
+                        Text(gu ? 'કોઈ પરિણામ નથી' : 'No matches'),
+                      for (final a in items)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            "${a['name']} · ${a['km'].toStringAsFixed(2)} km",
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (a['address'].toString().isNotEmpty)
+                                Text(a['address']),
+                              if (a['productId'] != null)
+                                Text(
+                                  [
+                                        a['brand'],
+                                        a['category'],
+                                        a['model'],
+                                        a['color'],
+                                        if (a['capacityLitres'] != null)
+                                          "${a['capacityLitres']} L",
+                                        a['geyserType'],
+                                        a['serialNumber'],
+                                      ]
+                                      .whereType<String>()
+                                      .where((part) => part.trim().isNotEmpty)
+                                      .join(' · '),
+                                ),
+                              Text(
+                                a['lastService'] == null
+                                    ? (gu
+                                          ? 'સર્વિસ કરેલ નથી'
+                                          : 'No service history')
+                                    : "${gu ? 'છેલ્લી સર્વિસ' : 'Last service'} · ${DateFormatter.formatDate(a['lastService'])} · ${elapsed(a['daysSinceService'])}",
+                              ),
+                              if (a['pending'] == true)
+                                Text(
+                                  [
+                                    "${gu ? 'બાકી મુલાકાતો' : 'Pending visits'} · ${a['pendingCount']}",
+                                    if (a['nextVisit'] != null)
+                                      DateFormatter.formatDateTime(
+                                        a['nextVisit'],
+                                      )
+                                    else
+                                      gu ? 'સમય નક્કી નથી' : 'Unscheduled',
+                                  ].join(' · '),
+                                ),
+                              if (a['amc'] == true)
+                                Text(gu ? 'ચાલુ AMC' : 'Active AMC'),
+                              Wrap(
+                                children: [
+                                  IconButton(
+                                    tooltip: gu ? 'ફોન' : 'Call',
+                                    icon: const Icon(Icons.call_outlined),
+                                    onPressed: () =>
+                                        external(context, "tel:${a['phone']}"),
+                                  ),
+                                  IconButton(
+                                    tooltip: gu ? 'WhatsApp' : 'WhatsApp',
+                                    icon: const Icon(Icons.chat_outlined),
+                                    onPressed: () => external(
+                                      context,
+                                      "https://wa.me/91${a['phone']}",
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: gu ? 'દિશાઓ' : 'Directions',
+                                    icon: const Icon(Icons.directions),
+                                    onPressed: () => external(
+                                      context,
+                                      "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: gu
+                                        ? 'સેવા નક્કી કરો'
+                                        : 'Schedule service',
+                                    icon: const Icon(Icons.event_available),
+                                    onPressed: () => context.push(
+                                      "/jobs/create?customerId=${a['customerId']}${a['productId'] == null ? '' : '&roUnitId=${a['productId']}'}",
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.chevron_left),
+                            onPressed: page > 1 ? () => reload(page - 1) : null,
+                          ),
+                          Text('$page'),
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right),
+                            onPressed: data['hasMore'] == true
+                                ? () => reload(page + 1)
+                                : null,
+                          ),
+                        ],
                       ),
                     ],
                   );
-                }
-                final items = data['items'] as List;
-                return Column(
-                  children: [
-                    Text(
-                      gu
-                          ? "સ્થાન વગરના ગ્રાહકો: ${data['missing']}"
-                          : "${data['missing']} customers without a saved location",
-                    ),
-                    if (items.isEmpty)
-                      Text(gu ? 'કોઈ પરિણામ નથી' : 'No matches'),
-                    for (final a in items)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          "${a['name']} · ${a['km'].toStringAsFixed(2)} km",
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              [
-                                a['address'],
-                                a['category'],
-                                a['model'],
-                                if (a['pending'] == true)
-                                  gu ? 'બાકી' : 'Pending',
-                                if (a['amc'] == true) 'AMC',
-                                if (a['lastService'] != null)
-                                  a['lastService'].toString().split('T').first,
-                              ].whereType<String>().join(' · '),
-                            ),
-                            Wrap(
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.call_outlined),
-                                  onPressed: () =>
-                                      external(context, "tel:${a['phone']}"),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.chat_outlined),
-                                  onPressed: () => external(
-                                    context,
-                                    "https://wa.me/91${a['phone']}",
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.directions),
-                                  onPressed: () => external(
-                                    context,
-                                    "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.event_available),
-                                  onPressed: () => context.push(
-                                    "/jobs/create?customerId=${a['customerId']}${a['productId'] == null ? '' : '&roUnitId=${a['productId']}'}",
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left),
-                          onPressed: page > 1 ? () => reload(page - 1) : null,
-                        ),
-                        Text('$page'),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right),
-                          onPressed: items.length == 25
-                              ? () => reload(page + 1)
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
-        ],
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/utils/currency_formatter.dart';
 
 const headings = <String, (String, String)>{
+  'sales': ('Product sales and service revenue', 'ઉત્પાદન વેચાણ અને સેવા આવક'),
   'months': ('Monthly sales', 'માસિક વેચાણ'),
   'incomeType': ('Billed by visit type', 'મુલાકાત મુજબ વેચાણ'),
   'revenue': ('Billed by product', 'ઉત્પાદન મુજબ વેચાણ'),
@@ -14,6 +15,7 @@ const headings = <String, (String, String)>{
   'geyser': ('Geyser types', 'ગીઝરના પ્રકાર'),
   'jobs': ('Visit status', 'મુલાકાતની સ્થિતિ'),
   'summary': ('Service visits', 'સર્વિસ મુલાકાત'),
+  'repairs': ('Common repair activities', 'સમારકામનાં સામાન્ય કાર્યો'),
   'activities': ('Work performed', 'કરેલ કામ'),
   'workload': ('Visits by technician', 'ટેકનિશિયન મુજબ મુલાકાત'),
   'completed': ('Completed by technician', 'ટેકનિશિયને પૂર્ણ કરેલ'),
@@ -23,6 +25,8 @@ const headings = <String, (String, String)>{
 };
 const labels = <String, (String, String)>{
   '—': ('Unspecified', 'વિગત ઉપલબ્ધ નથી'),
+  'PRODUCT': ('Product sales', 'ઉત્પાદન વેચાણ'),
+  'UNCLASSIFIED': ('Other receipts', 'અન્ય રસીદો'),
   'GAP': ('Last service over 6 months ago', 'છેલ્લી સર્વિસને ૬ મહિનાથી વધુ'),
   'REPEAT': ('Repeat visits', 'ફરી મુલાકાત'),
   'AMC': ('AMC visits used', 'વપરાયેલી AMC મુલાકાત'),
@@ -47,7 +51,13 @@ const labels = <String, (String, String)>{
 class ReportGroups extends StatelessWidget {
   final List rows;
   final bool gu;
-  const ReportGroups({super.key, required this.rows, required this.gu});
+  final ValueChanged<DateTime>? onMonth;
+  const ReportGroups({
+    super.key,
+    required this.rows,
+    required this.gu,
+    this.onMonth,
+  });
   String text((String, String) pair) => gu ? pair.$2 : pair.$1;
   @override
   Widget build(BuildContext context) {
@@ -59,6 +69,7 @@ class ReportGroups extends StatelessWidget {
       children: [
         for (final item in headings.entries)
           ExpansionTile(
+            initiallyExpanded: item.key == 'sales',
             key: PageStorageKey(item.key),
             title: Text(text(item.value)),
             children: [section(context, item.key, bySection[item.key] ?? [])],
@@ -76,7 +87,12 @@ class ReportGroups extends StatelessWidget {
         ),
       );
     }
-    final monetary = ['months', 'incomeType', 'revenue'].contains(name);
+    final monetary = [
+      'months',
+      'incomeType',
+      'revenue',
+      'sales',
+    ].contains(name);
     final values = data
         .map((row) => int.parse(row['value'].toString()))
         .toList();
@@ -92,13 +108,57 @@ class ReportGroups extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          if (name == 'months' || name == 'base')
+          if (name == 'months')
+            LayoutBuilder(
+              builder: (context, box) {
+                final width = math.max(box.maxWidth, values.length * 92.0);
+                return SingleChildScrollView(
+                  key: const PageStorageKey('month-scroll'),
+                  primary: false,
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: width,
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: width,
+                          height: 128,
+                          child: CustomPaint(
+                            painter: _Chart(values, palette, false),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (final row in data)
+                              Expanded(
+                                child: TextButton(
+                                  onPressed: onMonth == null
+                                      ? null
+                                      : () => onMonth!(
+                                          DateTime.parse("${row['label']}-01"),
+                                        ),
+                                  child: Text(
+                                    row['label']
+                                        .toString()
+                                        .substring(2)
+                                        .replaceFirst('-', '/'),
+                                    maxLines: 1,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          if (name == 'base')
             SizedBox(
               width: double.infinity,
               height: 144,
-              child: CustomPaint(
-                painter: _Chart(values, palette, name == 'base'),
-              ),
+              child: CustomPaint(painter: _Chart(values, palette, true)),
             ),
           for (final (i, row) in data.indexed)
             Padding(
@@ -124,10 +184,13 @@ class ReportGroups extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        monetary
-                            ? CurrencyFormatter.formatPaise(values[i])
-                            : values[i].toString(),
+                      Flexible(
+                        child: Text(
+                          monetary
+                              ? CurrencyFormatter.formatPaise(values[i])
+                              : values[i].toString(),
+                          textAlign: TextAlign.end,
+                        ),
                       ),
                     ],
                   ),

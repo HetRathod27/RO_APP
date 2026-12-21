@@ -486,6 +486,7 @@ async function main() {
     const shared={name:'Second',phone:'+91 98765-43210',requestId:randomUUID()};
     assert.ok((await api('customers',shared)).duplicateWarning);
     await api('customers',shared,409);
+    await require('./reports.cjs')(db, client, anon, account);
     if(process.argv.includes('--benchmark')){
       const remaining=5000-await db.customer.count({where:{businessId}});
       await db.customer.createMany({data:Array.from({length:remaining},(_,i)=>({businessId,name:'Fixture '+i,phone:String(8000000000+i),phoneNormalized:String(8000000000+i)}))});

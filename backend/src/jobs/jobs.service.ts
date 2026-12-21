@@ -51,6 +51,10 @@ export class JobsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(businessId: string, actingUserId: string, dto: CreateJobDto) {
+    if (dto.serviceType === 'INSTALLATION' && !dto.roUnitId)
+      throw new BadRequestException('Select the product to install');
+    if (dto.amcContractId && !dto.amcCovered)
+      throw new BadRequestException('Coverage required for linked contract');
     // 1. Verify customer belongs to this business
     const customer = await this.prisma.customer.findFirst({
       where: { id: dto.customerId, businessId },
@@ -464,6 +468,7 @@ export class JobsService {
             identifier = item.identifier.trim();
           const flag = ['COVER', 'OPENER'].includes(type);
           if (
+            !identifier ||
             product.category !== 'RO' ||
             seen.has(type) ||
             (flag && !['true', 'false'].includes(identifier)) ||
@@ -532,7 +537,7 @@ export class JobsService {
             id: contract.id,
             businessId,
             status: 'ACTIVE',
-            updatedAt: contract.updatedAt,
+            totalVisitsAllowed: contract.totalVisitsAllowed,
             visitsUsed: { lt: contract.totalVisitsAllowed },
           },
           data: { visitsUsed: { increment: 1 } },
@@ -577,11 +582,13 @@ export class JobsService {
       throw new BadRequestException(`Cannot reschedule a ${job.status} job.`);
     }
 
+    if (!dto.reason.trim()) throw new BadRequestException('Reason required');
     const newDate = new Date(dto.newScheduledAt);
     if (
       job.amcCovered &&
       (!job.amcContract ||
         job.amcContract.status !== 'ACTIVE' ||
+        job.amcContract.visitsUsed >= job.amcContract.totalVisitsAllowed ||
         !covers(job.amcContract, job.roUnitId, newDate))
     )
       throw new BadRequestException('Visit outside coverage');

@@ -1,10 +1,30 @@
-import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsIn,
+  Matches,
+  IsDateString,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+export const reminderCategories = [
+  'SERVICE',
+  'FILTER',
+  'AMC',
+  'PAYMENT',
+  'INSTALLATION',
+  'GENERAL',
+];
 export class CreateReminderDto {
+  @IsOptional() @IsIn(reminderCategories) category?: string;
+  @IsOptional() @IsUUID('4') productId?: string;
+  @IsOptional() @IsUUID('4') addressId?: string;
   @ApiProperty({ example: 'Follow up on membrane TDS inspection' })
   @IsString()
   @IsNotEmpty({ message: 'Reminder title is required' })
+  @Matches(/\S/)
   title: string;
 
   @ApiPropertyOptional({ example: 'Customer reported slight taste change after filter change' })

@@ -1,5 +1,16 @@
 import { Body, Controller, Get, NotFoundException, Post, UseGuards } from '@nestjs/common';
-import { IsBoolean, IsOptional, IsUUID, Matches, MaxLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsEnum,
+  IsBoolean,
+  IsOptional,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
@@ -8,6 +19,15 @@ import { Requires } from '../common/decorators/roles.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ProductCategory } from '@prisma/client';
 
+class ActivityOrderDto {
+  @IsEnum(ProductCategory) category: ProductCategory;
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(500)
+  @IsUUID('4', { each: true })
+  ids: string[];
+}
 class ModelDto {
   @IsOptional() @IsUUID('4') id?: string;
   @Matches(/\S/) @MaxLength(100) name: string;
@@ -63,6 +83,25 @@ export class CatalogueController {
     return this.db.serviceActivity.findMany({
       where: { businessId },
       orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }],
+    });
+  }
+  @Post('activities/order')
+  async reorder(@CurrentUser('businessId') businessId: string, @Body() dto: ActivityOrderDto) {
+    return this.db.$transaction(async (tx) => {
+      const rows = await tx.serviceActivity.findMany({
+        where: { businessId, category: dto.category },
+        select: { id: true },
+      });
+      const positions = new Map(dto.ids.map((id, i) => [id, i]));
+      if (rows.length !== dto.ids.length || rows.some((row) => !positions.has(row.id)))
+        throw new NotFoundException('Refresh activities');
+      for (const id of [...dto.ids].sort()) {
+        await tx.serviceActivity.update({
+          where: { id, businessId, category: dto.category },
+          data: { sortOrder: positions.get(id) },
+        });
+      }
+      return { count: rows.length };
     });
   }
   @Post('defaults')

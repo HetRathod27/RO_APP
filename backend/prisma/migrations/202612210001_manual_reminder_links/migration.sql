@@ -1,0 +1,4 @@
+ALTER TABLE "reminders"
+ ADD COLUMN "category" TEXT NOT NULL DEFAULT 'GENERAL',
+ ADD COLUMN "addressId" TEXT,
+ ADD COLUMN "productId" TEXT;

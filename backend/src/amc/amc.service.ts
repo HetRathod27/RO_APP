@@ -101,6 +101,7 @@ export class AMCService {
         customer: true,
         roUnit: true,
         serviceJobs: {
+          where: { businessId },
           orderBy: { createdAt: 'desc' },
           select: {
             id: true,
@@ -121,14 +122,16 @@ export class AMCService {
   }
 
   async update(businessId: string, contractId: string, dto: UpdateAMCContractDto) {
-    await this.findOne(businessId, contractId);
+    const current = await this.findOne(businessId, contractId);
+    if (current.status !== 'ACTIVE' && dto.status && dto.status !== current.status)
+      throw new BadRequestException('Closed contracts cannot be reopened');
 
     const data: Prisma.AMCContractUpdateInput = {};
     if (dto.status !== undefined) data.status = dto.status;
     if (dto.notes !== undefined) data.notes = dto.notes?.trim() ?? null;
 
     return this.prisma.aMCContract.update({
-      where: { id: contractId },
+      where: { id: contractId, businessId, status: current.status },
       data,
     });
   }

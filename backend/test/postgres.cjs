@@ -516,6 +516,70 @@ async function main() {
         console.log(plan[0]['QUERY PLAN'],plan.at(-1)['QUERY PLAN']);
       }
     }
+    // Task 05: manual links, visit history and competing completions.
+    const patch=(path,data,code=200)=>api(path,data,code,'PATCH');
+    const change=(job,status,extra={},code=200)=>patch('jobs/'+job.id+'/status',{status,...extra},code);
+    const linked={customerId,productId:replacement.id,addressId:site.id,category:'FILTER',title:'Manual',dueDate:scheduledAt};
+    const reminder=await api('reminders',linked);
+    assert.equal(reminder.productId,replacement.id);
+    await second('reminders', {title:'Foreign',dueDate:scheduledAt,productId:replacement.id},404);
+    await second('reminders/'+reminder.id,{title:'Foreign'},404,'PATCH');
+    const edited=await patch('reminders/'+reminder.id,{title:'Changed',category:'SERVICE',dueDate:'2030-02-01T18:30:00Z'});
+    assert.equal(edited.title,'Changed');
+    assert.equal(edited.dueDate,'2030-02-01T18:30:00.000Z');
+    await patch('reminders/'+reminder.id,{status:'DISMISSED'});
+    await patch('reminders/'+reminder.id,{status:'COMPLETED'},400);
+    const another=await api('reminders',linked);
+    assert.equal((await patch('reminders/'+another.id,{status:'COMPLETED'})).status,'COMPLETED');
+    const reminderCount=(await api('reminders')).length;
+    await api('catalogue/defaults',{});
+    for(const category of ['RO','SOLAR','GEYSER']){
+      const ids=(await api('catalogue/activities')).filter(row=>row.category===category).map(row=>row.id).reverse();
+      await second('catalogue/activities/order',{category,ids},404);
+      await api('catalogue/activities/order',{category,ids});
+      assert.deepEqual((await api('catalogue/activities')).filter(row=>row.category===category).map(row=>row.id),ids);
+    }
+    const product=await api('ro-units',{customerId,model:'Install unit',color:'Blue',addressId:site.id,installationDate:'2026-01-01'});
+    const unscheduled={customerId,roUnitId:product.id,issueDescription:'Install',serviceType:'INSTALLATION'};
+    const install=await api('jobs',unscheduled);
+    assert.equal(install.scheduledAt,null);
+    await change(install,'IN_PROGRESS');
+    await change(install,'COMPLETED',{},400);
+    const upload=new FormData();
+    upload.append('photo',new Blob([jpeg]),'install.jpg');
+    assert.ok((await fetch(url+'/products/'+product.id+'/photos/'+randomUUID(),{method:'POST',headers:authHeader,body:upload})).ok);
+    const components=['PUMP','MEMBRANE','ALK_B12','SMPS','EXTERNAL_FILTER','COVER','OPENER','TDS'].map(type=>({type,identifier:['COVER','OPENER'].includes(type)?'true':type==='TDS'?'80':'A1'}));
+    await change(install,'COMPLETED',{components});
+    const repair=await api('jobs',{...unscheduled,serviceType:'REPAIR'});
+    await change(repair,'IN_PROGRESS');
+    await change(repair,'COMPLETED',{components:[{type:'PUMP',identifier:'A2'}]});
+    const parts=await db.productComponent.findMany({where:{businessId,productId:product.id}});
+    assert.equal(parts.filter(row=>!row.replacedAt).length,8);
+    assert.ok(parts.some(row=>row.visitId===install.id&&row.type==='PUMP'&&row.replacedAt&&row.actedBy));
+    const policy={customerId,roUnitId:product.id,startDate:'2020-01-01',endDate:'2040-01-01',totalVisitsAllowed:2,amountPaise:12345};
+    const plan=await api('amc',policy);
+    const underPlan={...unscheduled,serviceType:'SERVICE',amcContractId:plan.id,amcCovered:true};
+    const cancelled=await api('jobs',underPlan);
+    await patch('jobs/'+cancelled.id+'/reschedule',{newScheduledAt:scheduledAt,reason:'Moved'});
+    await change(cancelled,'CANCELLED',{reason:'Unavailable'});
+    const logged=await api('jobs/'+cancelled.id);
+    assert.ok(logged.scheduleHistory.some(row=>row.reason==='Moved'));
+    assert.ok(logged.statusHistory.some(row=>row.reason==='Unavailable'));
+    assert.equal((await api('amc/'+plan.id)).visitsUsed,0);
+    const [firstWork,lastWork]=await Promise.all([api('jobs',underPlan),api('jobs',underPlan)]);
+    for(const work of [firstWork,lastWork])await change(work,'IN_PROGRESS');
+    await Promise.all([change(firstWork,'COMPLETED'),change(firstWork,'COMPLETED'),change(lastWork,'COMPLETED')]);
+    assert.equal((await api('amc/'+plan.id)).visitsUsed,2);
+    await api('jobs',underPlan,400);
+    const expired=await api('amc',{...policy,endDate:'2021-01-01'});
+    await api('jobs',{...underPlan,amcContractId:expired.id},400);
+    const inactive=await api('amc',{...policy,totalVisitsAllowed:3});
+    const stopped=await api('jobs',{...underPlan,amcContractId:inactive.id});
+    await change(stopped,'IN_PROGRESS');
+    await patch('amc/'+inactive.id,{status:'CANCELLED'});
+    await change(stopped,'COMPLETED',{},400);
+    assert.equal((await api('amc/'+inactive.id)).visitsUsed,0);
+    assert.equal((await api('reminders')).length,reminderCount);
     await api('auth/logout', { refreshToken: auth.refreshToken });
     console.log('PostgreSQL workflow passed');
   } finally {

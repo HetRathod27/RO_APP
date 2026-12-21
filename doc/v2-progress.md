@@ -78,16 +78,16 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-NEAR-1|P1|reports.service.ts, field_reports.dart|postgres.cjs|Tested|Current GPS & site modes; device GPS blocked (no device)|
 |R-NEAR-2|P1|field_reports.dart, queries.ts|postgres.cjs|Tested|Decimal km radius and quick presets|
 |R-NEAR-3|P1|reports.service.ts|postgres.cjs|Tested|Tenant-scoped bounding box + SQL Haversine pagination|
-|R-NEAR-4|P1|reports.service.ts, field_reports.dart|postgres.cjs|Implemented|Distance, site, actions in UI|
+|R-NEAR-4|P1|reports.service.ts, field_reports.dart|Task 07 Chrome and PostgreSQL|Tested|Distance, site, actions in UI|
 |R-NEAR-5|P1|reports.service.ts, field_reports.dart|postgres.cjs|Tested|Service recency, pending, and AMC filters|
-|R-NEAR-6|P1|field_reports.dart|Inspection|Implemented|Straight-line distance label and missing-location hint|
+|R-NEAR-6|P1|field_reports.dart|Task 07 Chrome|Tested|Straight-line distance label and missing-location hint|
 |R-NEAR-7|P1|more_menu_screen.dart, reports.controller.ts|postgres.cjs|Tested|Owner-only location.nearby capability|
 |R-NEAR-8|P1|backend/test/postgres.cjs|postgres.cjs|Tested|0.111195 km edge, tech 403, tenant isolation|
 |R-REP-1|P0|reports.service.ts, field_reports.dart|postgres.cjs|Tested|Finance summary matching ledger definitions|
-|R-REP-2|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
-|R-REP-3|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
-|R-REP-4|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
-|R-REP-5|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Implemented|Grouped product, job and customer reports with labelled charts|
+|R-REP-2|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Tested|Grouped product, job and customer reports with labelled charts|
+|R-REP-3|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Tested|Grouped product, job and customer reports with labelled charts|
+|R-REP-4|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Tested|Grouped product, job and customer reports with labelled charts|
+|R-REP-5|P1|analytics.ts, breakdowns.dart|PostgreSQL and browser QA|Tested|Grouped product, job and customer reports with labelled charts|
 |R-REP-6|P1|backend/test/postgres.cjs|postgres.cjs|Tested|Summary and finance totals asserted on seeded fixture|
 |R-BAK-1|P0|src/backup/archive.ts, backup.controller.ts|postgres.cjs|Tested|Per-business encrypted .swb export + daily scheduler|
 |R-BAK-2|P0|src/backup/archive.ts, backup.controller.ts|postgres.cjs|Tested|In-memory decryption, hash check, tamper detection|
@@ -104,7 +104,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-L10N-5|P0|pdf_receipt_generator.dart|business_test.dart|Tested|Gujarati receipt PDF generated and verified|
 |R-PERF-1|P0|test/postgres.cjs, S9 Moto G62|postgres.cjs benchmark|Tested|5,000-customer p50/p95 ms in sterling-qa-current-benchmark.log: search 26.46/36.59, profile 10.47/14.22, dashboard 26.10/32.49, nearby 30.40/42.89, finance 4046.52/5427.22 (regression vs S9 52.57/62.77). Moto G62 S9 cold debug 5668 ms|
 |R-PERF-2|P0|api_client.dart, splash_screen.dart|isolated_api_test.dart|Tested|In-flight GET deduplication, non-blocking splash, thumbnails|
-|R-PERF-3|P0|reports.service.ts, analytics.ts, schema.prisma|S8 EXPLAIN ANALYZE / benchmark|Implemented|DB-side aggregations and core indexes in place; analytics.ts finance CTE regressed to 4.05s p50 / 5.43s p95 under 8,000 jobs and needs SQL optimization + re-benchmark (Task 05)|
+|R-PERF-3|P0|reports.service.ts, analytics.ts|Task 07 EXPLAIN ANALYZE and benchmark|Tested|Finance p50 272.85 ms and p95 348.72 ms with 8,000 jobs|
 |R-SIZE-1|P1|mobile/android/app/build.gradle.kts|flutter build apk --debug|Waiting for external setup|QA debug APK 202,324,702 bytes; release/split/AAB await android/key.properties|
 |R-SIZE-2|P1|pubspec.yaml, inventory retirement|flutter build web|Implemented|Inventory UI retired; web icon tree-shaking >98%; release shrink awaits keystore|
 
@@ -286,3 +286,11 @@ See commit history `7b73a28..b5ed319`:
   - Backend: `prisma validate`, `tsc --noEmit`, `eslint --max-warnings 0`, `prettier --check`, 37/37 unit tests, 6/6 E2E tests, `nest build`, and `node test/postgres.cjs` passed (`Last customer page, phone search, summary in ms: 159`, `PostgreSQL workflow passed`).
   - Flutter & Chrome: `dart format` (`0 changed`), `flutter analyze --no-pub` (`0 issues`), 35/35 unit/widget tests (`unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`, `service_management_test.dart`, plus new `billing_workflow_test.dart`), `isolated_api_test.dart` (`All tests passed!`), debug web build, and `node tool/web_qa.cjs` (`Technician Chrome QA passed` & `Chrome QA passed` — Settings UPI/Review/Signatory save, linked ₹100.00 unbilled income on receipt creation, multi-item + discount + 10% tax = ₹825.00, QR visibility, partial -> paid QR omission -> ₹50.00 `CORRECTION` regenerating QR & EN/GU chip).
   - Visually inspected `en_memo.pdf_1.png`, 2-page `gu_multipage.pdf_1.png`/`2.png`, `paid_zero.pdf_1.png` (rendered at 150 DPI via `pymupdf`), plus `billing-create.png`, `billing-detail.png`, `billing-correction.png`. Physical PDF printing and WhatsApp share-sheet handoffs remain `Blocked` (no physical device).
+
+## Task 07 · 21 December 2026
+
+- **Tested** R-NEAR-1 through R-NEAR-8. Generated PostgreSQL data covered multiple addresses and products, nearest first, 0.999/1/1.001 km edges, page boundary, missing GPS, all filters, tenant separation and technician 403. Chrome at 390×844 covered simulated GPS and saved address, 0.48 vs 0.5 km, selected product scheduling, pending and AMC labels, and captured outgoing URLs locally.
+- **Tested** R-REP-1 through R-REP-6. The isolated API matched every expected group and finance value across India day boundaries and an empty month. In paise, billed 15,001 equals product 10,001 plus service 5,000. Net collections 9,234 include 1,234 unbilled and subtract 1,000 refunded. Outstanding 7,001 and discounts 500. Chrome covered report presets, custom dates (5–9 January), monthly chart, distribution and RO rankings. Flutter covered month selection and chart reopening at 320 dp with 1.3× English and Gujarati text.
+- **Tested** R-PERF-3. The repeated visit lookup discarded 12,795,128 join pairs. A window minimum replaced it. On the same 8,000-job fixture EXPLAIN ANALYZE for the breakdown query took 5,917.546 ms before and 118.952 ms after (single local runs). Separate loopback API benchmark with 5,000 customers, 8,000 jobs and 10,000 payments, 100 requests each, p50/p95 in ms for Nearby 283.30/337.13 and finance 272.85/348.72.
+- **Tested** Prisma validation, typecheck, ESLint, Prettier, Nest build, Jest 37 unit and 6 end-to-end, isolated PostgreSQL, Dart formatting, Flutter analysis, 38 Flutter tests, debug web build and Chrome. No migration.
+- **Waiting for external setup** physical GPS and app handoffs require an Android phone. Device performance not measured.

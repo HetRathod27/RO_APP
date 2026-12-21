@@ -1,3 +1,14 @@
+# Task 07 handoff — 21 December 2026
+
+Branch `improvement/sterling-v2`. Stop after Task 07. This entry supersedes earlier Nearby, Reports and finance performance follow-ups.
+
+- **Implemented** `b140f6f` in `backend/src/reports/{analytics,reports.service}.ts` and `backend/test/{postgres,reports}.cjs`. Nearby now returns per-machine visit and AMC details with stable paging. Sales classifications, repair activities, monthly gaps and repeat visits use PostgreSQL. No schema changes.
+- **Implemented** `8a425a1` in `mobile/lib/features/reports/{breakdowns,field_reports}.dart` and `mobile/test/report_groups_test.dart`. Decimal radius, result actions and report charts. The monthly chart has a separate scroll key to avoid the expansion-state type error caught in Chrome.
+- **Tested** `b2287f9` adds `node tool/web_qa.cjs --analytics` under mobile. Use only the isolated loopback API on 35483 and Flutter web build on 35484. Chrome 390×844 covered GPS simulation, site origin, radius edge, captured external links, scheduling prefill, all date presets and a custom range, rankings, monthly and distribution charts. Local screenshots in `mobile/build/browser-qa`.
+- **Tested** backend Prisma validation, tsc, lint, format, production build, 37 unit and 6 e2e tests, guarded `node test/postgres.cjs` including exact report assertions, and separate `--benchmark` run. Flutter format, analysis, 38 tests including isolated API and compact English/Gujarati widgets, debug web build. See Task 07 in v2-progress for totals and timings and v2-decisions for definitions.
+- **Waiting for external setup** real GPS, dialer, WhatsApp and navigation handoff on Android. No phone connected. No known remaining Task 07 browser failures.
+- **Deferred** Task 08 until assigned. Start at the Task 07 docs commit, read task rules and the next assigned spec sections, inspect local status and log, preserve the seven pre-existing untracked files. Do not run the uncontrolled live integration test.
+
 # Task 06 handoff — 21 December 2026
 
 Branch `improvement/sterling-v2`. Completed Task 06 (Billing and financial workflows), superseding older task numbering below.

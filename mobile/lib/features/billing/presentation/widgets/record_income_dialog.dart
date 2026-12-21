@@ -1,10 +1,10 @@
+import 'package:sterling_ro/features/customers/presentation/customer_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/localization/app_localization.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../auth/providers/auth_provider.dart';
-import '../../../customers/models/customer_model.dart';
 import '../../../customers/providers/customers_provider.dart';
 import '../../../dashboard/providers/dashboard_provider.dart';
 import '../../../jobs/models/job_model.dart';
@@ -130,8 +130,6 @@ class _RecordIncomeDialogState extends ConsumerState<RecordIncomeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final customersAsync = ref.watch(customerPickerProvider);
-
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       title: Text(gu ? 'આવક નોંધો' : 'Record income'),
@@ -140,37 +138,15 @@ class _RecordIncomeDialogState extends ConsumerState<RecordIncomeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            customersAsync.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (_, __) => TextButton(
-                onPressed: () => ref.invalidate(customerPickerProvider),
-                child: Text(context.tr('ui_retry')),
-              ),
-              data: (List<CustomerModel> customers) =>
-                  DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    isDense: true,
-                    initialValue: _customerId,
-                    decoration: InputDecoration(
-                      labelText: context.tr('ui_select_customer'),
-                    ),
-                    items: [
-                      for (final c in customers)
-                        DropdownMenuItem(
-                          value: c.id,
-                          child: Text(
-                            '${c.name} (${c.phone})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (val) {
-                            setState(() => _customerId = val);
-                            if (val != null) _loadJobs(val);
-                          },
-                  ),
+            CustomerPicker(
+              value: _customerId,
+              label: true,
+              onChanged: _saving
+                  ? null
+                  : (val) {
+                      setState(() => _customerId = val);
+                      if (val != null) _loadJobs(val);
+                    },
             ),
             const SizedBox(height: 8),
             if (_loadingJobs)

@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/customers/presentation/customer_picker.dart';
 import '../../../app/localization/app_localization.dart';
 import '../../ro_units/providers/ro_units_provider.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
@@ -9,7 +10,6 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
-import '../../customers/providers/customers_provider.dart';
 import '../models/amc_model.dart';
 import '../providers/amc_provider.dart';
 
@@ -134,8 +134,6 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customersAsync = ref.watch(customerPickerProvider);
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: Text(context.tr('ui_create_amc_contract'))),
@@ -151,37 +149,12 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
-              customersAsync.when(
-                loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text(context.tr('load_failed')),
-                data: (customers) {
-                  return DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: _selectedCustomerId,
-                    decoration: const InputDecoration(
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                    ),
-                    hint: Text(context.tr('ui_select_customer')),
-                    items: customers.map((c) {
-                      return DropdownMenuItem(
-                        value: c.id,
-                        child: Text(
-                          '${c.name} (+91 ${c.phone})',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (val) => setState(() {
-                      _selectedCustomerId = val;
-                      _unit = null;
-                    }),
-                    validator: (val) =>
-                        val == null ? context.tr('select_customer') : null,
-                  );
-                },
+              CustomerPicker(
+                value: _selectedCustomerId,
+                onChanged: (val) => setState(() {
+                  _selectedCustomerId = val;
+                  _unit = null;
+                }),
               ),
               const SizedBox(height: 16),
 

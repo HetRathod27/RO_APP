@@ -1,4 +1,5 @@
 import 'package:sterling_ro/core/storage/secure_storage_service.dart';
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:dio/dio.dart';
@@ -21,6 +22,7 @@ import 'package:sterling_ro/features/auth/models/user_model.dart';
 import 'package:sterling_ro/features/billing/models/invoice_model.dart';
 import 'package:sterling_ro/features/billing/presentation/widgets/pdf_receipt_generator.dart';
 import 'package:sterling_ro/features/billing/providers/billing_provider.dart';
+import 'package:sterling_ro/features/customers/presentation/customer_picker.dart';
 import 'package:sterling_ro/features/customers/providers/customers_provider.dart';
 import 'package:sterling_ro/features/inventory/models/inventory_item_model.dart';
 import 'package:sterling_ro/features/jobs/models/job_model.dart';
@@ -187,6 +189,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues({});
+  test(
+    'a secure read started before logout cannot repopulate the session',
+    () async {
+      await StorageService.clearSession();
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_access_token': 'fixture',
+      });
+      final pending = StorageService.getAccessToken();
+      final logout = StorageService.clearSession();
+      expect(await pending, isNull);
+      await logout;
+      expect(await StorageService.getAccessToken(), isNull);
+    },
+  );
   test('wire values, all pages, UTC, receipt', () async {
     expect(await FixtureClient().pages('/pages', queryParameters: {}), [
       1,
@@ -703,6 +719,138 @@ void main() {
       expect(firstToken?.isCancelled, isTrue);
     },
   );
+
+  test('picker cancels the pending search when its query changes', () async {
+    CancelToken? firstToken;
+    final started = Completer<void>();
+    var calls = 0;
+    final client = _CancelCaptureClient(
+      onGet: (token) async {
+        calls++;
+        firstToken ??= token;
+        started.complete();
+        await token!.whenCancel;
+        return [customer];
+      },
+    );
+    final container = ProviderContainer(
+      overrides: [apiClientProvider.overrideWithValue(client)],
+    );
+    addTearDown(container.dispose);
+
+    final first = customerSearchPageProvider(('first', 1));
+    final sub = container.listen(first, (_, __) {});
+
+    await started.future;
+    expect(calls, 1);
+    expect(firstToken?.isCancelled, isFalse);
+
+    final next = container.listen(
+      customerSearchPageProvider(('second', 1)),
+      (_, __) {},
+    );
+    addTearDown(next.close);
+    sub.close();
+    await container.pump();
+    expect(firstToken?.isCancelled, isTrue);
+  });
+  test(
+    'refresh after a payment skips reads started during the write',
+    () async {
+      final api = ApiClient();
+      final writing = Completer<void>();
+      final reading = Completer<void>();
+      final commit = Completer<void>();
+      final release = Completer<void>();
+      var reads = 0;
+      api.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            if (options.method == 'POST') {
+              writing.complete();
+              await commit.future;
+            } else if (++reads == 1) {
+              reading.complete();
+              await release.future;
+              handler.resolve(Response(requestOptions: options, data: 'old'));
+              return;
+            }
+            handler.resolve(Response(requestOptions: options, data: 'current'));
+          },
+        ),
+      );
+      final payment = api.post(
+        '/invoices/1/payments',
+        data: {'amountPaise': 100},
+      );
+      await writing.future;
+      final stale = api.get('/invoices/1');
+      await reading.future;
+      expect(api.get('/invoices/1'), same(stale));
+      commit.complete();
+      await payment;
+      final fresh = api.get('/invoices/1');
+      release.complete();
+      expect(await stale, 'old');
+      expect(await fresh, 'current');
+      expect(reads, 2);
+    },
+  );
+
+  testWidgets(
+    'picker restores a missing selection and can browse older customers',
+    (tester) async {
+      String? selected;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWithValue(_PagedClient()),
+            authProvider.overrideWith(() => SignedIn('OWNER')),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: CustomerPicker(
+                value: 'customer',
+                onChanged: (id) => selected = id,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Ravi Patel'), findsOneWidget);
+      await tester.tap(find.byTooltip('Search all customers'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Older customer'));
+      await tester.pumpAndSettle();
+      expect(selected, 'older');
+    },
+  );
+}
+
+class _PagedClient extends FixtureClient {
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+  }) async {
+    if (path == '/customers/customer') return customer;
+    if (path == '/customers') {
+      if (queryParameters?['page'] == 2) {
+        return [
+          {...customer, 'id': 'older', 'name': 'Older customer'},
+        ];
+      }
+      return List.generate(
+        customerPageSize,
+        (i) => {...customer, 'id': 'sample-$i', 'name': 'Name $i'},
+      );
+    }
+    throw StateError(path);
+  }
 }
 
 class _CancelCaptureClient extends ApiClient {

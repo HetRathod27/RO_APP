@@ -52,7 +52,7 @@ final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((
   return repository.getCustomers(
     search: search,
     page: 1,
-    limit: 40,
+    limit: customerPageSize,
     isArchived: archived,
     cancelToken: cancelToken,
   );
@@ -69,6 +69,25 @@ final customerDetailProvider = FutureProvider.autoDispose
       return repository.getCustomerById(id);
     });
 
+const customerPageSize = 40;
+final customerSearchPageProvider = FutureProvider.autoDispose
+    .family<List<CustomerModel>, (String, int)>((ref, filter) async {
+      ref.watch(authProvider.select((s) => (s.user?.businessId, s.user?.id)));
+      if (filter == ('', 1)) return ref.watch(customerPickerProvider.future);
+      final repo = ref.watch(customersRepositoryProvider);
+      final token = CancelToken();
+      ref.onDispose(() => token.cancel());
+      if (filter.$1.isNotEmpty && filter.$2 == 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        if (!ref.mounted) return [];
+      }
+      return repo.getCustomers(
+        search: filter.$1,
+        page: filter.$2,
+        limit: customerPageSize,
+        cancelToken: token,
+      );
+    });
 final customerPickerProvider = FutureProvider.autoDispose<List<CustomerModel>>((
   ref,
 ) {
@@ -77,5 +96,5 @@ final customerPickerProvider = FutureProvider.autoDispose<List<CustomerModel>>((
   );
   return ref
       .watch(customersRepositoryProvider)
-      .getCustomers(page: 1, limit: 100);
+      .getCustomers(page: 1, limit: customerPageSize);
 });

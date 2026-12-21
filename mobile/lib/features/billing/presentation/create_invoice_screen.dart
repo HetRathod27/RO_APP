@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/customers/presentation/customer_picker.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,6 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../customers/models/customer_model.dart';
 import '../../customers/providers/customers_provider.dart';
 import '../../jobs/models/job_model.dart';
 import '../../jobs/providers/jobs_provider.dart';
@@ -277,7 +277,6 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalization.of(context);
     final gu = _gu;
-    final customersAsync = ref.watch(customerPickerProvider);
     final existingIncome = _existingIncomeForSelectedJobPaise;
     final estimatedBalance = _totalPaise - existingIncome;
 
@@ -301,78 +300,20 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  customersAsync.when(
-                    data: (List<CustomerModel> customers) {
-                      final matchedId =
-                          customers.any((c) => c.id == _selectedCustomerId)
-                          ? _selectedCustomerId
-                          : null;
-                      CustomerModel? selectedCustomer;
-                      if (matchedId != null) {
-                        selectedCustomer = customers.firstWhere(
-                          (c) => c.id == matchedId,
-                        );
+                  CustomerPicker(
+                    value: _selectedCustomerId,
+                    showReference: true,
+                    onChanged: (val) {
+                      setState(() {
+                        _selectedCustomerId = val;
+                        _selectedJobId = null;
+                        _customerJobs = const [];
+                        _unallocatedIncome = const [];
+                      });
+                      if (val != null) {
+                        _loadCustomerBillingContext(val);
                       }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            initialValue: matchedId,
-                            decoration: InputDecoration(
-                              hintText: loc.translate('select_customer'),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              prefixIcon: const Icon(Icons.person_outline),
-                            ),
-                            items: customers.map((c) {
-                              return DropdownMenuItem(
-                                value: c.id,
-                                child: Text(
-                                  '${c.name} (${c.phone})',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              setState(() {
-                                _selectedCustomerId = val;
-                                _selectedJobId = null;
-                                _customerJobs = const [];
-                                _unallocatedIncome = const [];
-                              });
-                              if (val != null) {
-                                _loadCustomerBillingContext(val);
-                              }
-                            },
-                            validator: (val) => val == null
-                                ? (gu
-                                      ? 'ગ્રાહક પસંદ કરો'
-                                      : 'Please select customer')
-                                : null,
-                          ),
-                          if (selectedCustomer?.referenceSource != null &&
-                              selectedCustomer!.referenceSource!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                '${gu ? 'સંદર્ભ' : 'Ref.'}: ${context.tr(selectedCustomer.referenceSource!)}${selectedCustomer.referrerName != null ? ' · ${selectedCustomer.referrerName}' : ''}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
                     },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (err, _) => Text(
-                      context.tr('load_failed'),
-                      style: const TextStyle(color: AppColors.error),
-                    ),
                   ),
                   if (_loadingCustomerContext) ...[
                     const SizedBox(height: 12),

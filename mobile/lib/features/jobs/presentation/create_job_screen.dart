@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/customers/presentation/customer_picker.dart';
 import '../../../app/localization/app_localization.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import '../../amc/providers/amc_provider.dart';
@@ -168,7 +169,6 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customersAsync = ref.watch(customerPickerProvider);
     final unitsAsync = _selectedCustomerId != null
         ? ref.watch(roUnitsByCustomerProvider(_selectedCustomerId!))
         : null;
@@ -198,38 +198,14 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
-              customersAsync.when(
-                loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text(context.tr('load_failed')),
-                data: (customers) {
-                  return DropdownButtonFormField<String>(
-                    value: _selectedCustomerId,
-                    decoration: const InputDecoration(
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                    ),
-                    hint: Text(context.tr('ui_select_customer')),
-                    items: customers.map((c) {
-                      return DropdownMenuItem(
-                        value: c.id,
-                        child: Text(
-                          '${c.name} (+91 ${c.phone})',
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      setState(() {
-                        _selectedCustomerId = val;
-                        _selectedUnitId = null;
-                        _contractId = null;
-                      });
-                    },
-                    validator: (val) =>
-                        val == null ? context.tr('select_customer') : null,
-                  );
+              CustomerPicker(
+                value: _selectedCustomerId,
+                onChanged: (val) {
+                  setState(() {
+                    _selectedCustomerId = val;
+                    _selectedUnitId = null;
+                    _contractId = null;
+                  });
                 },
               ),
               const SizedBox(height: 16),

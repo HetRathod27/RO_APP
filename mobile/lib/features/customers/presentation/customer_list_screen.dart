@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,10 +22,12 @@ class CustomerListScreen extends ConsumerStatefulWidget {
 class _CustomerListState extends ConsumerState<CustomerListScreen> {
   final extra = <CustomerModel>[];
   int generation = 0;
+  CancelToken? _pageToken;
   bool busy = false, ended = false, failed = false;
   Future<void> more() async {
     if (busy || ended) return;
     final token = generation;
+    final cancelToken = _pageToken = CancelToken();
     setState(() {
       busy = true;
       failed = false;
@@ -34,14 +37,15 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
           .read(customersRepositoryProvider)
           .getCustomers(
             search: ref.read(customerSearchQueryProvider),
-            page: 2 + extra.length ~/ 40,
-            limit: 40,
+            page: 2 + extra.length ~/ customerPageSize,
+            limit: customerPageSize,
+            cancelToken: cancelToken,
             isArchived: ref.read(archivedProvider),
           );
       if (!mounted || token != generation) return;
       setState(() {
         extra.addAll(items);
-        ended = items.length < 40;
+        ended = items.length < customerPageSize;
         busy = false;
       });
     } catch (_) {
@@ -59,6 +63,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
   );
   @override
   void dispose() {
+    _pageToken?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -78,6 +83,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(customersListProvider, (before, after) {
+      _pageToken?.cancel();
       generation++;
       extra.clear();
       busy = ended = failed = false;
@@ -185,7 +191,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                     );
                   }
                   final customers = [...first, ...extra];
-                  final hasMore = first.length == 40 && !ended;
+                  final hasMore = first.length == customerPageSize && !ended;
                   if (customers.isEmpty) {
                     return EmptyStateView(
                       icon: Icons.people_outline_rounded,
@@ -230,6 +236,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                       }
                       final customer = customers[index];
                       return AppCard(
+                        key: ValueKey(customer.id),
                         onTap: () => context.push('/customers/${customer.id}'),
                         child: Row(
                           children: [

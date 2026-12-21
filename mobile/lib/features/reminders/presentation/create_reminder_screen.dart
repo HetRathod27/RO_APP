@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/customers/presentation/customer_picker.dart';
 import 'package:sterling_ro/features/dashboard/providers/dashboard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,7 +142,6 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalization.of(context);
     final gu = Localizations.localeOf(context).languageCode == 'gu';
-    final customersAsync = ref.watch(customerPickerProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(loc.translate('create_reminder'))),
@@ -242,46 +242,17 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  customersAsync.when(
-                    data: (customers) {
-                      return DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: _selectedCustomerId,
-                        decoration: InputDecoration(
-                          hintText: context.tr('general_reminder'),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          prefixIcon: const Icon(Icons.person_outline),
-                        ),
-                        items: [
-                          DropdownMenuItem<String>(
-                            value: null,
-                            child: Text(context.tr('general_task')),
-                          ),
-                          ...customers.map((c) {
-                            return DropdownMenuItem<String>(
-                              value: c.id,
-                              child: Text('${c.name} (${c.phone})'),
-                            );
-                          }),
-                        ],
-                        onChanged: (val) {
-                          setState(() {
-                            _selectedCustomerId = val;
-                            _productId = null;
-                            _addressId = null;
-                            _jobId = null;
-                          });
-                        },
-                      );
+                  CustomerPicker(
+                    value: _selectedCustomerId,
+                    optional: true,
+                    onChanged: (val) {
+                      setState(() {
+                        _selectedCustomerId = val;
+                        _productId = null;
+                        _addressId = null;
+                        _jobId = null;
+                      });
                     },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (err, _) => Text(
-                      context.tr('load_failed'),
-                      style: const TextStyle(color: AppColors.error),
-                    ),
                   ),
                 ],
               ),

@@ -15,10 +15,10 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-DATA-6|P0|prisma/migrations/202612200001_v2|S8 EXPLAIN ANALYZE|Tested|Phone and coordinate indexes verified on 5000 customers|
 |R-DATA-7|P0|backend/prisma/migrations|S1 and S10 isolated DB checks|Tested|Applied 6 migrations to empty DB and seeded DB|
 |R-DATA-8|P0|schema.prisma, reports.service.ts|postgres.cjs|Tested|Inventory tables retained in schema; runtime routes removed|
-|R-BRAND-1|P0|AndroidManifest.xml, web/, strings, PDF|flutter analyze and web build|Implemented|Renamed to Sterling Water Solutions; fixture names remain in tests|
-|R-BRAND-2|P0|splash_screen.dart, login_screen.dart|Inspection|Implemented|Provisional water-drop mark kept; real business logo asset pending|
-|R-DS-1|P0|app_colors.dart, app_theme.dart, core/widgets|business_test.dart|Implemented|Tokens and core widgets used; some V2 subviews use standard Material widgets|
-|R-DS-2|P0|business-audit.md and business_test.dart|business_test.dart|Tested|29 screens / 167 callbacks inventoried; 28 owner + 7 tech routes rendered in EN/GU at 360x740|
+|R-BRAND-1|P0|AndroidManifest.xml, web/, sterling_mark.dart, strings, PDF|flutter analyze, web build and web_qa.cjs|Tested|Renamed to Sterling Water Solutions across app, titles, PDF, splash and auth|
+|R-BRAND-2|P0|sterling_mark.dart, splash_screen.dart, login_screen.dart, owner_dashboard_screen.dart|web_qa.cjs --after|Tested|Provisional custom SterlingMark water-drop mark rendered; single widget to replace if client supplies image logo|
+|R-DS-1|P0|app_colors.dart, app_theme.dart, app.dart, core/widgets|business_test.dart and web_qa.cjs --after|Tested|Shared ocean/aqua/teal tokens, 48 dp touch targets, AppLayout desktop width clamp (840 px) and shared DS widgets across all screens & dialogs|
+|R-DS-2|P0|business-audit.md and business_test.dart|business_test.dart and web_qa.cjs --after|Tested|29 screens / 167 callbacks inventoried; 28 owner + 7 tech routes rendered in EN/GU at 1.0× & 1.3× scale at 360×740 plus Chrome 360×800, 390×844, 412×915, 1280×900|
 |R-DS-3|P0|pubspec.yaml, assets/fonts/NotoSansGujarati.ttf|business_test.dart|Tested|Gujarati shaping rendered via Flutter paragraph rasterization|
 |R-NAV-1|P0|app_shell.dart and app_router.dart|business_test.dart|Tested|5 owner tabs (Home, Customers, Services, Billing, More); no Inventory tab|
 |R-NAV-2|P0|more_menu_screen.dart|web_qa.cjs|Tested|Model and service activity editors, reports, backup and settings opened in Chrome. Logout under Settings|
@@ -97,11 +97,11 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-BAK-6|P1|Google Drive backup|backup.cjs local protocol fixtures|Waiting for external setup|Adapter implemented. Real Google OAuth consent, scheduled upload, download and restore drill require owner setup|
 |R-BAK-7|P0|doc/v2-recovery.md|Inspection|Implemented|Recovery, phone loss, retention, and Drive setup documented|
 |R-BAK-8|P0|backend/test/postgres.cjs|postgres.cjs|Tested|Verified create, tamper, wrong key, isolation, and restore|
-|R-L10N-1|P0|en_strings.dart, gu_strings.dart, V2 screens|business_test.dart|Implemented|Key strings localized; some older dialog validation messages remain English|
-|R-L10N-2|P0|gu_strings.dart, V2 widgets|Inspection|Implemented|Natural Gujarati with standard RO/TDS/SMPS technical terms|
-|R-L10N-3|P0|locale_provider.dart, settings_screen.dart|business_test.dart|Tested|Language persisted across restarts (unit test + S9 Moto G62)|
-|R-L10N-4|P0|en_strings.dart, gu_strings.dart, business_test.dart|business_test.dart|Tested|263-key parity asserted + 360x740 EN/GU route tests pass|
-|R-L10N-5|P0|pdf_receipt_generator.dart|business_test.dart|Tested|Gujarati receipt PDF generated and verified|
+|R-L10N-1|P0|en_strings.dart, gu_strings.dart, all feature screens & dialogs|business_test.dart and web_qa.cjs|Tested|Titles, forms, validation errors, badges, filters, empty/loading states and quick actions localized in EN & GU|
+|R-L10N-2|P0|gu_strings.dart, en_strings.dart, V2 widgets|Inspection and web_qa.cjs --after|Tested|Natural Gujarati with standard RO/TDS/SMPS technical terms and India DD/MM/YYYY + 24h dates|
+|R-L10N-3|P0|locale_provider.dart, settings_screen.dart, more_menu_screen.dart|business_test.dart and web_qa.cjs --after|Tested|Language persisted across restarts & full Chrome page reload (unit test, Chrome reload QA, S9 Moto G62)|
+|R-L10N-4|P0|en_strings.dart, gu_strings.dart, business_test.dart|business_test.dart|Tested|EN/GU key parity asserted + 360×740 EN/GU route tests pass at both 1.0× and 1.3× text scale without overflow/errors|
+|R-L10N-5|P0|pdf_receipt_generator.dart|business_test.dart and billing_workflow_test.dart|Tested|Gujarati multi-page receipt PDFs generated and visually verified|
 |R-PERF-1|P0|test/postgres.cjs, S9 Moto G62|postgres.cjs benchmark|Tested|5,000-customer p50/p95 ms in sterling-qa-current-benchmark.log: search 26.46/36.59, profile 10.47/14.22, dashboard 26.10/32.49, nearby 30.40/42.89, finance 4046.52/5427.22 (regression vs S9 52.57/62.77). Moto G62 S9 cold debug 5668 ms|
 |R-PERF-2|P0|api_client.dart, splash_screen.dart|isolated_api_test.dart|Tested|In-flight GET deduplication, non-blocking splash, thumbnails|
 |R-PERF-3|P0|reports.service.ts, analytics.ts|Task 07 EXPLAIN ANALYZE and benchmark|Tested|Finance p50 272.85 ms and p95 348.72 ms with 8,000 jobs|
@@ -302,3 +302,17 @@ See commit history `7b73a28..b5ed319`:
 - **Tested** R-BAK-6 local protocol only. Covered technician denial and cross-tenant access, invalid and replayed OAuth state, encrypted credentials, drive.file scope, quota, retry, partial HTTP 308 upload, download equality, metadata mismatch, wrong-owner deletion refusal, remote retention and disconnect. No Google account or real offsite transfer was used.
 - **Tested** Prisma validation, typecheck, ESLint, Prettier, Nest build, Jest 37 unit and 6 e2e, guarded PostgreSQL workflow, Dart format, Flutter analysis (no issues), 38 Flutter tests including isolated API, Flutter web debug build and Chrome 390×844. Chrome exercised enablement, key acknowledgement without recording the key, Back up now, history, storage, retention, refresh and .swb browser download.
 - **Waiting for external setup** R-BAK-6. Provision the Google project, HTTPS redirect and client credentials, publish consent and connect the owner's account. Observe an unattended scheduled upload, download the real file and restore it into another empty isolated database before relying on offsite recovery. Android handoffs require a phone. Device performance not measured.
+
+## Task 09 · Visual Redesign and Localization · 21 December 2026
+
+- **Design System & Branding (`bce13c6`):**
+  - Added [sterling_mark.dart](mobile/lib/core/widgets/sterling_mark.dart) water-drop brand mark on Splash, Login, and Owner Home AppBar (`34–72 px`).
+  - Refined [app_colors.dart](mobile/lib/core/constants/app_colors.dart) & [app_theme.dart](mobile/lib/app/theme/app_theme.dart) for sunlight-readable contrast (Ocean `0xFF083C60`, Deep Teal `0xFF006675`, Aqua `0xFF48E1D1`, Anti-glare Mist canvas `0xFFEFF6FA`, WCAG AAA Navy text `0xFF092E49`, unified `48 dp` minimum targets, 14 px rounded cards/dialogs/inputs).
+  - Updated [app.dart](mobile/lib/app/app.dart) desktop clamp (`AppLayout.desktopWidth = 840 px`), [locale_provider.dart](mobile/lib/app/localization/locale_provider.dart) safe async mount guard (`_changed` + `ref.mounted`), [app_localization.dart](mobile/lib/app/localization/app_localization.dart) (`displayDate`, `displayDateTime`, `calendarDate`, `productName`), and [date_formatter.dart](mobile/lib/core/utils/date_formatter.dart) India DD/MM/YYYY Gujarati formatting.
+- **Complete Screen Migration & EN/GU Localization (`f8a5ebd`):**
+  - Expanded `en_strings.dart` & `gu_strings.dart` (+180 aligned keys) and migrated all feature screens, forms, empty/loading/error views, status badges, confirmation/transition/reschedule/assignment/payment dialogs, and grouped `MoreMenuScreen` (with inline quick language toggle) off hardcoded English and raw exception strings.
+  - Redesigned `OwnerDashboardScreen` with Ocean hero bar (`Installations today` / `Service visits today`), removed redundant AppBar icons/subtitles, and preserved all 8 metric links & 5 quick actions.
+- **Verified (isolated loopback `127.0.0.1:55483` PostgreSQL 16, `35483` API, `35484` Chrome):**
+  - Flutter: `dart format --output=none --set-exit-if-changed` across all 50 changed Dart files (`0 changed`), `flutter analyze --no-pub` (`0 issues`), `42/42` unit/widget/isolated-API tests passing (`isolated_api_test.dart`, `unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart`, `pending_upload_test.dart`, `service_management_test.dart`, `billing_workflow_test.dart`, `report_groups_test.dart` — verifying EN/GU routes at both `1.0×` and `1.3×` text scale with zero exceptions/overflows).
+  - Chrome QA: `node tool/web_qa.cjs --after` passed across `360×800`, `390×844`, `412×915` mobile and `1280×900` desktop viewports plus Gujarati browser `page.reload()` persistence check; visually compared `build/browser-qa/before/` vs `build/browser-qa/after/` (`home-360`, `home-412`, `home-1280`, `gu-home-360`, `gu-reloaded`, `login`, `customers-1280`, `gu-customer`, `gu-job-360`, `gu-more`, `billing`). Full `node tool/web_qa.cjs` passed (`Technician Chrome QA passed` & `Chrome QA passed`) after updating dialog & hero metric locators.
+- **Remaining / Blocked:** Physical Android verification (`1.3×` hardware font scaling, system back, camera/GPS/share handoffs) remains `Blocked` (no physical device connected); release keystore (`R-SIZE-1`) and Google Drive OAuth (`R-BAK-6`) remain `Waiting for external setup`.

@@ -1,3 +1,18 @@
+# Task 09 handoff — 21 December 2026
+
+Branch `improvement/sterling-v2`. Completed Task 09 (Visual redesign, design system migration, branding, and full EN/GU localization), superseding earlier checkpoints below.
+
+- **Commits added in Task 09:**
+  - `bce13c6` — `design: establish Sterling water palette, mark, responsive desktop shell and full EN/GU localization` (`app.dart`, `app_localization.dart`, `en_strings.dart`, `gu_strings.dart`, `locale_provider.dart`, `app_router.dart`, `app_theme.dart`, `app_colors.dart`, `date_formatter.dart`, `app_button.dart`, `app_card.dart`, `app_text_field.dart`, `confirmation_dialog.dart`, `status_badge.dart`, `sterling_mark.dart`).
+  - `f8a5ebd` — `mobile: redesign all screens to design tokens, localize errors/forms and verify 1.3x and responsive QA` (all feature screens & dialogs under `mobile/lib/features/`, `mobile/test/business_test.dart`, `mobile/tool/web_qa.cjs`).
+- **Verified checks (isolated PostgreSQL `127.0.0.1:55483`, API `127.0.0.1:35483`, Chrome `127.0.0.1:35484`):**
+  - Flutter: `dart format --output=none --set-exit-if-changed` across 50 modified Dart files (`0 changed`), `flutter analyze --no-pub` (`0 issues`), 42/42 tests passed (`isolated_api_test.dart`, `unit_test.dart`, `widget_test.dart`, `customer_detail_test.dart`, `business_test.dart` including `1.0×`/`1.3×` EN/GU routes at `360×740`, `pending_upload_test.dart`, `service_management_test.dart`, `billing_workflow_test.dart`, `report_groups_test.dart`), debug web build (`build/web`).
+  - Chrome QA: `node tool/web_qa.cjs --after` passed (`360×800`, `390×844`, `412×915`, `1280×900` EN/GU + Gujarati `page.reload()` persistence verified; inspected before/after screenshots under `mobile/build/browser-qa/before/` & `after/`). Full `node tool/web_qa.cjs` passed (`Technician Chrome QA passed` & `Chrome QA passed`).
+- **Remaining / Blocked items:**
+  - Physical Android verification (`R-NAV-4` hardware back, camera/gallery/GPS denial/share/print, device `1.3×` font & outdoor check), Google Drive OAuth (`R-BAK-6`), release keystore/HTTPS (`R-SIZE-1`), and real client image logo (`R-BRAND-2`, replaceable in `SterlingMark`) remain `Blocked` or `Waiting for external setup`.
+  - Next remaining work: security/resilience audit, cleanup, Android emulator checks, release signing/size metrics (once keystore provided), and final consolidated `doc/sterling-v2-final-audit.md`.
+- **Next action:** On the next assignment, read its explicit scope and `doc/v2-task-rules.md`, run `git status -sb` & `git log -10 --oneline`, preserve the 7 pre-existing untracked files, and reuse the isolated `sterlingv2qa` PostgreSQL (`55483`) cluster.
+
 # Task 08 handoff — 21 December 2026
 
 Branch `improvement/sterling-v2`. Stop after Task 08. This entry supersedes the older backup and retention follow-ups.

@@ -26,14 +26,6 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-        }
-    }
-
     val qa = System.getenv("STERLING_QA") == "true"
     if (qa) {
         buildTypes.getByName("release").apply {

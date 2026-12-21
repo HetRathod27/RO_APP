@@ -32,6 +32,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+
+  # Flutter's adaptive back button uses CupertinoIcons.back on Apple platforms.
+  cupertino_icons: ^1.0.8
   flutter_riverpod: ^3.4.3
   go_router: ^17.5.0
   dio: ^5.11.1

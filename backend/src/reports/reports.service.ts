@@ -58,35 +58,41 @@ export class ReportsService {
     const dx = Math.min(180, dy / Math.cos((Math.min(90, Math.abs(lat) + dy) * Math.PI) / 180));
     const months = Number(filter) || 0;
     const items = await this.prisma.$queryRaw<unknown[]>`
- WITH sites AS (
+ WITH sites AS MATERIALIZED (
  SELECT a.id,a."customerId",a.latitude,a.longitude,c.name,c.phone,concat_ws(', ',a.label,a.lines,a.area,a.city,a.pincode) AS address,
  12742*asin(sqrt(least(1,power(sin(radians(a.latitude-${lat}::float8)/2),2)+cos(radians(a.latitude))*cos(radians(${lat}::float8))*power(sin(radians(a.longitude-${lng}::float8)/2),2)))) AS km
  FROM "CustomerAddress" a JOIN customers c ON c.id=a."customerId" AND c.business_id=a.business_id
  WHERE a.business_id=${businessId} AND NOT c.is_archived
  AND a.latitude BETWEEN ${lat - dy} AND ${lat + dy}
  AND (a.longitude BETWEEN ${lng - dx} AND ${lng + dx} OR abs(a.longitude-${lng}::float8)>=${360 - dx})
+ ), matched AS MATERIALIZED (
+   SELECT s.*,u.category,u.model,u.brand,u.color,u."capacityLitres",u."geyserType",u.serial_number AS "serialNumber",u.id AS "productId"
+   FROM sites s LEFT JOIN ro_units u ON u."addressId"=s.id AND u.customer_id=s."customerId"
+     AND u.business_id=${businessId} AND u.status='ACTIVE' AND NOT u.is_archived
+   WHERE s.km<=${radius}::float8+1e-9
  ), history AS (
    SELECT ro_unit_id,
      max(updated_at) FILTER (WHERE status='COMPLETED' AND coalesce(kind,service_type)='SERVICE') AS last_service,
      count(*) FILTER (WHERE status NOT IN ('COMPLETED','CANCELLED'))::int AS pending_count,
      min(scheduled_at) FILTER (WHERE status NOT IN ('COMPLETED','CANCELLED')) AS next_visit
-   FROM service_jobs WHERE business_id=${businessId} AND ro_unit_id IS NOT NULL GROUP BY ro_unit_id
+   FROM service_jobs WHERE business_id=${businessId}
+     AND ro_unit_id IN (SELECT DISTINCT "productId" FROM matched WHERE "productId" IS NOT NULL)
+   GROUP BY ro_unit_id
  ), coverage AS (
    SELECT DISTINCT customer_id,ro_unit_id FROM amc_contracts
    WHERE business_id=${businessId} AND status='ACTIVE' AND visits_used<total_visits_allowed
+     AND customer_id IN (SELECT DISTINCT "customerId" FROM matched)
      AND (now() AT TIME ZONE 'Asia/Kolkata')::date BETWEEN start_date::date AND end_date::date
  ), details AS (
-   SELECT s.*,u.category,u.model,u.brand,u.color,u."capacityLitres",u."geyserType",u.serial_number AS "serialNumber",u.id AS "productId",
+   SELECT m.*,
      h.last_service AS "lastService",
      (now() AT TIME ZONE 'Asia/Kolkata')::date - (h.last_service+interval '330 minutes')::date AS "daysSinceService",
      coalesce(h.pending_count,0)>0 pending,coalesce(h.pending_count,0) AS "pendingCount",h.next_visit AS "nextVisit",
      (specific.customer_id IS NOT NULL OR general.customer_id IS NOT NULL) AS amc
-   FROM sites s LEFT JOIN ro_units u ON u."addressId"=s.id AND u.customer_id=s."customerId"
-     AND u.business_id=${businessId} AND u.status='ACTIVE' AND NOT u.is_archived
-   LEFT JOIN history h ON h.ro_unit_id=u.id
-   LEFT JOIN coverage specific ON specific.customer_id=s."customerId" AND specific.ro_unit_id=u.id
-   LEFT JOIN coverage general ON general.customer_id=s."customerId" AND general.ro_unit_id IS NULL
-   WHERE s.km<=${radius}::float8+1e-9
+   FROM matched m
+   LEFT JOIN history h ON h.ro_unit_id=m."productId"
+   LEFT JOIN coverage specific ON specific.customer_id=m."customerId" AND specific.ro_unit_id=m."productId"
+   LEFT JOIN coverage general ON general.customer_id=m."customerId" AND general.ro_unit_id IS NULL
  )
  SELECT * FROM details WHERE CASE ${filter}::text
    WHEN 'all' THEN true WHEN 'pending' THEN pending WHEN 'amc' THEN amc WHEN 'never' THEN "lastService" IS NULL

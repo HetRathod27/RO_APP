@@ -214,7 +214,11 @@ module.exports = async ({
     ]);
     assert.equal(duplicate.id, fresh.id);
     assert.equal((await api('backups', { requestId })).id, fresh.id);
-    for (let i = 0; i < 120 && files.has(uploaded.driveId); i++)
+    for (
+      let i = 0;
+      i < 120 && (files.has(uploaded.driveId) || (await current()).driveStatus !== 'EXPIRED');
+      i++
+    )
       await new Promise((r) => setTimeout(r, 25));
     assert.equal((await current()).driveStatus, 'EXPIRED');
     assert.equal(files.size, 1);

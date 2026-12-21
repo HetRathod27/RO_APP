@@ -22,7 +22,6 @@ export const access = {
   'photos.upload': member,
   'photos.delete': owner,
   'backup.manage': owner,
-  'inventory.manage': owner,
   'amc.manage': owner,
   'reminders.manage': owner,
 };

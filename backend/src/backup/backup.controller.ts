@@ -286,13 +286,21 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
     const result = await this.run(businessId, false, body.requestId);
     return result && publicRun(result);
   }
+  private async awaitRequest(businessId: string, requestId: string) {
+    let prior = await this.db.backupRun.findFirst({ where: { businessId, requestId } });
+    for (let i = 0; i < 400 && prior?.status === 'RUNNING'; i++) {
+      await new Promise((r) => setTimeout(r, 25));
+      prior = await this.db.backupRun.findFirst({ where: { businessId, requestId } });
+    }
+    return prior;
+  }
   async run(businessId: string, daily: boolean, requestId?: string) {
     const settings = await this.db.backupSettings.findUnique({ where: { businessId } });
     if (!settings?.wrappedKey || !settings.recoveryEnvelope)
       throw new BadRequestException('Setup required');
     const { wrappedKey, recoveryEnvelope } = settings;
     if (requestId) {
-      const prior = await this.db.backupRun.findFirst({ where: { businessId, requestId } });
+      const prior = await this.awaitRequest(businessId, requestId);
       if (prior) return prior;
     }
     const start = new Date(Date.now() + 19800000);
@@ -308,7 +316,7 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
       row = await this.db.backupRun.create({ data: { businessId, requestId, status: 'RUNNING' } });
     } catch (e) {
       if (requestId && (e as { code?: string }).code === 'P2002')
-        return this.db.backupRun.findFirstOrThrow({ where: { businessId, requestId } });
+        return this.awaitRequest(businessId, requestId);
       throw e;
     }
     const where = { businessId, id: row.id };

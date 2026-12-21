@@ -120,69 +120,84 @@ export class CustomersService {
       const term = query.search.trim();
       const contains = { contains: term, mode: Prisma.QueryMode.insensitive };
       const digits = term.replace(/[\s-]/g, '').replace(/^(\+91|0)/, '');
-      where.OR = /^\d+$/.test(digits)
-        ? [{ phoneNormalized: { contains: digits } }, { phone: { contains: digits } }]
-        : [
-            { name: contains },
-            { address: contains },
-            { city: contains },
-            {
-              addresses: {
-                some: {
-                  businessId,
-                  OR: [{ area: contains }, { lines: contains }, { city: contains }],
+      where.OR = /^\d{10}$/.test(digits)
+        ? [{ phoneNormalized: digits }, { phone: digits }]
+        : /^\d+$/.test(digits)
+          ? [{ phoneNormalized: { contains: digits } }, { phone: { contains: digits } }]
+          : [
+              { name: contains },
+              { address: contains },
+              { city: contains },
+              {
+                addresses: {
+                  some: {
+                    businessId,
+                    OR: [{ area: contains }, { lines: contains }, { city: contains }],
+                  },
                 },
               },
-            },
-          ];
+            ];
     }
-
-    const [total, items] = await Promise.all([
-      this.prisma.customer.count({ where }),
-      technicianUserId
-        ? this.prisma.customer.findMany({
-            where,
-            skip: query.skip,
-            take: query.limit ?? 20,
-            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-            select: {
-              id: true,
-              name: true,
-              phone: true,
-              phoneNormalized: true,
-              address: true,
-              city: true,
-              pincode: true,
-              notes: true,
-              isArchived: true,
-              createdAt: true,
-              _count: {
-                select: {
-                  roUnits: { where: { isArchived: false } },
-                  serviceJobs: { where: { assignedTechnician: { userId: technicianUserId } } },
-                },
-              },
-            },
-          })
-        : this.prisma.customer.findMany({
-            where,
-            skip: query.skip,
-            take: query.limit ?? 20,
-            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-            include: {
-              _count: {
-                select: {
-                  roUnits: true,
-                  serviceJobs: true,
-                  amcContracts: true,
-                },
-              },
-            },
-          }),
-    ]);
 
     const limit = query.limit ?? 20;
     const page = query.page ?? 1;
+    const items = await (technicianUserId
+      ? this.prisma.customer.findMany({
+          where,
+          skip: query.skip,
+          take: limit,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            phoneNormalized: true,
+            address: true,
+            city: true,
+            pincode: true,
+            notes: true,
+            isArchived: true,
+            createdAt: true,
+            _count: {
+              select: {
+                roUnits: { where: { isArchived: false } },
+                serviceJobs: { where: { assignedTechnician: { userId: technicianUserId } } },
+              },
+            },
+          },
+        })
+      : this.prisma.customer.findMany({
+          where,
+          skip: query.skip,
+          take: limit,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          select: {
+            id: true,
+            businessId: true,
+            name: true,
+            phone: true,
+            phoneNormalized: true,
+            address: true,
+            city: true,
+            pincode: true,
+            referenceSource: true,
+            referrerName: true,
+            isArchived: true,
+            createdAt: true,
+            _count: {
+              select: {
+                roUnits: true,
+                serviceJobs: true,
+                amcContracts: true,
+              },
+            },
+          },
+        }));
+
+    const total =
+      query.skip === 0 && items.length < limit
+        ? items.length
+        : await this.prisma.customer.count({ where });
 
     return {
       items,

@@ -1,3 +1,14 @@
+# Task 08 handoff — 21 December 2026
+
+Branch `improvement/sterling-v2`. Stop after Task 08. This entry supersedes the older backup and retention follow-ups.
+
+- **Implemented** `80e44a9` changes `backend/prisma/schema.prisma`, additive migration `202612210002_backup_drive`, `backend/src/app.module.ts`, `backend/src/backup/{archive,backup.controller,drive,drive.controller}.ts` and `backend/test/{postgres,backup}.cjs`. Per-business encrypted local exports, stronger photo and restore validation, scheduler and retry queue, Drive OAuth and transfer adapter, history, storage and retention. No new dependencies.
+- **Implemented** `05ec07c` changes `mobile/lib/features/shell/presentation/backup_screen.dart` and `mobile/tool/web_qa.cjs`. Owner controls in English and Gujarati. See `doc/v2-recovery.md` for the operator and account steps and `doc/v2-decisions.md` for defaults.
+- **Tested** Prisma validation, migration on empty and populated QA data, TypeScript, ESLint, format, build, 37 Jest unit and 6 e2e tests. The guarded `node test/postgres.cjs` runner used generated data at 127.0.0.1:55483/postgres. For both drills set RECOVERY_DB and DRILL_DB to two distinct, newly migrated empty sterling_restore_ databases on the same isolated cluster. The first restore used the one-time key. The second used the master key and bytes downloaded from the in-process HTTP fixture. No real Google traffic. Tested explicit concurrent scheduler ticks, quota, partial upload, retries, cleanup, recovery and failure paths. See Task 08 in v2-progress.
+- **Tested** Dart format, Flutter analyze, 38 Flutter tests including isolated API, debug web build, `node tool/web_qa.cjs --backup` in Chrome 390×844 using API port 35483 and web port 35484. Inspected `mobile/build/browser-qa/backup-now.png`. The key dialog is excluded from screenshots.
+- **Waiting for external setup** Google Drive client configuration, owner's consent, scheduled real upload, remote download and isolated restore. Do not count a connection or fixture as verified cloud recovery. Android device sharing remains unverified. Mobile downloads use memory proportional to archive size.
+- **Deferred** Task 09 until explicitly assigned. Resume at the Task 08 documentation commit. Read task rules, status and the next assigned spec sections, inspect local status and log, preserve the seven pre-existing untracked files and avoid uncontrolled live tests. No push or deployment.
+
 # Task 07 handoff — 21 December 2026
 
 Branch `improvement/sterling-v2`. Stop after Task 07. This entry supersedes earlier Nearby, Reports and finance performance follow-ups.

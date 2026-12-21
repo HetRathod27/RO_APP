@@ -153,6 +153,7 @@ const Map<String, String> guStrings = {
   'tax_amount': 'કરની રકમ',
   'tax': 'કર',
   'quantity': 'જથ્થો',
+  'unit_price': 'ભાવ',
   'subtotal': 'કર પહેલાંની રકમ',
   'create_invoice': 'નવી રસીદ',
   'generate_invoice': 'રસીદ બનાવો',

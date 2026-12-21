@@ -315,6 +315,7 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
       'upiId',
       'payee',
       'reviewUrl',
+      'signature',
       'terms',
     ])
       key: TextEditingController(),
@@ -382,6 +383,7 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
             'UPI ID',
             'ચુકવણી મેળવનાર',
             'Google સમીક્ષા લિંક',
+            'અધિકૃત સહી',
             'શરતો',
           ]
         : [
@@ -391,6 +393,7 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
             'UPI ID',
             'UPI payee',
             'Google review link',
+            'Authorized signatory',
             'Terms',
           ];
     return Scaffold(

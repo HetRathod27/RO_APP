@@ -4,7 +4,40 @@ class InvoiceModel {
   int get advance => payments
       .where((p) => p.type == 'ADVANCE')
       .fold(0, (a, p) => a + int.parse(p.amountPaise));
+  int get serviceIncomeAllocatedPaise => payments
+      .where((p) => p.type == 'SERVICE_INCOME')
+      .fold(0, (a, p) => a + int.parse(p.amountPaise));
   String setting(String key) => snapshot['settings']?[key]?.toString() ?? '';
+  String get reference => snapshot['reference']?.toString() ?? '';
+  int get taxPercentBps =>
+      int.tryParse(snapshot['taxPercentBps']?.toString() ?? '0') ?? 0;
+  Map<String, dynamic> get components =>
+      Map<String, dynamic>.from(snapshot['components'] as Map? ?? const {});
+  String get productLabel {
+    final p = snapshot['product'];
+    if (p is! Map) return '';
+    final brand = (p['brand']?.toString() ?? 'Sterling').trim();
+    final cat = p['category']?.toString() ?? 'RO';
+    final detail = switch (cat) {
+      'SOLAR' =>
+        p['capacityLitres'] != null
+            ? 'Solar ${p['capacityLitres']} L'
+            : 'Solar heater',
+      'GEYSER' =>
+        p['geyserType'] != null ? '${p['geyserType']} Geyser' : 'Geyser',
+      _ => [
+        p['model']?.toString(),
+        p['color']?.toString(),
+      ].where((v) => v != null && v.trim().isNotEmpty).join(' • '),
+    };
+    final serial = p['serialNumber']?.toString();
+    return [
+      if (brand.isNotEmpty) brand,
+      if (detail.isNotEmpty) detail else cat,
+      if (serial != null && serial.trim().isNotEmpty) 'S/N: $serial',
+    ].join(' · ');
+  }
+
   String? get paymentUri {
     final amount = balancePaise;
     if (amount <= 0 || setting('upiId').isEmpty || setting('payee').isEmpty) {
@@ -179,6 +212,7 @@ class PaymentModel {
   });
 
   bool get isRefund => (int.tryParse(amountPaise) ?? 0) < 0;
+  bool get isCorrection => type == 'CORRECTION';
 
   factory PaymentModel.fromJson(Map<String, dynamic> json) {
     return PaymentModel(

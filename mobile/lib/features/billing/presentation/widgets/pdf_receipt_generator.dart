@@ -137,27 +137,28 @@ class PdfReceiptGenerator {
       rows.add(pw.SizedBox(height: 4));
     }
 
-    await line(snap['businessName']?.toString() ?? businessName, size: 19);
+    final storeName = snap['businessName']?.toString() ?? businessName;
+    await line(storeName, size: 19);
     await line(invoice.setting('address'));
     await line(invoice.setting('phones'));
     await line(
-      "${label('Service and sales receipt', 'સર્વિસ અને વેચાણ રસીદ')}   ${invoice.invoiceNumber}    ${DateFormatter.formatDate(invoice.createdAt)}",
-      size: 13,
+      "${label('CASH / DEBIT MEMO · Service & Sales Receipt', 'કેશ / ડેબિટ મેમો · સર્વિસ અને વેચાણ રસીદ')}   ${invoice.invoiceNumber}    ${DateFormatter.formatDate(invoice.createdAt)}",
+      size: 12,
     );
     await line(
-      [
-        snap['customerName'] ?? invoice.customerName,
-        snap['phone'] ?? invoice.customerPhone,
-      ].whereType<String>().join('   '),
-      size: 13,
+      "${label('M/s.', 'શ્રી')} ${[snap['customerName'] ?? invoice.customerName, snap['phone'] ?? invoice.customerPhone].whereType<String>().where((s) => s.trim().isNotEmpty).join('   Mo. ')}",
+      size: 12,
     );
     await line((snap['address'] ?? invoice.customerAddress ?? '').toString());
-    if ((snap['reference'] ?? '') != '') {
-      await line("${label('Ref.', 'સંદર્ભ')}  ${snap['reference']}");
+    if (invoice.reference.isNotEmpty) {
+      await line("${label('Ref.', 'સંદર્ભ')}  ${invoice.reference}");
+    }
+    if (invoice.productLabel.isNotEmpty) {
+      await line("${label('Product', 'પ્રોડક્ટ')}  ${invoice.productLabel}");
     }
     final table = <pw.TableRow>[];
     Future<void> row(List<String> cells, {bool heading = false}) async {
-      const widths = [24.0, 228.0, 42.0, 82.0, 94.0];
+      const widths = [28.0, 224.0, 42.0, 82.0, 94.0];
       final images = await Future.wait([
         for (int i = 0; i < 5; i++) _render(cells[i], widths[i], 10),
       ]);
@@ -200,35 +201,62 @@ class PdfReceiptGenerator {
       ),
     );
     rows.add(pw.SizedBox(height: 10));
-    final parts = snap['components'] as Map? ?? {};
-    for (final entry in parts.entries) {
-      final value = entry.value.toString();
-      final title =
-          const {
-            'PUMP': 'Pump No.',
-            'MEMBRANE': 'Membrane No.',
-            'ALK_B12': 'Alk. B12 No.',
-            'EXTERNAL_FILTER': 'External Filter No.',
-            'SMPS': 'SMPS No.',
-            'COVER': 'Cover',
-            'OPENER': 'Opener',
-            'TDS': 'TDS',
-          }[entry.key] ??
-          entry.key;
-      await line(
-        '$title   ${value == 'true'
+    final parts = invoice.components;
+    if (parts.isNotEmpty) {
+      final entries = parts.entries.toList();
+      final compRows = <pw.TableRow>[];
+      String fmtComp(MapEntry<String, dynamic> e) {
+        final value = e.value.toString();
+        final title =
+            const {
+              'PUMP': 'Pump No.',
+              'MEMBRANE': 'Membrane No.',
+              'ALK_B12': 'Alk. B12 No.',
+              'EXTERNAL_FILTER': 'Ex. Filter No.',
+              'SMPS': 'SMPS No.',
+              'COVER': 'Cover',
+              'OPENER': 'Opener',
+              'TDS': 'TDS',
+            }[e.key] ??
+            e.key;
+        final val = value == 'true'
             ? '[x]'
             : value == 'false'
             ? '[ ]'
-            : value}',
+            : value;
+        return '$title: $val';
+      }
+
+      for (int i = 0; i < entries.length; i += 2) {
+        final left = await _render(fmtComp(entries[i]), 245, 10);
+        final right = i + 1 < entries.length
+            ? await _render(fmtComp(entries[i + 1]), 245, 10)
+            : pw.SizedBox(width: 245);
+        compRows.add(
+          pw.TableRow(
+            children: [
+              pw.Padding(padding: const pw.EdgeInsets.all(4), child: left),
+              pw.Padding(padding: const pw.EdgeInsets.all(4), child: right),
+            ],
+          ),
+        );
+      }
+      rows.add(
+        pw.Table(
+          border: pw.TableBorder.all(width: .4, color: PdfColors.blueGrey200),
+          children: compRows,
+        ),
       );
+      rows.add(pw.SizedBox(height: 10));
     }
+    final taxLabel = invoice.taxPercentBps > 0
+        ? "${label('Tax', 'કર')} (${(invoice.taxPercentBps / 100).toStringAsFixed(invoice.taxPercentBps % 100 == 0 ? 0 : 2)}%)"
+        : label('Tax', 'કર');
     final totals = {
       label('Subtotal', 'પેટા સરવાળો'): invoice.subtotalPaise,
-      label('Discount', 'ડિસ્કાઉન્ટ'): invoice.discountPaise,
-      if (invoice.taxPaise != '0')
-        label('Tax', 'કર'): int.parse(invoice.taxPaise),
-      label('Grand total', 'કુલ રકમ'): int.parse(invoice.totalPaise),
+      label('Ex. Discount', 'ડિસ્કાઉન્ટ'): invoice.discountPaise,
+      if (invoice.taxPaise != '0') taxLabel: int.parse(invoice.taxPaise),
+      label('GRAND TOTAL', 'કુલ રકમ'): int.parse(invoice.totalPaise),
       label('Advance', 'અગાઉ મળેલ'): invoice.advance,
       label('Other payments, net', 'અન્ય ચોખ્ખી ચુકવણી'):
           int.parse(invoice.paidAmountPaise) - invoice.advance,
@@ -239,32 +267,60 @@ class PdfReceiptGenerator {
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.end,
           children: [
-            await _render(e.key, 156, 11),
+            await _render(e.key, 170, 11),
             await _render(money(e.value), 128, 11),
           ],
         ),
       );
     }
-    await line(
-      invoice.payments.map((e) => e.paymentMethod).toSet().join(' / '),
-    );
+    final methods = invoice.payments
+        .map((e) => e.paymentMethod)
+        .toSet()
+        .join(' / ');
+    if (methods.isNotEmpty) {
+      await line("${label('Payment method', 'ચુકવણી પદ્ધતિ')}: $methods");
+    }
     final codes = <pw.Widget>[];
-    for (final code in [invoice.paymentUri, invoice.setting('reviewUrl')]) {
-      if (code == null || code.isEmpty) continue;
+    final uri = invoice.paymentUri;
+    final rev = invoice.setting('reviewUrl');
+    if (uri != null) {
       codes.add(
         pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
           children: [
             pw.BarcodeWidget(
               barcode: pw.Barcode.qrCode(),
-              data: code,
+              data: uri,
               width: 88,
               height: 88,
             ),
-            pw.SizedBox(height: 8),
+            pw.SizedBox(height: 6),
             await _render(
-              code == invoice.paymentUri
-                  ? "${invoice.setting('upiId')}  ${money(invoice.balancePaise)}"
-                  : label('Review us', 'અભિપ્રાય આપો'),
+              "${label('Scan to pay', 'ચુકવણી માટે સ્કેન કરો')}\n${invoice.setting('upiId')}  ${money(invoice.balancePaise)}",
+              232,
+              10,
+            ),
+          ],
+        ),
+      );
+    }
+    if (rev.isNotEmpty) {
+      codes.add(
+        pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            pw.BarcodeWidget(
+              barcode: pw.Barcode.qrCode(),
+              data: rev,
+              width: 88,
+              height: 88,
+            ),
+            pw.SizedBox(height: 6),
+            await _render(
+              label(
+                'Scan to review us on Google',
+                'Google પર અમારી સમીક્ષા માટે સ્કેન કરો',
+              ),
               232,
               10,
             ),
@@ -275,12 +331,28 @@ class PdfReceiptGenerator {
     if (codes.isNotEmpty) {
       rows.add(
         pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 14),
-          child: pw.Row(children: codes),
+          padding: const pw.EdgeInsets.symmetric(vertical: 12),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: codes,
+          ),
         ),
       );
     }
     await line(invoice.setting('terms'), size: 9);
+    final sig = invoice.setting('signature');
+    if (sig.isNotEmpty) {
+      rows.add(
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: await _render(
+            '${label('For', 'વતી')}, $storeName\n$sig',
+            220,
+            10,
+          ),
+        ),
+      );
+    }
     await line(label('Thank you for your business.', 'આભાર.'), size: 12);
     doc.addPage(
       pw.MultiPage(

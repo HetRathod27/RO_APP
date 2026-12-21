@@ -29,18 +29,40 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   final _formKey = GlobalKey<FormState>();
 
   String _paymentMethod = 'UPI';
-  bool _isRefund = false;
+  String _mode = 'RECEIPT';
   String? _referencePaymentId;
+
+  bool get _gu => Localizations.localeOf(context).languageCode == 'gu';
+  bool get _isNegative => _mode != 'RECEIPT';
+
+  List<PaymentModel> get _positivePayments =>
+      widget.invoice.payments.where((p) => !p.isRefund).toList();
+
+  int _refundableRemaining(String paymentId) {
+    final original = _positivePayments
+        .where((p) => p.id == paymentId)
+        .map((p) => int.tryParse(p.amountPaise) ?? 0)
+        .fold(0, (a, b) => a + b);
+    final refunded = widget.invoice.payments
+        .where((p) => p.isRefund && p.referencePaymentId == paymentId)
+        .map((p) => (int.tryParse(p.amountPaise) ?? 0).abs())
+        .fold(0, (a, b) => a + b);
+    final leftForPayment = original - refunded;
+    final totalPaid = int.tryParse(widget.invoice.paidAmountPaise) ?? 0;
+    return leftForPayment < totalPaid ? leftForPayment : totalPaid;
+  }
 
   @override
   void initState() {
     super.initState();
     // Default amount to outstanding balance
     final balanceRupees = widget.invoice.balancePaise;
-    _isRefund = balanceRupees == 0;
+    _mode = balanceRupees == 0 ? 'REFUND' : 'RECEIPT';
     if (balanceRupees > 0) {
       _amountController.text =
           '${balanceRupees ~/ 100}.${(balanceRupees % 100).toString().padLeft(2, '0')}';
+    } else if (_positivePayments.isNotEmpty) {
+      _referencePaymentId = _positivePayments.first.id;
     }
   }
 
@@ -53,12 +75,16 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final gu = _gu;
+    final balance = widget.invoice.balancePaise;
+    final positive = _positivePayments;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(
-        _isRefund ? 'Record Refund / Correction' : 'Record Payment',
-        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-      ),
+      title: Text(switch (_mode) {
+        'REFUND' => gu ? 'રિફંડ નોંધો' : 'Record Refund',
+        'CORRECTION' => gu ? 'સુધારો નોંધો' : 'Record Correction',
+        _ => gu ? 'ચુકવણી નોંધો' : 'Record Payment',
+      }, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -67,7 +93,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Receipt #: ${widget.invoice.invoiceNumber}',
+                '${gu ? 'રસીદ નં.' : 'Receipt #'}: ${widget.invoice.invoiceNumber}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.primary,
@@ -76,7 +102,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Balance Due: ${CurrencyFormatter.formatPaise(widget.invoice.balancePaise)}',
+                '${gu ? 'બાકી રકમ' : 'Balance Due'}: ${CurrencyFormatter.formatPaise(balance)}',
                 style: const TextStyle(
                   fontSize: 13,
                   color: AppColors.textSecondary,
@@ -85,77 +111,106 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               ),
               const SizedBox(height: 14),
 
-              // Toggle between Payment and Refund
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
                 children: [
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('Payment')),
-                      selected: !_isRefund,
+                  if (balance > 0)
+                    ChoiceChip(
+                      label: Text(gu ? 'ચુકવણી' : 'Payment'),
+                      selected: _mode == 'RECEIPT',
                       selectedColor: AppColors.primary,
                       labelStyle: TextStyle(
-                        color: !_isRefund
+                        color: _mode == 'RECEIPT'
                             ? Colors.white
                             : AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      onSelected: (val) => setState(() => _isRefund = false),
+                      onSelected: (_) => setState(() => _mode = 'RECEIPT'),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ChoiceChip(
-                      label: const Center(child: Text('Refund')),
-                      selected: _isRefund,
+                  if (positive.isNotEmpty) ...[
+                    ChoiceChip(
+                      label: Text(gu ? 'રિફંડ' : 'Refund'),
+                      selected: _mode == 'REFUND',
                       selectedColor: AppColors.error,
                       labelStyle: TextStyle(
-                        color: _isRefund ? Colors.white : AppColors.textPrimary,
+                        color: _mode == 'REFUND'
+                            ? Colors.white
+                            : AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      onSelected: (val) => setState(() => _isRefund = true),
+                      onSelected: (_) => setState(() {
+                        _mode = 'REFUND';
+                        _referencePaymentId ??= positive.first.id;
+                      }),
                     ),
-                  ),
+                    ChoiceChip(
+                      label: Text(gu ? 'સુધારો' : 'Correction'),
+                      selected: _mode == 'CORRECTION',
+                      selectedColor: AppColors.warning,
+                      labelStyle: TextStyle(
+                        color: _mode == 'CORRECTION'
+                            ? Colors.white
+                            : AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      onSelected: (_) => setState(() {
+                        _mode = 'CORRECTION';
+                        _referencePaymentId ??= positive.first.id;
+                      }),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 16),
 
-              // If Refund, must select reference payment
-              if (_isRefund) ...[
-                const Text(
-                  'Reference Payment Entry *',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              if (_isNegative) ...[
+                Text(
+                  gu ? 'મૂળ ચુકવણી પસંદ કરો *' : 'Reference Payment Entry *',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 6),
-                if (widget.invoice.payments.isEmpty)
-                  const Text(
-                    'No existing payments found to refund.',
-                    style: TextStyle(color: AppColors.error, fontSize: 12),
+                if (positive.isEmpty)
+                  Text(
+                    gu
+                        ? 'રિફંડ માટે કોઈ ચુકવણી મળી નથી.'
+                        : 'No existing payments found to refund.',
+                    style: const TextStyle(
+                      color: AppColors.error,
+                      fontSize: 12,
+                    ),
                   )
                 else
                   DropdownButtonFormField<String>(
-                    value: _referencePaymentId,
+                    isExpanded: true,
+                    initialValue: _referencePaymentId,
                     decoration: const InputDecoration(
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 10,
                       ),
                     ),
-                    hint: const Text('Select original payment'),
-                    items: widget.invoice.payments.where((p) => !p.isRefund).map((
-                      p,
-                    ) {
+                    hint: Text(
+                      gu ? 'મૂળ ચુકવણી પસંદ કરો' : 'Select original payment',
+                    ),
+                    items: positive.map((p) {
+                      final rem = _refundableRemaining(p.id);
                       return DropdownMenuItem(
                         value: p.id,
                         child: Text(
-                          '${p.paymentMethod} - ${CurrencyFormatter.formatPaise(p.amountPaise)}',
+                          '${p.paymentMethod} - ${CurrencyFormatter.formatPaise(p.amountPaise)} (${gu ? 'બાકી' : 'rem'} ${CurrencyFormatter.formatPaise(rem)})',
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13),
                         ),
                       );
                     }).toList(),
                     onChanged: (val) =>
                         setState(() => _referencePaymentId = val),
-                    validator: (val) => _isRefund && val == null
-                        ? 'Reference payment required'
+                    validator: (val) => _isNegative && val == null
+                        ? (gu ? 'મૂળ ચુકવણી જરૂરી છે' : 'Reference required')
                         : null,
                   ),
                 const SizedBox(height: 16),
@@ -163,7 +218,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
 
               AppTextField(
                 controller: _amountController,
-                label: 'Amount (₹ INR) *',
+                label: '${gu ? 'રકમ (₹)' : 'Amount (₹)'} *',
                 hint: '0.00',
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -180,36 +235,80 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                 ),
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
-                    return 'Amount is required';
+                    return gu ? 'રકમ જરૂરી છે' : 'Amount is required';
+                  }
+                  if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(val.trim())) {
+                    return gu ? 'માન્ય રકમ દાખલ કરો' : 'Enter valid amount';
                   }
                   final paise = CurrencyFormatter.rupeesToPaise(val);
-                  if (paise <= 0) return 'Must be greater than 0';
+                  if (paise <= 0) {
+                    return gu
+                        ? '૦ કરતાં વધુ હોવી જોઈએ'
+                        : 'Must be greater than 0';
+                  }
+                  if (!_isNegative && paise > balance) {
+                    return gu
+                        ? 'બાકી રકમ (${CurrencyFormatter.formatPaise(balance)}) કરતાં વધુ ન હોઈ શકે'
+                        : 'Cannot exceed balance (${CurrencyFormatter.formatPaise(balance)})';
+                  }
+                  if (_isNegative && _referencePaymentId != null) {
+                    final maxRefund = _refundableRemaining(
+                      _referencePaymentId!,
+                    );
+                    if (paise > maxRefund) {
+                      return gu
+                          ? 'મહત્તમ રિફંડ ${CurrencyFormatter.formatPaise(maxRefund)}'
+                          : 'Max refundable ${CurrencyFormatter.formatPaise(maxRefund)}';
+                    }
+                  }
                   return null;
                 },
               ),
               const SizedBox(height: 14),
 
-              const Text(
-                'Payment Method',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              Text(
+                gu ? 'ચુકવણી પદ્ધતિ' : 'Payment Method',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                value: _paymentMethod,
+                initialValue: _paymentMethod,
                 decoration: const InputDecoration(
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'UPI', child: Text('UPI / QR Code')),
-                  DropdownMenuItem(value: 'CASH', child: Text('Cash')),
+                items: [
+                  DropdownMenuItem(
+                    value: 'UPI',
+                    child: Text(gu ? 'UPI / QR કોડ' : 'UPI / QR Code'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'CASH',
+                    child: Text(gu ? 'રોકડ' : 'Cash'),
+                  ),
                   DropdownMenuItem(
                     value: 'BANK_TRANSFER',
-                    child: Text('Bank Transfer / NEFT'),
+                    child: Text(
+                      gu ? 'બેંક ટ્રાન્સફર / NEFT' : 'Bank Transfer / NEFT',
+                    ),
                   ),
-                  DropdownMenuItem(value: 'CHEQUE', child: Text('Cheque')),
+                  DropdownMenuItem(
+                    value: 'CARD',
+                    child: Text(gu ? 'કાર્ડ' : 'Card'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'CHEQUE',
+                    child: Text(gu ? 'ચેક' : 'Cheque'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'OTHER',
+                    child: Text(gu ? 'અન્ય' : 'Other'),
+                  ),
                 ],
                 onChanged: (val) {
                   if (val != null) setState(() => _paymentMethod = val);
@@ -219,8 +318,10 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
 
               AppTextField(
                 controller: _notesController,
-                label: 'Payment Reference / Transaction ID',
-                hint: 'e.g. UPI Ref #, Cheque #, notes',
+                label: gu ? 'સંદર્ભ / નોંધ' : 'Reference / Notes',
+                hint: gu
+                    ? 'દા.ત. UPI રેફ નં., ચેક નં., કારણ'
+                    : 'e.g. UPI Ref #, Cheque #, reason',
               ),
             ],
           ),
@@ -229,14 +330,14 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: const Text(
-            'Cancel',
-            style: TextStyle(color: AppColors.textSecondary),
+          child: Text(
+            gu ? 'રદ કરો' : 'Cancel',
+            style: const TextStyle(color: AppColors.textSecondary),
           ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: _isRefund ? AppColors.error : AppColors.primary,
+            backgroundColor: _isNegative ? AppColors.error : AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -248,16 +349,21 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
               final rawPaise = CurrencyFormatter.rupeesToPaise(
                 _amountController.text.trim(),
               );
-              final finalPaise = _isRefund ? -rawPaise : rawPaise;
+              final finalPaise = _isNegative ? -rawPaise : rawPaise;
               Navigator.of(context).pop({
                 'amountPaise': finalPaise,
                 'paymentMethod': _paymentMethod,
-                'referencePaymentId': _isRefund ? _referencePaymentId : null,
+                'type': _mode,
+                'referencePaymentId': _isNegative ? _referencePaymentId : null,
                 'notes': _notesController.text.trim(),
               });
             }
           },
-          child: Text(_isRefund ? 'Record Refund' : 'Save Payment'),
+          child: Text(switch (_mode) {
+            'REFUND' => gu ? 'રિફંડ નોંધો' : 'Record Refund',
+            'CORRECTION' => gu ? 'સુધારો નોંધો' : 'Record Correction',
+            _ => gu ? 'ચુકવણી સાચવો' : 'Save Payment',
+          }),
         ),
       ],
     );

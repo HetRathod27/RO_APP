@@ -29,11 +29,29 @@ class BillingRepository {
     return InvoiceModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
+  Future<List<Map<String, dynamic>>> getUnallocatedIncome({
+    required String customerId,
+    String? jobId,
+  }) async {
+    final response = await apiClient.get(
+      '${ApiEndpoints.invoices}/income',
+      queryParameters: {
+        'customerId': customerId,
+        if (jobId != null && jobId.isNotEmpty) 'jobId': jobId,
+      },
+    );
+    if (response is List) {
+      return response.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return const [];
+  }
+
   Future<InvoiceModel> createInvoice({
     required String customerId,
     String? serviceJobId,
     required List<InvoiceItemModel> items,
     int taxPaise = 0,
+    int? taxPercentBps,
     int discountPaise = 0,
     String? notes,
   }) async {
@@ -43,6 +61,8 @@ class BillingRepository {
         'customerId': customerId,
         if (serviceJobId != null) 'serviceJobId': serviceJobId,
         'taxAmountPaise': taxPaise,
+        if (taxPercentBps != null && taxPercentBps > 0)
+          'taxPercentBps': taxPercentBps,
         'discountPaise': discountPaise,
         'lineItems': items.map((i) => i.toJson()).toList(),
       },
@@ -54,6 +74,7 @@ class BillingRepository {
     String invoiceId, {
     required int amountPaise,
     required String paymentMethod,
+    String? type,
     String? referencePaymentId,
     String? notes,
   }) async {
@@ -62,6 +83,7 @@ class BillingRepository {
       data: {
         'amountPaise': amountPaise,
         'method': paymentMethod,
+        if (type != null && type.isNotEmpty) 'type': type,
         if (referencePaymentId != null)
           'referencePaymentId': referencePaymentId,
         if (notes != null && notes.isNotEmpty) 'notes': notes,

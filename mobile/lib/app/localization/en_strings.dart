@@ -153,6 +153,7 @@ const Map<String, String> enStrings = {
   'tax_amount': 'Tax amount',
   'tax': 'Tax',
   'quantity': 'Quantity',
+  'unit_price': 'Rate',
   'subtotal': 'Subtotal',
   'create_invoice': 'New receipt',
   'generate_invoice': 'Create receipt',

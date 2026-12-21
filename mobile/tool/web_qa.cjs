@@ -324,6 +324,77 @@ async function main(technician = false) {
       "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
       "base64",
     );
+    if(process.argv.includes('--analytics')){
+      await api('amc',{customerId:customer.id,roUnitId:unit.id,startDate:'2020-01-01',endDate:'2040-01-01',totalVisitsAllowed:3,amountPaise:10000});
+      await go(/Nearby customers/i);
+      await go('Search from my location');
+      const radius = page.getByRole('textbox').first();
+      const search = async value => {
+        await radius.click();
+        await page.keyboard.press('Control+a');
+        await page.keyboard.insertText(value);
+        await go('Search from my location');
+      };
+      await search('0.48');
+      assert.match(await tree(), /No matches/);
+      await search('0.5');
+      await snap('nearby');
+      const nearby=await tree();
+      for(const label of ['0.49 km','Demo RO','Installation Avenue','Last service','Pending visits','Active AMC','Call','WhatsApp','Directions','Schedule service']) assert.ok(nearby.includes(label),label);
+      // Capture requests to external apps locally. Never contact fixture numbers.
+      await page.evaluate(() => {
+        window.qaLinks = [];
+        window.open = url => { window.qaLinks.push(String(url)); return window; };
+      });
+      for (const action of ['Call', 'WhatsApp', 'Directions']) await go(action);
+      assert.deepEqual(await page.evaluate(() => window.qaLinks), [
+        'tel:9876543201',
+        'https://wa.me/919876543201',
+        'https://www.google.com/maps/dir/?api=1&destination=22.3,70.8',
+      ]);
+      await go('Schedule service');
+      assert.match(await tree(),/Schedule Service Job[\s\S]*Demo Customer[\s\S]*Demo RO/);
+      await page.goto(origin+'/#/customers/'+customer.id);
+      await pause(1200);
+      await go('Nearby customers');
+      await snap('nearby-site');
+      assert.match(await tree(),/Search from this address[\s\S]*0.00 km/);
+      await page.goto(origin+'/#/more');
+      await pause(1200);
+      await go(/^Reports/);
+      for (const range of [/^Today$/, /^Week$/, /^Month$/, /^Year$/]) {
+        await go(range);
+        assert.match(await tree(), /Billed sales ₹250.00/);
+      }
+      await snap('analytics');
+      assert.match(await tree(), /Billed sales ₹250.00/);
+      await go('Monthly sales');
+      const scroll = async n => {
+        await page.mouse.move(200,610);
+        await page.mouse.wheel(0,n);
+        await pause(800);
+      };
+      await scroll(260);
+      await snap('monthly');
+      assert.match(await tree(), /\d{4}-\d{2} ₹250.00/);
+      await go('Active products today');
+      await scroll(440);
+      await snap('distribution');
+      await go('RO models');
+      await snap('ranking');
+      assert.match(await tree(), /Demo RO/);
+      await scroll(-2200);
+      await go(/^\d{4}-\d{2}-\d{2} /);
+      const year = new Date(Date.now()+330*60000).getUTCFullYear();
+      await go(new RegExp('January 5, '+year));
+      await go(new RegExp('January 9, '+year));
+      await go(/^Save$/);
+      await snap('custom-report');
+      assert.ok((await tree()).includes(year+'-01-05 – '+year+'-01-09'));
+      assert.deepEqual(failures,[]);
+      console.log('Analytics Chrome QA passed');
+      return;
+    }
     if(process.argv.includes('--service-owner')){
       const open=async (path,name)=>{
         await page.goto(origin+'/#/'+path);
@@ -798,7 +869,7 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-(process.argv.includes('--service-owner')?main():main(true)
+(process.argv.includes('--service-owner')||process.argv.includes('--analytics')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
     console.error(err.message.slice(0, 1200));

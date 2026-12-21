@@ -5,6 +5,7 @@ const { mkdirSync } = require("node:fs");
 const assert = require("node:assert/strict");
 const origin = "http://127.0.0.1:35484";
 const base = "http://127.0.0.1:35483/api/v1/";
+const performanceRun = process.argv.includes("--performance");
 const visual = process.argv.find(arg=>['--before','--after'].includes(arg));
 const out = visual ? 'build/browser-qa/'+visual.slice(2) : 'build/browser-qa';
 mkdirSync(out, { recursive: true });
@@ -194,6 +195,11 @@ async function main(technician = false) {
       await api("backups/setup", {});
       await api("backups", {});
     }
+    if (performanceRun) {
+      for (let i = 0; i < 105; i++) {
+        await api("customers", { name: "Sample " + i, phone: String(8123400000 + i) });
+      }
+    }
     const pause = (ms) => page.waitForTimeout(ms);
     async function snap(name) {
       await pause(600);
@@ -327,6 +333,75 @@ async function main(technician = false) {
       "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
       "base64",
     );
+    if (performanceRun) {
+      const field = page.getByRole("textbox").first();
+      await go(/Customers Tab/);
+      await field.waitFor();
+      let gets = 0, auth = 0;
+      page.on("request", request => {
+        if (!request.url().startsWith(base)) return;
+        if (request.method() === "GET") gets++;
+        if (request.url().startsWith(base + "auth/")) auth++;
+      });
+      function stats(times) {
+        times.sort((a, b) => a - b);
+        return [times[49], times[94]].map(Math.round);
+      }
+      const cdp = await context.newCDPSession(page);
+      async function heapBytes() {
+        await cdp.send("HeapProfiler.collectGarbage");
+        return (await cdp.send("Runtime.getHeapUsage")).usedSize;
+      }
+      const heap = [await heapBytes()];
+      const tabs = [], searches = [];
+      for (let i = 0; i < 100; i++) {
+        const start = performance.now();
+        const name = i % 2 ? /Customers Tab/ : /Home Tab/;
+        await page.getByRole("button", { name }).first().click();
+        await field.waitFor({ state: i % 2 ? "visible" : "hidden" });
+        tabs.push(performance.now() - start);
+        if ((i + 1) % 50 === 0) heap.push(await heapBytes());
+      }
+      console.log("100 switches p50/p95 ms", stats(tabs), {gets, auth});
+      assert.equal(auth, 0);
+      assert.equal(gets, 0);
+      await field.click();
+      for (let i = 0; i < 100; i++) {
+        const term = i === 99 ? customer.phone : String(8123400000 + i);
+        const start = performance.now();
+        const result = page.waitForResponse(res =>
+          res.url().startsWith(base + "customers?") &&
+          new URL(res.url()).searchParams.get("search") === term);
+        await page.keyboard.press("Control+A");
+        await page.keyboard.insertText(term);
+        const response = await result;
+        assert.equal(response.status(), 200);
+        assert.ok(JSON.stringify(await response.json()).includes(term));
+        searches.push(performance.now() - start);
+        if ((i + 1) % 50 === 0) heap.push(await heapBytes());
+      }
+      console.log("100 searches including debounce p50/p95 ms", stats(searches), {gets, auth});
+      console.log("JS heap bytes before, after 50/100 switches, then 50/100 searches", heap);
+      assert.equal(gets, 100);
+      assert.equal(auth, 0);
+      await pause(500);
+      assert.match(await tree(), /Demo Customer/);
+      await page.goto(origin + "/#/jobs/create?customerId=" + customer.id);
+      await check(/Search all customers/);
+      assert.match(await tree(), /Demo Customer/);
+      await snap("older-customer-job");
+      await go(/Search all customers/);
+      await typeBox(field, unrelatedCustomer.phone);
+      await check(/Hidden Customer/);
+      await snap("older-customer-search");
+      await go(/Hidden Customer/);
+      await check(/Search all customers/);
+      assert.match(await tree(), /Hidden Customer/);
+      assert.doesNotMatch(await tree(), /Demo Customer/);
+      assert.equal(failures.length, 0);
+      console.log("Chrome customer selection passed beyond first 100");
+      return;
+    }
     if(visual){
       const view = async (route,name) => {
         await page.goto(origin+'/#/'+route);
@@ -945,7 +1020,7 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-(visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
+(performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
     console.error(err.message.slice(0, 1200));

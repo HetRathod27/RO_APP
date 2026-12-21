@@ -1,3 +1,4 @@
+import '../core/constants/app_colors.dart';
 import '../features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -28,6 +29,22 @@ class SterlingROApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: router,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final width = media.size.width.clamp(0.0, AppLayout.desktopWidth);
+        return ColoredBox(
+          color: AppColors.surfaceDim,
+          child: Center(
+            child: SizedBox(
+              width: width,
+              child: MediaQuery(
+                data: media.copyWith(size: Size(width, media.size.height)),
+                child: child!,
+              ),
+            ),
+          ),
+        );
+      },
       locale: locale,
       supportedLocales: const [Locale('en', 'US'), Locale('gu', 'IN')],
       localizationsDelegates: const [

@@ -1,3 +1,4 @@
+import 'package:sterling_ro/app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -80,7 +81,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(title: const Text('Navigation Error')),
+      appBar: AppBar(title: Text(context.tr('nav_problem'))),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -89,27 +90,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             children: [
               const Icon(Icons.error_outline, size: 48, color: AppColors.error),
               const SizedBox(height: 16),
-              Text(
-                'Page not found: ${state.uri}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                state.error?.toString() ?? '',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () => context.go('/dashboard'),
-                child: const Text('Back to Dashboard'),
+                child: Text(context.tr('go_home')),
               ),
             ],
           ),

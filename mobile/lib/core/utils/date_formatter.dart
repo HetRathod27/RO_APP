@@ -17,14 +17,15 @@ class DateFormatter {
     int hour,
     int minute,
   ) => DateTime.utc(year, month, day, hour, minute).subtract(indiaOffset);
-  static String calendarDate(DateTime day) => _displayDate.format(day);
+  static String calendarDate(DateTime day, {bool gu = false}) =>
+      gu ? _shortDate.format(day) : _displayDate.format(day);
 
   static final DateFormat _displayDate = DateFormat('dd MMM yyyy');
   static final DateFormat _displayDateTime = DateFormat('dd MMM yyyy, hh:mm a');
   static final DateFormat _shortDate = DateFormat('dd/MM/yyyy');
   static final DateFormat _timeOnly = DateFormat('hh:mm a');
 
-  static String formatDate(dynamic date) {
+  static String formatDate(dynamic date, {bool gu = false}) {
     if (date == null) return '-';
     DateTime? dt;
     if (date is DateTime) {
@@ -33,10 +34,10 @@ class DateFormatter {
       dt = DateTime.tryParse(date);
     }
     if (dt == null) return '-';
-    return _displayDate.format(indiaTime(dt));
+    return calendarDate(indiaTime(dt), gu: gu);
   }
 
-  static String formatDateTime(dynamic date) {
+  static String formatDateTime(dynamic date, {bool gu = false}) {
     if (date == null) return '-';
     DateTime? dt;
     if (date is DateTime) {
@@ -45,7 +46,11 @@ class DateFormatter {
       dt = DateTime.tryParse(date);
     }
     if (dt == null) return '-';
-    return _displayDateTime.format(indiaTime(dt));
+    final time = indiaTime(dt);
+    if (gu) {
+      return '${_shortDate.format(time)}, ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    }
+    return _displayDateTime.format(time);
   }
 
   static String formatShortDate(dynamic date) {

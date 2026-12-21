@@ -9,17 +9,24 @@ class LocaleNotifier extends Notifier<Locale> {
     return const Locale('en');
   }
 
+  bool _changed = false;
   Future<void> _loadLocale() async {
     final lang = await StorageService.getLanguage();
-    if (lang != null && (lang == 'gu' || lang == 'en')) {
+    if (!_changed &&
+        ref.mounted &&
+        lang != null &&
+        (lang == 'gu' || lang == 'en')) {
       state = Locale(lang);
     }
   }
 
   Future<void> setLocale(String languageCode) async {
+    _changed = true;
     state = Locale(languageCode);
     await StorageService.setLanguage(languageCode);
   }
 }
 
-final localeProvider = NotifierProvider<LocaleNotifier, Locale>(() => LocaleNotifier());
+final localeProvider = NotifierProvider<LocaleNotifier, Locale>(
+  () => LocaleNotifier(),
+);

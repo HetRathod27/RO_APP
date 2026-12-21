@@ -36,9 +36,9 @@ class StatusBadge extends StatelessWidget {
       case 'ASSIGNED':
         return const StatusBadge(
           label: 'Assigned',
-          backgroundColor: Color(0xFFEFF6FF),
-          textColor: Color(0xFF2563EB),
-          borderColor: Color(0xFFBFDBFE),
+          backgroundColor: AppColors.infoBg,
+          textColor: AppColors.info,
+          borderColor: AppColors.infoBorder,
         );
       case 'IN_PROGRESS':
         return const StatusBadge(
@@ -64,9 +64,9 @@ class StatusBadge extends StatelessWidget {
       case 'RESCHEDULE_REQUIRED':
         return const StatusBadge(
           label: 'Reschedule Req',
-          backgroundColor: Color(0xFFFFF1F2),
-          textColor: Color(0xFFE11D48),
-          borderColor: Color(0xFFFECDD3),
+          backgroundColor: AppColors.errorBg,
+          textColor: AppColors.error,
+          borderColor: AppColors.errorBorder,
         );
       default:
         return StatusBadge(
@@ -118,6 +118,12 @@ class StatusBadge extends StatelessWidget {
           textColor: AppColors.success,
           borderColor: AppColors.successBorder,
         );
+      case 'EXHAUSTED':
+        return const StatusBadge(
+          label: 'Visits used up',
+          backgroundColor: AppColors.warningBg,
+          textColor: AppColors.warning,
+        );
       case 'EXPIRED':
         return const StatusBadge(
           label: 'Expired',
@@ -154,6 +160,7 @@ class StatusBadge extends StatelessWidget {
           'Unpaid': 'બાકી',
           'Active AMC': 'ચાલુ કરાર',
           'Expired': 'મુદત પૂરી',
+          'Visits used up': 'બધી મુલાકાત પૂરી થઈ',
         }[label] ??
         label;
   }
@@ -172,10 +179,10 @@ class StatusBadge extends StatelessWidget {
       child: Text(
         display(context),
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: textColor,
-          letterSpacing: 0.4,
+          letterSpacing: 0.1,
         ),
       ),
     );

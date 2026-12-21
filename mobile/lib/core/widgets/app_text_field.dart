@@ -45,7 +45,7 @@ class AppTextField extends StatelessWidget {
           Text(
             label!,
             style: const TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
@@ -54,6 +54,12 @@ class AppTextField extends StatelessWidget {
         ],
         TextFormField(
           controller: controller,
+          textInputAction: maxLines == 1
+              ? TextInputAction.next
+              : TextInputAction.newline,
+          scrollPadding: const EdgeInsets.only(bottom: 92),
+          autocorrect:
+              keyboardType != TextInputType.emailAddress && !obscureText,
           initialValue: initialValue,
           obscureText: obscureText,
           keyboardType: keyboardType,
@@ -78,4 +84,3 @@ class AppTextField extends StatelessWidget {
     );
   }
 }
-

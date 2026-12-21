@@ -1,3 +1,4 @@
+import 'package:sterling_ro/app/localization/app_localization.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 
@@ -54,22 +55,31 @@ class ConfirmationDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(
-            cancelText,
+            cancelText == 'Cancel'
+                ? MaterialLocalizations.of(context).cancelButtonLabel
+                : cancelText,
             style: const TextStyle(color: AppColors.textSecondary),
           ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: isDestructive ? AppColors.error : AppColors.primary,
+            backgroundColor: isDestructive
+                ? AppColors.error
+                : AppColors.primary,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
             elevation: 0,
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmText),
+          child: Text(
+            confirmText == 'Confirm'
+                ? context.tr('confirm_action')
+                : confirmText,
+          ),
         ),
       ],
     );
   }
 }
-

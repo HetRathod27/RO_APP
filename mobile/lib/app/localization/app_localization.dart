@@ -1,3 +1,4 @@
+import '../../core/utils/date_formatter.dart';
 import 'package:flutter/material.dart';
 import 'en_strings.dart';
 import 'gu_strings.dart';
@@ -40,8 +41,32 @@ class _AppLocalizationDelegate extends LocalizationsDelegate<AppLocalization> {
 }
 
 extension AppLocalizationExtension on BuildContext {
+  bool get inGujarati => AppLocalization.of(this).locale.languageCode == 'gu';
+  String displayDate(dynamic value) =>
+      DateFormatter.formatDate(value, gu: inGujarati);
+  String displayDateTime(dynamic value) =>
+      DateFormatter.formatDateTime(value, gu: inGujarati);
+  String calendarDate(DateTime value) =>
+      DateFormatter.calendarDate(value, gu: inGujarati);
+  String productName(String text) => text
+      .split(' · ')
+      .map(
+        (part) =>
+            const {
+              'GEYSER',
+              'SOLAR',
+              'ELECTRIC',
+              'GAS',
+              'White',
+              'Black',
+              'Blue',
+              'Grey',
+            }.contains(part)
+            ? tr(part)
+            : part,
+      )
+      .join(' · ');
   String tr(String key) {
     return AppLocalization.of(this).translate(key);
   }
 }
-

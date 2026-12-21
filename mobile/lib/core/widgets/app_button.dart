@@ -60,9 +60,11 @@ class AppButton extends StatelessWidget {
         ? AppColors.primary
         : Colors.transparent;
 
-    return SizedBox(
-      width: width ?? double.infinity,
-      height: height,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: height,
+        minWidth: width ?? double.infinity,
+      ),
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: bgColor,
@@ -95,11 +97,10 @@ class AppButton extends StatelessWidget {
                   Flexible(
                     child: Text(
                       text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamilyFallback: const ['NotoSansGujarati'],
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: fgColor,
                       ),

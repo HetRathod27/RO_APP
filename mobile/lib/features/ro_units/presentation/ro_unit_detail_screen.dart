@@ -38,7 +38,7 @@ class ROUnitDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unitAsync = ref.watch(roUnitDetailProvider(unitId));
-    final isOwner = ref.watch(authProvider).isOwner;
+    final isOwner = ref.watch(authProvider.select((s) => s.isOwner));
     final gu = Localizations.localeOf(context).languageCode == 'gu';
 
     Future<void> openPhotos() async {

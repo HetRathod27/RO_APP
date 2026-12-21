@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../data/customers_repository.dart';
@@ -40,6 +41,10 @@ final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((
   final repository = ref.watch(customersRepositoryProvider);
   final archived = ref.watch(archivedProvider);
   final search = ref.watch(customerSearchQueryProvider);
+  final cancelToken = CancelToken();
+  ref.onDispose(() {
+    if (!cancelToken.isCancelled) cancelToken.cancel();
+  });
   if (search.isNotEmpty) {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     if (!ref.mounted) return [];
@@ -49,6 +54,7 @@ final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((
     page: 1,
     limit: 40,
     isArchived: archived,
+    cancelToken: cancelToken,
   );
 });
 
@@ -69,5 +75,7 @@ final customerPickerProvider = FutureProvider.autoDispose<List<CustomerModel>>((
   ref.watch(
     authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
   );
-  return ref.watch(customersRepositoryProvider).getCustomers();
+  return ref
+      .watch(customersRepositoryProvider)
+      .getCustomers(page: 1, limit: 100);
 });

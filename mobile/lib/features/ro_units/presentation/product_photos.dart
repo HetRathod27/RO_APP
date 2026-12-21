@@ -226,6 +226,7 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
                   aspectRatio: 4 / 3,
                   child: photo(
                     thumbs.putIfAbsent(id, () => bytes(id, 'thumb')),
+                    cacheWidth: 600,
                   ),
                 ),
               ),
@@ -233,7 +234,7 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
           ),
         ),
       ),
-      if (ref.watch(authProvider).isOwner) ...[
+      if (ref.watch(authProvider.select((s) => s.isOwner))) ...[
         IconButton(
           tooltip: gu ? 'મુખ્ય ફોટો' : 'Primary photo',
           icon: Icon(
@@ -300,17 +301,19 @@ class _ProductPhotosState extends ConsumerState<ProductPhotos> {
       ],
     ],
   );
-  Widget photo(Future<Uint8List> data) => FutureBuilder<Uint8List>(
-    future: data,
-    builder: (context, snapshot) => snapshot.hasData
-        ? Image.memory(
-            snapshot.data!,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) =>
-                const Icon(Icons.broken_image_outlined),
-          )
-        : snapshot.hasError
-        ? const Icon(Icons.broken_image)
-        : const LinearProgressIndicator(),
-  );
+  Widget photo(Future<Uint8List> data, {int? cacheWidth}) =>
+      FutureBuilder<Uint8List>(
+        future: data,
+        builder: (context, snapshot) => snapshot.hasData
+            ? Image.memory(
+                snapshot.data!,
+                fit: BoxFit.contain,
+                cacheWidth: cacheWidth,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.broken_image_outlined),
+              )
+            : snapshot.hasError
+            ? const Icon(Icons.broken_image)
+            : const LinearProgressIndicator(),
+      );
 }

@@ -28,7 +28,7 @@ class JobListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final owner = ref.watch(authProvider).isOwner;
+    final owner = ref.watch(authProvider.select((s) => s.isOwner));
     final jobsAsync = ref.watch(jobsListProvider);
     final selectedFilter = ref.watch(jobStatusFilterProvider);
 

@@ -92,7 +92,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (ref.watch(authProvider).isOwner)
+                if (ref.watch(authProvider.select((s) => s.isOwner)))
                   ListTile(
                     leading: const Icon(Icons.receipt_long_outlined),
                     title: Text(

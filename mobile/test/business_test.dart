@@ -1,6 +1,7 @@
 import 'package:sterling_ro/core/storage/secure_storage_service.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -73,6 +74,7 @@ class FixtureClient extends ApiClient {
   Future<dynamic> get(
     String path, {
     Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
   }) async {
     const amc = {
       'id': 'contract',
@@ -671,6 +673,48 @@ void main() {
       expect(editPayload['addressId'], 'site-1');
     },
   );
+
+  test(
+    'outdated customer search cancels its in-flight token on update',
+    () async {
+      CancelToken? firstToken;
+      var calls = 0;
+      final client = _CancelCaptureClient(
+        onGet: (token) async {
+          calls++;
+          firstToken ??= token;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return [customer];
+        },
+      );
+      final container = ProviderContainer(
+        overrides: [apiClientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+
+      container.read(customerSearchQueryProvider.notifier).setQuery('first');
+      final sub = container.listen(customersListProvider, (_, __) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(const Duration(milliseconds: 270));
+      expect(calls, 1);
+      expect(firstToken?.isCancelled, isFalse);
+
+      container.read(customerSearchQueryProvider.notifier).setQuery('second');
+      expect(firstToken?.isCancelled, isTrue);
+    },
+  );
+}
+
+class _CancelCaptureClient extends ApiClient {
+  final Future<dynamic> Function(CancelToken? token) onGet;
+  _CancelCaptureClient({required this.onGet});
+
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+  }) => onGet(cancelToken);
 }
 
 class _DashboardFixtureClient extends ApiClient {
@@ -690,6 +734,7 @@ class _DashboardFixtureClient extends ApiClient {
   Future<dynamic> get(
     String path, {
     Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
   }) async {
     final openJob = {
       ...job,
@@ -788,6 +833,7 @@ class _CustomerV2Client extends ApiClient {
   Future<dynamic> get(
     String path, {
     Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
   }) async {
     final completedJob = {
       ...job,

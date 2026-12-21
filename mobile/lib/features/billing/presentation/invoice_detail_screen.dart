@@ -78,9 +78,9 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final invoiceAsync = ref.watch(invoiceDetailProvider(widget.invoiceId));
-    final authState = ref.watch(authProvider);
     final businessName =
-        authState.user?.businessName ?? 'Sterling Water Solutions';
+        ref.watch(authProvider.select((s) => s.user?.businessName)) ??
+        'Sterling Water Solutions';
     final appGu = Localizations.localeOf(context).languageCode == 'gu';
     final shareGu = _shareGuOverride ?? appGu;
 

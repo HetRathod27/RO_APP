@@ -83,7 +83,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
       busy = ended = failed = false;
     });
     final archived = ref.watch(archivedProvider);
-    final isOwner = ref.watch(authProvider).isOwner;
+    final isOwner = ref.watch(authProvider.select((s) => s.isOwner));
     final customersAsync = ref.watch(customersListProvider);
 
     return Scaffold(

@@ -63,7 +63,18 @@ class ApiClient {
     StorageService.setCustomBaseUrl(newUrl.trim());
   }
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? queryParameters}) {
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+  }) {
+    if (cancelToken != null) {
+      return _read(
+        path,
+        queryParameters: queryParameters,
+        cancelToken: cancelToken,
+      );
+    }
     final key = jsonEncode([dio.options.baseUrl, path, queryParameters]);
     final active = _reads[key];
     if (active != null) return active;
@@ -78,10 +89,15 @@ class ApiClient {
   Future<dynamic> _read(
     String path, {
     Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
   }) async {
     try {
       await ready;
-      final response = await dio.get(path, queryParameters: queryParameters);
+      final response = await dio.get(
+        path,
+        queryParameters: queryParameters,
+        cancelToken: cancelToken,
+      );
       return response.data;
     } on DioException catch (e) {
       throw _handleDioError(e);
@@ -204,6 +220,13 @@ class ApiClient {
   }
 
   ApiException _handleDioError(DioException error) {
+    if (error.type == DioExceptionType.cancel) {
+      return ApiException(
+        statusCode: 0,
+        code: 'CANCELLED',
+        message: 'Request cancelled.',
+      );
+    }
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.receiveTimeout ||
         error.type == DioExceptionType.connectionError) {
@@ -230,6 +253,7 @@ extension PagedRead on ApiClient {
   Future<List<dynamic>> pages(
     String path, {
     required Map<String, dynamic> queryParameters,
+    CancelToken? cancelToken,
   }) async {
     final result = <dynamic>[];
     var page = queryParameters['page'] as int? ?? 1;
@@ -237,6 +261,7 @@ extension PagedRead on ApiClient {
       final response = await get(
         path,
         queryParameters: {'limit': 100, ...queryParameters, 'page': page},
+        cancelToken: cancelToken,
       );
       if (response is List) return response;
       final items = (response['items'] ?? response['data']) as List;

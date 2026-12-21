@@ -161,7 +161,7 @@ class CustomerDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gu = Localizations.localeOf(context).languageCode == 'gu';
-    final isOwner = ref.watch(authProvider).isOwner;
+    final isOwner = ref.watch(authProvider.select((s) => s.isOwner));
     final customerAsync = ref.watch(customerDetailProvider(customerId));
     final archived = customerAsync.value?.isArchived;
     final unitsAsync = ref.watch(roUnitsByCustomerProvider(customerId));

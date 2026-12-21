@@ -14,6 +14,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../customers/models/customer_model.dart';
 import '../../customers/providers/customers_provider.dart';
 import '../../jobs/models/job_model.dart';
+import '../../jobs/providers/jobs_provider.dart';
 import '../models/invoice_model.dart';
 import '../providers/billing_provider.dart';
 
@@ -235,6 +236,11 @@ class _CreateInvoiceScreenState extends ConsumerState<CreateInvoiceScreen> {
 
       ref.invalidate(invoiceListProvider);
       ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(customerDetailProvider(_selectedCustomerId!));
+      if (_selectedJobId != null) {
+        ref.invalidate(jobsListProvider);
+        ref.invalidate(jobDetailProvider(_selectedJobId!));
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

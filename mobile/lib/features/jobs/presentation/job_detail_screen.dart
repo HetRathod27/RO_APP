@@ -327,8 +327,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final jobAsync = ref.watch(jobDetailProvider(widget.jobId));
-    final authState = ref.watch(authProvider);
-    final isOwner = authState.isOwner;
+    final isOwner = ref.watch(authProvider.select((s) => s.isOwner));
 
     return Scaffold(
       backgroundColor: AppColors.background,

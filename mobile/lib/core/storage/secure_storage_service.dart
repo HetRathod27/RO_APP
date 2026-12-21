@@ -5,6 +5,8 @@ class StorageService {
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(resetOnError: true),
   );
+  static String? _cachedAccessToken;
+  static String? _cachedLanguage;
 
   static const _keyAccessToken = 'auth_access_token';
   static const _keyRefreshToken = 'auth_refresh_token';
@@ -22,12 +24,17 @@ class StorageService {
     required String accessToken,
     required String refreshToken,
   }) async {
+    _cachedAccessToken = accessToken;
     await _storage.write(key: _keyAccessToken, value: accessToken);
     await _storage.write(key: _keyRefreshToken, value: refreshToken);
   }
 
   static Future<String?> getAccessToken() async {
-    return await _storage.read(key: _keyAccessToken);
+    final cached = _cachedAccessToken;
+    if (cached != null) return cached;
+    final stored = await _storage.read(key: _keyAccessToken);
+    _cachedAccessToken = stored;
+    return stored;
   }
 
   static Future<String?> getRefreshToken() async {
@@ -69,11 +76,16 @@ class StorageService {
   }
 
   static Future<String?> getLanguage() async {
+    final cached = _cachedLanguage;
+    if (cached != null) return cached;
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_keyLanguage) ?? 'en';
+    final lang = prefs.getString(_keyLanguage) ?? 'en';
+    _cachedLanguage = lang;
+    return lang;
   }
 
   static Future<void> setLanguage(String lang) async {
+    _cachedLanguage = lang;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyLanguage, lang);
   }
@@ -89,6 +101,7 @@ class StorageService {
   }
 
   static Future<void> clearSession() async {
+    _cachedAccessToken = null;
     await _storage.delete(key: _keyAccessToken);
     await _storage.delete(key: _keyRefreshToken);
     final prefs = await SharedPreferences.getInstance();
@@ -100,4 +113,3 @@ class StorageService {
     await prefs.remove(_keyBusinessName);
   }
 }
-

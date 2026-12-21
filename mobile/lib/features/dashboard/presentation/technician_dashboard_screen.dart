@@ -15,8 +15,7 @@ class TechnicianDashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authState = ref.watch(authProvider);
-    final user = authState.user;
+    final user = ref.watch(authProvider.select((s) => s.user));
 
     final gu = Localizations.localeOf(context).languageCode == 'gu';
     final work = ref.watch(assignedVisitsProvider);

@@ -113,6 +113,8 @@ class _RecordIncomeDialogState extends ConsumerState<RecordIncomeDialog> {
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(invoiceListProvider);
       ref.invalidate(jobsListProvider);
+      ref.invalidate(jobDetailProvider(_jobId!));
+      ref.invalidate(customerDetailProvider(_customerId!));
       Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {

@@ -8,8 +8,11 @@ final techniciansRepositoryProvider = Provider<TechniciansRepository>((ref) {
   return TechniciansRepository(apiClient: apiClient);
 });
 
-final techniciansListProvider = FutureProvider.autoDispose<List<TechnicianModel>>((ref) async {
-  final repository = ref.watch(techniciansRepositoryProvider);
-  return repository.getTechnicians();
-});
-
+final techniciansListProvider =
+    FutureProvider.autoDispose<List<TechnicianModel>>((ref) async {
+      ref.watch(
+        authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+      );
+      final repository = ref.watch(techniciansRepositoryProvider);
+      return repository.getTechnicians();
+    });

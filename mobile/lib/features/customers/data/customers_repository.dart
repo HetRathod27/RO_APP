@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
 import '../models/customer_model.dart';
@@ -12,6 +13,7 @@ class CustomersRepository {
     bool isArchived = false,
     int? page,
     int limit = 100,
+    CancelToken? cancelToken,
   }) async {
     final rawList = await apiClient.pages(
       ApiEndpoints.customers,
@@ -21,6 +23,7 @@ class CustomersRepository {
         if (page != null) 'page': page,
         'limit': limit,
       },
+      cancelToken: cancelToken,
     );
 
     return rawList

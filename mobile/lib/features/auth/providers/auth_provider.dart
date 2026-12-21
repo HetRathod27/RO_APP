@@ -67,13 +67,17 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<void> restoreSession() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
-      final token = await StorageService.getAccessToken();
+      final restored = await Future.wait<dynamic>([
+        StorageService.getAccessToken(),
+        StorageService.getUserProfile(),
+      ]);
+      final token = restored[0] as String?;
       if (token == null) {
         state = const AuthState(isAuthenticated: false);
         return;
       }
 
-      final profile = await StorageService.getUserProfile();
+      final profile = restored[1] as Map<String, String?>;
       if (profile['id'] != null && profile['email'] != null) {
         final user = UserModel(
           id: profile['id']!,

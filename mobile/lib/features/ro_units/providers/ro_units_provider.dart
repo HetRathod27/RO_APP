@@ -8,13 +8,20 @@ final roUnitsRepositoryProvider = Provider<ROUnitsRepository>((ref) {
   return ROUnitsRepository(apiClient: apiClient);
 });
 
-final roUnitsByCustomerProvider = FutureProvider.autoDispose.family<List<ROUnitModel>, String>((ref, customerId) async {
-  final repository = ref.watch(roUnitsRepositoryProvider);
-  return repository.getROUnits(customerId: customerId);
-});
+final roUnitsByCustomerProvider = FutureProvider.autoDispose
+    .family<List<ROUnitModel>, String>((ref, customerId) async {
+      ref.watch(
+        authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+      );
+      final repository = ref.watch(roUnitsRepositoryProvider);
+      return repository.getROUnits(customerId: customerId);
+    });
 
-final roUnitDetailProvider = FutureProvider.autoDispose.family<ROUnitModel, String>((ref, unitId) async {
-  final repository = ref.watch(roUnitsRepositoryProvider);
-  return repository.getROUnitById(unitId);
-});
-
+final roUnitDetailProvider = FutureProvider.autoDispose
+    .family<ROUnitModel, String>((ref, unitId) async {
+      ref.watch(
+        authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
+      );
+      final repository = ref.watch(roUnitsRepositoryProvider);
+      return repository.getROUnitById(unitId);
+    });

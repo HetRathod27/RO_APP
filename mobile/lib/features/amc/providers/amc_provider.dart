@@ -18,6 +18,14 @@ final amcFilterProvider = NotifierProvider<AMCFilterNotifier, String?>(
   () => AMCFilterNotifier(),
 );
 
+final coverageProvider = FutureProvider.autoDispose
+    .family<List<AMCModel>, String>((ref, customerId) {
+      ref.watch(authProvider.select((s) => s.user?.businessId));
+      return ref
+          .watch(amcRepositoryProvider)
+          .getContracts(customerId: customerId, status: 'ACTIVE');
+    });
+
 final amcListProvider = FutureProvider.autoDispose<List<AMCModel>>((ref) async {
   ref.watch(
     authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
@@ -37,6 +45,10 @@ final amcListProvider = FutureProvider.autoDispose<List<AMCModel>>((ref) async {
       final endDay = indiaDay(c.endDate);
       return !endDay.isBefore(today) && endDay.isBefore(cutoff);
     }).toList();
+  }
+  if (filter == 'EXPIRED' || filter == 'ACTIVE') {
+    final rows = await repository.getContracts();
+    return rows.where((row) => row.status == filter).toList();
   }
   return repository.getContracts(status: filter);
 });

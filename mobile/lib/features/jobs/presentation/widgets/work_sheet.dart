@@ -15,6 +15,7 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
   final changes = <String, String>{};
   final selected = <String>{};
   String notes = '';
+  String diagnosis = '', repair = '';
   late Future<List> catalogue = load();
   Future<List> load() async {
     final category = widget.job.category;
@@ -41,6 +42,21 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
             context.tr('work_done'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
+          if (job.kind == 'REPAIR') ...[
+            Text(job.description),
+            TextField(
+              decoration: InputDecoration(
+                labelText: gu ? 'ખામીનું કારણ' : 'Identified problem',
+              ),
+              onChanged: (value) => diagnosis = value,
+            ),
+            TextField(
+              decoration: InputDecoration(
+                labelText: gu ? 'કરેલું સમારકામ' : 'Repair work',
+              ),
+              onChanged: (value) => repair = value,
+            ),
+          ],
           FutureBuilder<List>(
             future: catalogue,
             builder: (context, snapshot) {
@@ -109,7 +125,13 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => Navigator.pop(context, <String, dynamic>{
-              'completionNotes': notes.trim(),
+              'completionNotes': [
+                if (diagnosis.trim().isNotEmpty)
+                  "${gu ? 'ખામી' : 'Problem'}: ${diagnosis.trim()}",
+                if (repair.trim().isNotEmpty)
+                  "${gu ? 'સમારકામ' : 'Repair'}: ${repair.trim()}",
+                if (notes.trim().isNotEmpty) notes.trim(),
+              ].join('\n'),
               'activityIds': selected.toList(),
               'components': [
                 for (final e in changes.entries)

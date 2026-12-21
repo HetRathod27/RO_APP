@@ -11,6 +11,8 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../customers/providers/customers_provider.dart';
 import '../providers/reminders_provider.dart';
+import '../models/reminder_model.dart';
+import '../../ro_units/providers/ro_units_provider.dart';
 
 class CreateReminderScreen extends ConsumerStatefulWidget {
   final String? initialCustomerId;
@@ -32,9 +34,10 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  DateTime _dueDate = DateTime.now().add(const Duration(days: 1));
+  DateTime _dueDate = DateFormatter.indiaNow().add(const Duration(days: 1));
   TimeOfDay _dueTime = const TimeOfDay(hour: 10, minute: 0);
-  String? _selectedCustomerId;
+  String? _selectedCustomerId, _productId, _addressId, _jobId;
+  String _category = 'GENERAL';
   bool _isLoading = false;
 
   @override
@@ -54,8 +57,8 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _dueDate,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 730)),
+      firstDate: DateFormatter.indiaNow().subtract(const Duration(days: 1)),
+      lastDate: DateFormatter.indiaNow().add(const Duration(days: 730)),
     );
     if (picked != null) {
       setState(() => _dueDate = picked);
@@ -73,7 +76,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
   }
 
   DateTime get _combinedDueDateTime {
-    return DateTime(
+    return DateFormatter.fromIndia(
       _dueDate.year,
       _dueDate.month,
       _dueDate.day,
@@ -83,6 +86,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
   }
 
   Future<void> _submitReminder() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -96,9 +100,13 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
             : _descriptionController.text.trim(),
         dueDate: _combinedDueDateTime,
         customerId: _selectedCustomerId,
-        serviceJobId: widget.initialServiceJobId,
+        serviceJobId: widget.initialServiceJobId ?? _jobId,
+        category: _category,
+        productId: _productId,
+        addressId: _addressId,
       );
 
+      if (!mounted) return;
       ref.invalidate(reminderListProvider);
       ref.invalidate(dashboardSummaryProvider);
 
@@ -109,7 +117,11 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
             backgroundColor: AppColors.success,
           ),
         );
-        context.pop();
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/reminders');
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -128,7 +140,8 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalization.of(context);
-    final customersAsync = ref.watch(customerListProvider);
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    final customersAsync = ref.watch(customerPickerProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(loc.translate('create_reminder'))),
@@ -141,6 +154,23 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: _category,
+                    decoration: InputDecoration(
+                      labelText: gu ? 'પ્રકાર' : 'Reminder type',
+                    ),
+                    items: [
+                      for (final key in ReminderModel.categories.keys)
+                        DropdownMenuItem(
+                          value: key,
+                          child: Text(ReminderModel.label(key, gu)),
+                        ),
+                    ],
+                    onChanged: (key) {
+                      if (key != null) _category = key;
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   AppTextField(
                     controller: _titleController,
                     label: '${loc.translate('reminder_title')} *',
@@ -181,7 +211,7 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                         child: OutlinedButton.icon(
                           onPressed: _pickDate,
                           icon: const Icon(Icons.calendar_today, size: 18),
-                          label: Text(DateFormatter.formatDate(_dueDate)),
+                          label: Text(DateFormatter.calendarDate(_dueDate)),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -215,7 +245,8 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                   customersAsync.when(
                     data: (customers) {
                       return DropdownButtonFormField<String>(
-                        value: _selectedCustomerId,
+                        isExpanded: true,
+                        initialValue: _selectedCustomerId,
                         decoration: InputDecoration(
                           hintText: 'None / General Reminder',
                           border: OutlineInputBorder(
@@ -236,7 +267,12 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                           }),
                         ],
                         onChanged: (val) {
-                          setState(() => _selectedCustomerId = val);
+                          setState(() {
+                            _selectedCustomerId = val;
+                            _productId = null;
+                            _addressId = null;
+                            _jobId = null;
+                          });
                         },
                       );
                     },
@@ -252,6 +288,113 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
             ),
             const SizedBox(height: 24),
 
+            if (_selectedCustomerId != null &&
+                widget.initialServiceJobId == null) ...[
+              ref
+                  .watch(customerDetailProvider(_selectedCustomerId!))
+                  .when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (_, __) => TextButton(
+                      onPressed: () => ref.invalidate(
+                        customerDetailProvider(_selectedCustomerId!),
+                      ),
+                      child: Text(loc.translate('ui_retry')),
+                    ),
+                    data: (customer) => Column(
+                      children: [
+                        if (customer.sites.isNotEmpty &&
+                            _productId == null &&
+                            _jobId == null)
+                          DropdownButtonFormField<String>(
+                            key: ValueKey('site-$_selectedCustomerId'),
+                            isExpanded: true,
+                            initialValue: _addressId,
+                            decoration: InputDecoration(
+                              labelText: gu ? 'સરનામું' : 'Address',
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: null,
+                                child: Text(loc.translate('optional')),
+                              ),
+                              for (final site in customer.sites)
+                                DropdownMenuItem(
+                                  value: site['id'] as String,
+                                  child: Text(
+                                    [
+                                      site['label'],
+                                      site['lines'],
+                                      site['city'],
+                                    ].whereType<String>().join(', '),
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => _addressId = v),
+                          ),
+                        if (customer.history.isNotEmpty &&
+                            _addressId == null &&
+                            _productId == null)
+                          DropdownButtonFormField<String>(
+                            key: ValueKey('visit-$_selectedCustomerId'),
+                            isExpanded: true,
+                            initialValue: _jobId,
+                            decoration: InputDecoration(
+                              labelText: gu ? 'મુલાકાત' : 'Visit',
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: null,
+                                child: Text(loc.translate('optional')),
+                              ),
+                              for (final visit in customer.history)
+                                DropdownMenuItem(
+                                  value: visit.id,
+                                  child: Text(
+                                    '${visit.hasSchedule ? DateFormatter.formatShortDate(visit.scheduledAt) : ''} ${visit.description}',
+                                  ),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => _jobId = v),
+                          ),
+                      ],
+                    ),
+                  ),
+              if (_addressId == null && _jobId == null)
+                ref
+                    .watch(roUnitsByCustomerProvider(_selectedCustomerId!))
+                    .when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (_, __) => TextButton(
+                        onPressed: () => ref.invalidate(
+                          roUnitsByCustomerProvider(_selectedCustomerId!),
+                        ),
+                        child: Text(loc.translate('ui_retry')),
+                      ),
+                      data: (units) => units.isEmpty
+                          ? const SizedBox.shrink()
+                          : DropdownButtonFormField<String>(
+                              key: ValueKey('product-$_selectedCustomerId'),
+                              isExpanded: true,
+                              initialValue: _productId,
+                              decoration: InputDecoration(
+                                labelText: gu ? 'ઉત્પાદન' : 'Product',
+                              ),
+                              items: [
+                                DropdownMenuItem(
+                                  value: null,
+                                  child: Text(loc.translate('optional')),
+                                ),
+                                for (final unit in units)
+                                  DropdownMenuItem(
+                                    value: unit.id,
+                                    child: Text(unit.displayName),
+                                  ),
+                              ],
+                              onChanged: (v) => setState(() => _productId = v),
+                            ),
+                    ),
+              const SizedBox(height: 16),
+            ],
             AppButton(
               text: loc.translate('save'),
               isLoading: _isLoading,

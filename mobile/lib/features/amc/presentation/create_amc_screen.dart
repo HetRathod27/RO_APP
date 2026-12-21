@@ -30,8 +30,8 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
 
   String? _selectedCustomerId;
   String? _unit;
-  DateTime _startDate = DateTime.now();
-  DateTime _endDate = DateTime.now().add(const Duration(days: 365));
+  DateTime _startDate = DateFormatter.indiaNow();
+  DateTime _endDate = DateFormatter.indiaNow().add(const Duration(days: 365));
   bool _isLoading = false;
 
   @override
@@ -53,7 +53,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
       context: context,
       initialDate: _startDate,
       firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      lastDate: DateFormatter.indiaNow().add(const Duration(days: 365)),
     );
     if (picked != null) {
       setState(() {
@@ -67,7 +67,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _endDate,
-      firstDate: _startDate,
+      firstDate: _startDate.add(const Duration(days: 1)),
       lastDate: _startDate.add(const Duration(days: 730)),
     );
     if (picked != null) {
@@ -76,6 +76,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCustomerId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -111,10 +112,16 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
       );
 
       await ref.read(amcRepositoryProvider).createContract(contract);
+      if (!mounted) return;
       ref.invalidate(amcListProvider);
       ref.invalidate(dashboardSummaryProvider);
 
-      if (mounted) context.pop();
+      if (!mounted) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/amc');
+      }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -209,7 +216,10 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                             DropdownMenuItem(
                               value: u.id,
                               child: Text(
-                                '${u.brand} ${u.model ?? ""} · ${u.serialNumber ?? u.id.split('-').first}',
+                                [u.displayName, u.siteAddress, u.serialNumber]
+                                    .whereType<String>()
+                                    .where((s) => s.isNotEmpty)
+                                    .join(' · '),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -252,7 +262,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  DateFormatter.formatDate(_startDate),
+                                  DateFormatter.calendarDate(_startDate),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -300,7 +310,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  DateFormatter.formatDate(_endDate),
+                                  DateFormatter.calendarDate(_endDate),
                                   style: const TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
@@ -340,6 +350,16 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
 
               AppTextField(
                 controller: _amountController,
+                validator: (value) {
+                  final amount = value?.trim() ?? '';
+                  if (amount.isEmpty) return null;
+                  if (!RegExp(r'^\d{1,13}(\.\d{1,2})?$').hasMatch(amount)) {
+                    return Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'ઉદાહરણ 2500.50'
+                        : 'Enter an amount such as 2500.50';
+                  }
+                  return null;
+                },
                 label: context.tr('ui_contract_fee_inr_optional'),
                 hint: 'e.g. 2500',
                 keyboardType: const TextInputType.numberWithOptions(

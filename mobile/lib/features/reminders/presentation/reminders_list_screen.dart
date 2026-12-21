@@ -56,6 +56,30 @@ class RemindersListScreen extends ConsumerWidget {
                 _buildFilterChip(
                   context,
                   ref,
+                  'TODAY',
+                  gu ? 'આજે' : 'Today',
+                  selectedStatus == 'TODAY',
+                ),
+                const SizedBox(width: 8),
+                _buildFilterChip(
+                  context,
+                  ref,
+                  'UPCOMING',
+                  gu ? 'આગામી' : 'Upcoming',
+                  selectedStatus == 'UPCOMING',
+                ),
+                const SizedBox(width: 8),
+                _buildFilterChip(
+                  context,
+                  ref,
+                  'OVERDUE',
+                  gu ? 'મુદત વીતી' : 'Overdue',
+                  selectedStatus == 'OVERDUE',
+                ),
+                const SizedBox(width: 8),
+                _buildFilterChip(
+                  context,
+                  ref,
                   'PENDING',
                   loc.translate('pending'),
                   selectedStatus == 'PENDING',
@@ -167,11 +191,25 @@ class _ReminderCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    Future<void> save({String? status, DateTime? due}) async {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    Future<void> save({
+      String? status,
+      DateTime? due,
+      String? title,
+      String? notes,
+      String? category,
+    }) async {
       try {
         await ref
             .read(remindersRepositoryProvider)
-            .updateReminder(reminder.id, status: status, dueDate: due);
+            .updateReminder(
+              reminder.id,
+              status: status,
+              dueDate: due,
+              title: title,
+              description: notes,
+              category: category,
+            );
         if (!context.mounted) return;
         ref.invalidate(reminderListProvider);
         ref.invalidate(dashboardSummaryProvider);
@@ -192,6 +230,79 @@ class _ReminderCard extends ConsumerWidget {
 
     final loc = AppLocalization.of(context);
     final isOverdue = reminder.isOverdue;
+    Future<void> edit() async {
+      var title = reminder.title,
+          notes = reminder.description ?? '',
+          category = reminder.category;
+      final form = GlobalKey<FormState>();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(gu ? 'યાદ અપાવવાની વિગત બદલો' : 'Edit reminder'),
+          content: SingleChildScrollView(
+            child: Form(
+              key: form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    isExpanded: true,
+                    items: [
+                      for (final key in ReminderModel.categories.keys)
+                        DropdownMenuItem(
+                          value: key,
+                          child: Text(ReminderModel.label(key, gu)),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) category = v;
+                    },
+                  ),
+                  TextFormField(
+                    initialValue: title,
+                    decoration: InputDecoration(
+                      labelText: loc.translate('reminder_title'),
+                    ),
+                    onChanged: (v) => title = v,
+                    validator: (v) => (v ?? '').trim().isEmpty
+                        ? (gu ? 'શીર્ષક લખો' : 'Enter a title')
+                        : null,
+                  ),
+                  TextFormField(
+                    initialValue: notes,
+                    decoration: InputDecoration(
+                      labelText: gu ? 'નોંધ' : 'Notes',
+                    ),
+                    onChanged: (v) => notes = v,
+                    maxLines: 3,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (form.currentState!.validate()) Navigator.pop(ctx, true);
+              },
+              child: Text(loc.translate('save')),
+            ),
+          ],
+        ),
+      );
+      if (ok == true && context.mounted) {
+        await save(
+          title: title.trim(),
+          notes: notes.trim(),
+          category: category,
+        );
+      }
+    }
 
     return AppCard(
       child: Column(
@@ -227,6 +338,10 @@ class _ReminderCard extends ConsumerWidget {
                                 : AppColors.warning)),
               ),
             ],
+          ),
+          Text(
+            ReminderModel.label(reminder.category, gu),
+            style: Theme.of(context).textTheme.labelMedium,
           ),
           if (reminder.description != null &&
               reminder.description!.isNotEmpty) ...[
@@ -265,28 +380,32 @@ class _ReminderCard extends ConsumerWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 IconButton(
+                  tooltip: gu ? 'ફેરફાર' : 'Edit reminder',
+                  onPressed: edit,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton(
                   tooltip: Localizations.localeOf(context).languageCode == 'gu'
                       ? 'તારીખ બદલો'
                       : 'Reschedule',
                   icon: const Icon(Icons.edit_calendar_outlined),
                   onPressed: () async {
-                    final now = DateTime.now();
+                    final now = DateFormatter.indiaNow();
+                    final localDue = DateFormatter.indiaTime(reminder.dueDate);
                     final day = await showDatePicker(
                       context: context,
-                      initialDate: reminder.dueDate.isBefore(now)
-                          ? now
-                          : reminder.dueDate,
+                      initialDate: localDue.isBefore(now) ? now : localDue,
                       firstDate: DateUtils.dateOnly(now),
                       lastDate: DateTime(2100),
                     );
                     if (day == null || !context.mounted) return;
                     final time = await showTimePicker(
                       context: context,
-                      initialTime: TimeOfDay.fromDateTime(reminder.dueDate),
+                      initialTime: TimeOfDay.fromDateTime(localDue),
                     );
                     if (time == null || !context.mounted) return;
                     await save(
-                      due: DateTime(
+                      due: DateFormatter.fromIndia(
                         day.year,
                         day.month,
                         day.day,

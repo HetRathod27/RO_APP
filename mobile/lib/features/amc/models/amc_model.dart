@@ -12,6 +12,7 @@ class AMCModel {
   final String? customerName;
   final String? customerPhone;
   final String? unitBrand;
+  final List<Map> visits;
 
   AMCModel({
     required this.id,
@@ -27,6 +28,7 @@ class AMCModel {
     this.customerName,
     this.customerPhone,
     this.unitBrand,
+    this.visits = const [],
   });
 
   int get remainingVisits => totalVisitsAllowed - visitsUsed;
@@ -42,7 +44,11 @@ class AMCModel {
 
     String? uBrand;
     if (json['roUnit'] is Map) {
-      uBrand = json['roUnit']['brand']?.toString();
+      uBrand = [
+        json['roUnit']['brand'],
+        json['roUnit']['model'],
+        json['roUnit']['serialNumber'],
+      ].whereType<String>().join(' ');
     }
 
     final end = DateTime.tryParse(json['endDate']?.toString() ?? '');
@@ -72,6 +78,7 @@ class AMCModel {
       customerName: cName,
       customerPhone: cPhone,
       unitBrand: uBrand,
+      visits: (json['serviceJobs'] as List? ?? []).whereType<Map>().toList(),
     );
   }
 

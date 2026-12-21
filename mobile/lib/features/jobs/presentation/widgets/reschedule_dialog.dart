@@ -14,7 +14,8 @@ class RescheduleDialog extends StatefulWidget {
   }) async {
     return showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => RescheduleDialog(currentScheduledAt: currentScheduledAt),
+      builder: (context) =>
+          RescheduleDialog(currentScheduledAt: currentScheduledAt),
     );
   }
 
@@ -31,7 +32,12 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
   @override
   void initState() {
     super.initState();
-    _newDate = widget.currentScheduledAt.add(const Duration(days: 1));
+    final current = DateFormatter.indiaTime(widget.currentScheduledAt);
+    final now = DateFormatter.indiaNow();
+    _newDate = (current.isBefore(now) ? now : current).add(
+      const Duration(days: 1),
+    );
+    _newTime = TimeOfDay.fromDateTime(current);
   }
 
   @override
@@ -44,8 +50,8 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _newDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 90)),
+      firstDate: DateFormatter.indiaNow(),
+      lastDate: _newDate.add(const Duration(days: 365)),
     );
     if (picked != null) {
       setState(() => _newDate = picked);
@@ -66,7 +72,10 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Reschedule Service Job', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+      title: const Text(
+        'Reschedule Service Job',
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -75,7 +84,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Select new appointment date and time. Job will return to SCHEDULED status.',
+                'Choose the new time in India. Assign a technician again after rescheduling.',
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               ),
               const SizedBox(height: 16),
@@ -85,7 +94,10 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
                 onTap: _pickDate,
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     border: Border.all(color: AppColors.border),
@@ -94,8 +106,15 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(DateFormatter.formatDate(_newDate), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      const Icon(Icons.calendar_today_rounded, size: 16, color: AppColors.primary),
+                      Text(
+                        DateFormatter.calendarDate(_newDate),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const Icon(
+                        Icons.calendar_today_rounded,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
                     ],
                   ),
                 ),
@@ -107,7 +126,10 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
                 onTap: _pickTime,
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surface,
                     border: Border.all(color: AppColors.border),
@@ -116,8 +138,15 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(_newTime.format(context), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      const Icon(Icons.access_time_rounded, size: 16, color: AppColors.primary),
+                      Text(
+                        _newTime.format(context),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const Icon(
+                        Icons.access_time_rounded,
+                        size: 16,
+                        color: AppColors.primary,
+                      ),
                     ],
                   ),
                 ),
@@ -127,10 +156,13 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
               AppTextField(
                 controller: _reasonController,
                 label: 'Reason for Rescheduling *',
-                hint: 'Customer requested evening slot, technician delayed, etc.',
+                hint:
+                    'Customer requested evening slot, technician delayed, etc.',
                 maxLines: 2,
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Reason is mandatory';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Reason is mandatory';
+                  }
                   return null;
                 },
               ),
@@ -141,18 +173,23 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(null),
-          child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
             elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
           onPressed: () {
             if (_formKey.currentState!.validate()) {
-              final finalDateTime = DateTime(
+              final finalDateTime = DateFormatter.fromIndia(
                 _newDate.year,
                 _newDate.month,
                 _newDate.day,
@@ -171,4 +208,3 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
     );
   }
 }
-

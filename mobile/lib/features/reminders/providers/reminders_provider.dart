@@ -27,15 +27,10 @@ final reminderListProvider = FutureProvider.autoDispose<List<ReminderModel>>((
   );
   final repository = ref.watch(remindersRepositoryProvider);
   final status = ref.watch(reminderFilterStatusProvider);
-  if (status == 'DUE') {
+  if (const {'DUE', 'TODAY', 'UPCOMING', 'OVERDUE'}.contains(status)) {
     final pending = await repository.getReminders(status: 'PENDING');
-    DateTime indiaDay(DateTime value) {
-      final d = value.toUtc().add(const Duration(minutes: 330));
-      return DateTime.utc(d.year, d.month, d.day);
-    }
-
-    final today = indiaDay(DateTime.now());
-    return pending.where((r) => !indiaDay(r.dueDate).isAfter(today)).toList();
+    final now = DateTime.now();
+    return pending.where((item) => item.matchesDay(status!, now)).toList();
   }
   return repository.getReminders(status: status);
 });

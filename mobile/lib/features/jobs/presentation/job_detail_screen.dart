@@ -696,6 +696,25 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   ),
                   const SizedBox(height: 10),
 
+                  if (isOwner &&
+                      (job.status == 'SCHEDULED' || job.status == 'ASSIGNED'))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.edit_calendar_outlined),
+                      onPressed: _isActionLoading
+                          ? null
+                          : () => _handleOwnerReschedule(
+                              job.hasSchedule
+                                  ? job.scheduledAt
+                                  : DateTime.now(),
+                            ),
+                      label: Text(
+                        Localizations.localeOf(context).languageCode == 'gu'
+                            ? 'મુલાકાતનો સમય નક્કી કરો'
+                            : job.hasSchedule
+                            ? 'Reschedule visit'
+                            : 'Schedule visit',
+                      ),
+                    ),
                   // If SCHEDULED
                   if (job.status == 'SCHEDULED') ...[
                     if (isOwner)
@@ -990,6 +1009,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                                         fontSize: 13,
                                       ),
                                     ),
+                                    if (sh.actor != null) Text(sh.actor!),
                                     if (sh.reason != null &&
                                         sh.reason!.isNotEmpty)
                                       Text(
@@ -1035,8 +1055,9 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (sch.actor != null) Text(sch.actor!),
                               Text(
-                                '${DateFormatter.formatDateTime(sch.previousScheduledAt)} – ${DateFormatter.formatDateTime(sch.newScheduledAt)}',
+                                '${sch.previousScheduledAt == null ? (Localizations.localeOf(context).languageCode == 'gu' ? 'સમય નક્કી નથી' : 'Unscheduled') : DateFormatter.formatDateTime(sch.previousScheduledAt)} – ${DateFormatter.formatDateTime(sch.newScheduledAt)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,

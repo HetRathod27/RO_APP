@@ -86,6 +86,7 @@ class AMCDetailScreen extends ConsumerWidget {
                             fontSize: 13,
                           ),
                         ),
+                      if (amc.unitBrand != null) Text(amc.unitBrand!),
                       const Divider(height: 24),
                       _RowItem(
                         label: context.tr('ui_contract_period'),
@@ -120,21 +121,54 @@ class AMCDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
 
-                if (amc.isActive) ...[
-                  AppButton(
-                    text: context.tr('ui_schedule_amc_visit_for_customer'),
-                    icon: Icons.calendar_today_rounded,
-                    onPressed: () => context.push(
-                      Uri(
-                        path: '/jobs/create',
-                        queryParameters: {
-                          'customerId': amc.customerId,
-                          'amcContractId': amc.id,
-                          if (amc.roUnitId != null) 'roUnitId': amc.roUnitId!,
-                        },
-                      ).toString(),
-                    ),
+                if (amc.visits.isNotEmpty) ...[
+                  Text(
+                    Localizations.localeOf(context).languageCode == 'gu'
+                        ? 'કરારની મુલાકાતો'
+                        : 'Contract visits',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  for (final visit in amc.visits)
+                    ListTile(
+                      title: Text(
+                        context.tr(visit['serviceType'] ?? 'SERVICE'),
+                      ),
+                      subtitle: Text(
+                        visit['scheduledAt'] == null
+                            ? (Localizations.localeOf(context).languageCode ==
+                                      'gu'
+                                  ? 'સમય નક્કી નથી'
+                                  : 'Unscheduled')
+                            : DateFormatter.formatDateTime(
+                                visit['scheduledAt'],
+                              ),
+                      ),
+                      trailing: StatusBadge.fromJobStatus(visit['status']),
+                      onTap: () => context.push('/jobs/${visit['id']}'),
+                    ),
+                ],
+                if (amc.isActive) ...[
+                  if (amc.remainingVisits <= 0)
+                    Text(
+                      Localizations.localeOf(context).languageCode == 'gu'
+                          ? 'મુલાકાતો બાકી નથી'
+                          : 'All visits used',
+                    )
+                  else
+                    AppButton(
+                      text: context.tr('ui_schedule_amc_visit_for_customer'),
+                      icon: Icons.calendar_today_rounded,
+                      onPressed: () => context.push(
+                        Uri(
+                          path: '/jobs/create',
+                          queryParameters: {
+                            'customerId': amc.customerId,
+                            'amcContractId': amc.id,
+                            if (amc.roUnitId != null) 'roUnitId': amc.roUnitId!,
+                          },
+                        ).toString(),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   AppButton(
                     text: context.tr('ui_cancel_amc_contract'),

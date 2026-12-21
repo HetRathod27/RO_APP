@@ -227,7 +227,7 @@ class JobModel {
       if (roUnitId != null && roUnitId!.isNotEmpty) 'roUnitId': roUnitId,
       'issueDescription': description,
       'serviceType': kind,
-      'scheduledAt': scheduledAt.toUtc().toIso8601String(),
+      if (hasSchedule) 'scheduledAt': scheduledAt.toUtc().toIso8601String(),
       if (amcCovered) 'amcCovered': true,
       if (amcCovered) 'amcContractId': amcContractId,
     };
@@ -267,6 +267,7 @@ class JobStatusHistoryModel {
   final String newStatus;
   final String? reason;
   final DateTime changedAt;
+  final String? actor;
 
   JobStatusHistoryModel({
     required this.id,
@@ -274,6 +275,7 @@ class JobStatusHistoryModel {
     required this.newStatus,
     this.reason,
     required this.changedAt,
+    this.actor,
   });
 
   factory JobStatusHistoryModel.fromJson(Map<String, dynamic> json) {
@@ -282,6 +284,7 @@ class JobStatusHistoryModel {
       previousStatus: json['previousStatus']?.toString() ?? '',
       newStatus: json['newStatus']?.toString() ?? '',
       reason: json['reason']?.toString(),
+      actor: json['changedByUser']?['name']?.toString(),
       changedAt:
           DateTime.tryParse(json['changedAt']?.toString() ?? '') ??
           DateTime.now(),
@@ -291,10 +294,11 @@ class JobStatusHistoryModel {
 
 class JobScheduleHistoryModel {
   final String id;
-  final DateTime previousScheduledAt;
+  final DateTime? previousScheduledAt;
   final DateTime newScheduledAt;
   final String reason;
   final DateTime changedAt;
+  final String? actor;
 
   JobScheduleHistoryModel({
     required this.id,
@@ -302,22 +306,22 @@ class JobScheduleHistoryModel {
     required this.newScheduledAt,
     required this.reason,
     required this.changedAt,
+    this.actor,
   });
 
   factory JobScheduleHistoryModel.fromJson(Map<String, dynamic> json) {
     return JobScheduleHistoryModel(
       id: json['id']?.toString() ?? '',
-      previousScheduledAt:
-          DateTime.tryParse(
-            json['previousScheduledAt']?.toString() ?? '',
-          )?.toLocal() ??
-          DateTime.now(),
+      previousScheduledAt: DateTime.tryParse(
+        json['previousScheduledAt']?.toString() ?? '',
+      )?.toLocal(),
       newScheduledAt:
           DateTime.tryParse(
             json['newScheduledAt']?.toString() ?? '',
           )?.toLocal() ??
           DateTime.now(),
       reason: json['reason']?.toString() ?? '',
+      actor: json['changedByUser']?['name']?.toString(),
       changedAt:
           DateTime.tryParse(json['changedAt']?.toString() ?? '') ??
           DateTime.now(),

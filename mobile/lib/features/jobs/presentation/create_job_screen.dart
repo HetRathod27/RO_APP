@@ -35,8 +35,11 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   String? _selectedCustomerId;
   String kind = 'SERVICE';
   String? _selectedUnitId;
-  DateTime _scheduledDate = DateTime.now().add(const Duration(hours: 2));
+  DateTime _scheduledDate = DateFormatter.indiaNow().add(
+    const Duration(hours: 2),
+  );
   late TimeOfDay _scheduledTime = TimeOfDay.fromDateTime(_scheduledDate);
+  bool _scheduled = true;
   String? _contractId;
 
   bool _isLoading = false;
@@ -59,11 +62,14 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _scheduledDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 90)),
+      firstDate: DateFormatter.indiaNow(),
+      lastDate: DateFormatter.indiaNow().add(const Duration(days: 90)),
     );
     if (picked != null) {
-      setState(() => _scheduledDate = picked);
+      setState(() {
+        _scheduledDate = picked;
+        _contractId = null;
+      });
     }
   }
 
@@ -79,10 +85,23 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
 
   Future<void> _submit() async {
     if (_isLoading ||
-        (_contractId != null && !ref.read(amcListProvider).hasValue)) {
+        (_contractId != null &&
+            !ref.read(coverageProvider(_selectedCustomerId ?? '')).hasValue)) {
       return;
     }
     if (!_formKey.currentState!.validate()) return;
+    if (kind == 'INSTALLATION' && _selectedUnitId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            Localizations.localeOf(context).languageCode == 'gu'
+                ? 'ઉત્પાદન પસંદ કરો'
+                : 'Select the product to install',
+          ),
+        ),
+      );
+      return;
+    }
     if (_selectedCustomerId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -95,7 +114,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final scheduledDateTime = DateTime(
+      final scheduledDateTime = DateFormatter.fromIndia(
         _scheduledDate.year,
         _scheduledDate.month,
         _scheduledDate.day,
@@ -112,6 +131,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
         priority: 'MEDIUM',
         description: _descriptionController.text.trim(),
         scheduledAt: scheduledDateTime,
+        hasSchedule: _scheduled,
         amcCovered: _contractId != null,
         amcContractId: _contractId,
       );
@@ -122,11 +142,20 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
       if (_selectedUnitId != null) {
         ref.invalidate(roUnitDetailProvider(_selectedUnitId!));
       }
+      if (_contractId != null) {
+        ref.invalidate(amcDetailProvider(_contractId!));
+        ref.invalidate(amcListProvider);
+      }
       ref.invalidate(jobsListProvider);
       ref.invalidate(assignedVisitsProvider);
       ref.invalidate(dashboardSummaryProvider);
 
-      if (mounted) context.pop();
+      if (!mounted) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/jobs');
+      }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -210,7 +239,13 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
               // RO Unit selection (if customer selected)
               if (_selectedCustomerId != null && unitsAsync != null) ...[
                 Text(
-                  context.tr('ui_ro_purifier_unit_optional'),
+                  Localizations.localeOf(context).languageCode == 'gu'
+                      ? (kind == 'INSTALLATION'
+                            ? 'ઉત્પાદન *'
+                            : 'ઉત્પાદન (વૈકલ્પિક)')
+                      : (kind == 'INSTALLATION'
+                            ? 'Product *'
+                            : 'Product (optional)'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
@@ -219,7 +254,9 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                   error: (e, _) => Text('Error: $e'),
                   data: (units) {
                     return DropdownButtonFormField<String>(
-                      value: _selectedUnitId,
+                      key: ValueKey(_selectedCustomerId),
+                      isExpanded: true,
+                      initialValue: _selectedUnitId,
                       decoration: const InputDecoration(
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 14,
@@ -238,7 +275,11 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                           return DropdownMenuItem(
                             value: u.id,
                             child: Text(
-                              '${u.brand} ${u.model ?? ""}'.trim(),
+                              [u.displayName, u.siteAddress, u.serialNumber]
+                                  .whereType<String>()
+                                  .where((s) => s.isNotEmpty)
+                                  .join(' · '),
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 14),
                             ),
                           );
@@ -270,101 +311,120 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Scheduled Date & Time
-              Text(
-                context.tr('ui_appointment_date_time'),
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  Localizations.localeOf(context).languageCode == 'gu'
+                      ? 'સમય નક્કી કરો'
+                      : 'Schedule a time (IST)',
+                ),
+                value: _scheduled,
+                onChanged: (v) => setState(() {
+                  _scheduled = v;
+                  _contractId = null;
+                }),
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: _pickDate,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              DateFormatter.formatDate(_scheduledDate),
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+              if (_scheduled) ...[
+                Text(
+                  context.tr('ui_appointment_date_time'),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickDate,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                DateFormatter.calendarDate(_scheduledDate),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            const Icon(
-                              Icons.calendar_today_outlined,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
-                          ],
+                              const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: InkWell(
-                      onTap: _pickTime,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 14,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              _scheduledTime.format(context),
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickTime,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _scheduledTime.format(context),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            const Icon(
-                              Icons.access_time_rounded,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
-                          ],
+                              const Icon(
+                                Icons.access_time_rounded,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               if (_selectedCustomerId != null)
                 ref
-                    .watch(amcListProvider)
+                    .watch(coverageProvider(_selectedCustomerId ?? ''))
                     .when(
                       loading: () => const LinearProgressIndicator(),
                       error: (_, __) => TextButton(
-                        onPressed: () => ref.invalidate(amcListProvider),
+                        onPressed: () => ref.invalidate(
+                          coverageProvider(_selectedCustomerId ?? ''),
+                        ),
                         child: const Text('Retry loading AMC'),
                       ),
                       data: (all) {
                         final gu =
                             Localizations.localeOf(context).languageCode ==
                             'gu';
-                        final date = DateUtils.dateOnly(_scheduledDate);
+                        final date = DateUtils.dateOnly(
+                          _scheduled
+                              ? _scheduledDate
+                              : DateFormatter.indiaNow(),
+                        );
                         final eligible = all
                             .where(
                               (a) =>

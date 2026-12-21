@@ -29,7 +29,9 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
       await ref
           .read(apiClientProvider)
           .post(
-            defaults
+            body.containsKey('ids')
+                ? '/catalogue/activities/order'
+                : defaults
                 ? '/catalogue/defaults'
                 : widget.models
                 ? path
@@ -208,7 +210,35 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                     return ListTile(
                       key: ValueKey(item['id']),
                       onTap: busy ? null : () => editRow(item),
-                      leading: const Icon(Icons.edit_outlined),
+                      leading: widget.models
+                          ? const Icon(Icons.edit_outlined)
+                          : PopupMenuButton<int>(
+                              tooltip: gu ? 'ક્રમ બદલો' : 'Change order',
+                              icon: const Icon(Icons.swap_vert),
+                              enabled: !busy && items.length > 1,
+                              itemBuilder: (_) => [
+                                if (i > 0)
+                                  PopupMenuItem(
+                                    value: -1,
+                                    child: Text(gu ? 'ઉપર ખસેડો' : 'Move up'),
+                                  ),
+                                if (i + 1 < items.length)
+                                  PopupMenuItem(
+                                    value: 1,
+                                    child: Text(
+                                      gu ? 'નીચે ખસેડો' : 'Move down',
+                                    ),
+                                  ),
+                              ],
+                              onSelected: (delta) {
+                                final ids = items
+                                    .map((row) => row['id'])
+                                    .toList();
+                                final id = ids.removeAt(i);
+                                ids.insert(i + delta, id);
+                                save({'category': category, 'ids': ids});
+                              },
+                            ),
                       title: Text(item['name']),
                       subtitle: widget.models
                           ? null

@@ -24,6 +24,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Requires } from '../common/decorators/roles.decorator';
 import { AuthenticatedUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { StorageService } from './storage.service';
+import { RequestLimitGuard } from '../common/guards/request-limit.guard';
 
 @Controller('products/:productId/photos')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
@@ -57,6 +58,7 @@ export class PhotosController {
     });
   }
   @Post(':uploadId')
+  @UseGuards(RequestLimitGuard)
   @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: 8000000, files: 1, fields: 0 } }))
   async upload(
     @CurrentUser() user: AuthenticatedUser,

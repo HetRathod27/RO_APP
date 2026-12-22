@@ -14,7 +14,10 @@ class TechniciansRepository {
         : (response is Map ? (response['items'] ?? response['data']) : null);
     if (rawList is List) {
       return rawList
-          .map((e) => TechnicianModel.fromJson(Map<String, dynamic>.from(e as Map)))
+          .map(
+            (e) =>
+                TechnicianModel.fromJson(Map<String, dynamic>.from(e as Map)),
+          )
           .toList();
     }
     return [];
@@ -51,4 +54,3 @@ class TechniciansRepository {
     return TechnicianModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 }
-

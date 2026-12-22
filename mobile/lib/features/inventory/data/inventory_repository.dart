@@ -36,10 +36,7 @@ class InventoryRepository {
   }
 
   Future<InventoryItemModel> createItem(InventoryItemModel item) async {
-    final response = await apiClient.post(
-      _path,
-      data: item.toJson(),
-    );
+    final response = await apiClient.post(_path, data: item.toJson());
     return InventoryItemModel.fromJson(
       Map<String, dynamic>.from(response as Map),
     );

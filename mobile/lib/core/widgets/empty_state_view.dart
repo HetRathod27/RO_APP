@@ -32,11 +32,7 @@ class EmptyStateView extends StatelessWidget {
                 color: AppColors.surfaceDim,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                size: 40,
-                color: AppColors.textSecondary,
-              ),
+              child: Icon(icon, size: 40, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             Text(
@@ -74,5 +70,3 @@ class EmptyStateView extends StatelessWidget {
     );
   }
 }
-
-

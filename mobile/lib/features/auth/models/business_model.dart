@@ -27,7 +27,8 @@ class BusinessModel {
     Map<String, int>? counts;
     if (json['counts'] is Map) {
       counts = (json['counts'] as Map).map(
-        (key, value) => MapEntry(key.toString(), int.tryParse(value.toString()) ?? 0),
+        (key, value) =>
+            MapEntry(key.toString(), int.tryParse(value.toString()) ?? 0),
       );
     }
     return BusinessModel(
@@ -44,4 +45,3 @@ class BusinessModel {
     );
   }
 }
-

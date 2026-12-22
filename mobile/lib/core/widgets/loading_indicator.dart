@@ -42,4 +42,3 @@ class LoadingIndicator extends StatelessWidget {
     );
   }
 }
-

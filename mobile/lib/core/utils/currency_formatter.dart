@@ -40,4 +40,3 @@ class CurrencyFormatter {
     return paise;
   }
 }
-

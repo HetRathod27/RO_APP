@@ -12,9 +12,5 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  runApp(
-    const ProviderScope(
-      child: SterlingROApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: SterlingROApp()));
 }

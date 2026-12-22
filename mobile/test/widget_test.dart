@@ -4,12 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sterling_ro/app/app.dart';
 
 void main() {
-  testWidgets('SterlingROApp smoke test mounts root application', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: SterlingROApp(),
-      ),
-    );
+  testWidgets('SterlingROApp smoke test mounts root application', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: SterlingROApp()));
 
     // Initial frame builds MaterialApp.router and splash screen
     await tester.pump();

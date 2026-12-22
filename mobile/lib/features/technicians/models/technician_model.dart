@@ -35,16 +35,19 @@ class TechnicianModel {
     }
 
     return TechnicianModel(
-      membershipId: json['membershipId']?.toString() ?? json['id']?.toString() ?? '',
+      membershipId:
+          json['membershipId']?.toString() ?? json['id']?.toString() ?? '',
       userId: json['userId']?.toString() ?? '',
       name: name,
       email: email,
       phone: phone,
       role: json['role']?.toString() ?? 'TECHNICIAN',
       status: json['status']?.toString() ?? 'ACTIVE',
-      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
-      activeJobsCount: int.tryParse(json['activeJobsCount']?.toString() ?? '0') ?? 0,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
+      activeJobsCount:
+          int.tryParse(json['activeJobsCount']?.toString() ?? '0') ?? 0,
     );
   }
 }
-

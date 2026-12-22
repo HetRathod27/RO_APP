@@ -1,3 +1,13 @@
+# Task 12 engineering review - 22 December 2026
+
+Branch improvement/sterling-v2 from c3fe61c. Read [the consolidated audit](sterling-v2-final-audit.md) first. Classification 2, Ready for internal testing.
+
+- **Implemented** bd39a48 auth and photo controllers, request-limit.guard.ts and spec. 3c76eca schema.prisma, 202612220001_customer_external_reference and test/postgres.cjs. 650b22f field_reports.dart, job_detail_screen.dart and business_test.dart. 35b906e formatter-only changes in 12 tracked Dart files. Documentation updates include the audit, progress, decisions, handoff and doc/qa/task12.
+- **Tested** Prisma, Nest build, types, lint, format, 38 unit and 6 HTTP tests, SQL upgrade and 11-migration fresh targets, postgres.cjs --benchmark and both isolated restores. Flutter format, analysis, 48 tests, Chrome both roles, service, analytics, backup and repeat use. Physical Moto scripted owner and technician flows, GPS-off fix, ledger, AMC and reminder. All APKs are QA. Release formats and web-qa-release use example.invalid. Use the debug APK for connected testing.
+- **Waiting for external setup** signing, HTTPS, real business configuration and live Drive recovery. **Deferred** manual field checks and profile performance. No real messages, payments or deployment. Seven unrelated untracked inputs preserved.
+- Next assignment should begin with the section 2 technician registration exception. Inspect ROUnitsController products.manage, JobsService assignment and product checks and the Flutter visit form. Require assigned installation scope and atomic linkage with cross-tenant and replay tests. Keep general registration owner-only. Then repeat the physical checklist from the audit.
+- At handoff the isolated API and Chrome server were left on loopback 35483 and 35484 with adb reverse for 35483, QA owner dashboard visible. Check listeners and the sterlingv2qa path first. Stop the QA API before regenerating Prisma on Windows. Session keys are temporary. Do not use the live_backend_integration_test.dart script.
+
 # Task 10 verification handoff — 21 December 2026
 
 Branch `improvement/sterling-v2`. Stop after Task 10. This verification supersedes the earlier Task 10 claims about the first-page cap, dependency removal, shrink settings and size savings.

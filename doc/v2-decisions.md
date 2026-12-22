@@ -76,3 +76,9 @@ Repair diagnosis and work are labelled lines in completion notes so earlier visi
 - Replace the first-100-only picker with 40 recent customers, on-demand paging and a debounced search. Hydrate a preselected ID separately when missing. Customer lists and forms cancel superseded requests. Keep historical customers reachable without downloading a business's entire customer table.
 - Keep the Flutter defaults for release optimization and preserve the signing gate. Additional shrinking requires release runtime verification. Restore cupertino_icons because the SDK references CupertinoIcons.back (U+F3CF) even with no direct application imports. The original tree-shaken font contained that glyph and cost 533 compressed bytes. Removing the package caused a missing-font warning.
 - Compare only matching QA release builds. The first reported 64% difference compared universal and arm64-only APKs. It cannot establish a code-size saving. A single debounced request also cannot stand in for 100 completed searches.
+
+## Task 12 - 22 December 2026
+
+- Use fixed per-process windows of one minute. Allow 20 login attempts per resolved IP and 30 photo uploads per authenticated business and user. The 10,000 active-key cap bounds storage per guard. Revisit proxy and multi-instance behavior in hosting acceptance.
+- Keep customer externalReference nullable without uniqueness or a public import endpoint. No external identifier convention has been agreed. Do not infer this value from a phone or referral.
+- Expire GPS-off notices with a Settings action after eight seconds. Preserve the historical parts list only for visits with recorded parts. Android testing used the existing QA identity and generated data.

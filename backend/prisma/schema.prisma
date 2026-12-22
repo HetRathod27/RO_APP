@@ -158,6 +158,7 @@ model RefreshToken {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Customer {
+  externalReference String?
   phoneNormalized String?
   referenceSource String?
   referrerName    String?

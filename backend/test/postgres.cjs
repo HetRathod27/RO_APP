@@ -60,6 +60,9 @@ async function main() {
     const customer = await api('customers', { name: 'Ravi', phone: '9876543210', city: 'Surat' });
     assert.equal(customer.city, 'Surat');
     const customerId = customer.id;
+    const fixtureCustomer = { id: customerId, businessId: customer.businessId };
+    assert.equal((await db.customer.findFirstOrThrow({ where: fixtureCustomer })).externalReference, null);
+    await db.customer.updateMany({ where: fixtureCustomer, data: { externalReference: 'legacy-42' } });
     const unit = await api('ro-units', { customerId, brand: 'Water' });
     const other = await api('ro-units', { customerId, brand: 'Aqua' });
     const assignedTechnicianId = (await api('technicians', tech)).id;
@@ -267,6 +270,13 @@ async function main() {
       fs.mkdirSync(dest);
       const recover=()=>restore(file,customer.businessId,key,true,process.env.RECOVERY_DB,dest);
       await recover();
+      const recovered = new (require('@prisma/client').PrismaClient)({ datasourceUrl: process.env.RECOVERY_DB });
+      try {
+        const restoredCustomer = await recovered.customer.findFirstOrThrow({ where: fixtureCustomer });
+        assert.equal(restoredCustomer.externalReference, 'legacy-42');
+      } finally {
+        await recovered.$disconnect();
+      }
       assert.equal(fs.readdirSync(path.join(dest,customer.businessId)).length,2);
       for(const f of fs.readdirSync(path.join(dest,customer.businessId)))assert.ok(fs.readFileSync(path.join(dest,customer.businessId,f)).equals(fs.readFileSync(path.join(process.env.STERLING_STORAGE,customer.businessId,f))));
       await assert.rejects(recover(),/Target must be empty/);

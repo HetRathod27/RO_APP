@@ -128,6 +128,8 @@ Future<bool> captureAddressGps(
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),
+          persist: false,
+          duration: const Duration(seconds: 8),
           action: canOpenSettings
               ? SnackBarAction(
                   label: gu ? 'સેટિંગ્સ' : 'Settings',

@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/reports/field_reports.dart';
 import 'package:sterling_ro/core/storage/secure_storage_service.dart';
 import 'dart:async';
 import 'dart:io';
@@ -140,6 +141,44 @@ class SignedIn extends AuthNotifier {
 }
 
 void main() {
+  testWidgets('GPS off offers Settings and then clears the notice', (
+    tester,
+  ) async {
+    const channel = MethodChannel('flutter.baseflow.com/geolocator');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'isLocationServiceEnabled');
+      return false;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () => captureAddressGps(
+                  context,
+                  ref,
+                  customerId: 'c',
+                  addressId: 'a',
+                ),
+                child: const Text('GPS'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('GPS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Turn on device GPS and try again.'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   test(
     'Assigned work uses the installation site and previous visit, and distinguishes unscheduled jobs',
     () {
@@ -426,6 +465,9 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: path);
             expect(find.byType(ErrorWidget), findsNothing, reason: path);
+            if (path == '/jobs/job12345' && lang == 'en') {
+              expect(find.text('Parts Consumed on Job'), findsNothing);
+            }
             if (capture) {
               await tester.runAsync(() async {
                 final image =

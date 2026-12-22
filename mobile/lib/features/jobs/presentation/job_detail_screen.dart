@@ -905,35 +905,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                   const SizedBox(height: 24),
                 ],
 
-                // Parts Consumed on this Job
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      context.tr('ui_parts_consumed_on_job'),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                if (job.partsUsed.isEmpty)
-                  AppCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Center(
-                      child: Text(
-                        context.tr('no_parts'),
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  )
-                else
+                if (job.partsUsed.isNotEmpty) ...[
+                  Text(
+                    context.tr('ui_parts_consumed_on_job'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
                   ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -973,7 +950,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                       );
                     },
                   ),
-                const SizedBox(height: 24),
+                  const SizedBox(height: 24),
+                ],
 
                 // Audit History Timeline
                 if (job.statusHistory.isNotEmpty) ...[

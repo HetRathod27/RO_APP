@@ -36,35 +36,50 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   bool get _gu => Localizations.localeOf(context).languageCode == 'gu';
   bool get _isNegative => _mode != 'RECEIPT';
 
-  List<PaymentModel> get _positivePayments =>
-      widget.invoice.payments.where((p) => !p.isRefund).toList();
-
-  int _refundableRemaining(String paymentId) {
-    final original = _positivePayments
-        .where((p) => p.id == paymentId)
-        .map((p) => int.tryParse(p.amountPaise) ?? 0)
-        .fold(0, (a, b) => a + b);
-    final refunded = widget.invoice.payments
-        .where((p) => p.isRefund && p.referencePaymentId == paymentId)
-        .map((p) => (int.tryParse(p.amountPaise) ?? 0).abs())
-        .fold(0, (a, b) => a + b);
-    final leftForPayment = original - refunded;
-    final totalPaid = int.tryParse(widget.invoice.paidAmountPaise) ?? 0;
-    return leftForPayment < totalPaid ? leftForPayment : totalPaid;
-  }
+  final _remainingPaise = <String, int>{};
+  final _refundablePayments = <PaymentModel>[];
 
   @override
   void initState() {
     super.initState();
-    // Default amount to outstanding balance
-    final balanceRupees = widget.invoice.balancePaise;
-    _mode = balanceRupees == 0 ? 'REFUND' : 'RECEIPT';
-    if (balanceRupees > 0) {
-      _amountController.text =
-          '${balanceRupees ~/ 100}.${(balanceRupees % 100).toString().padLeft(2, '0')}';
-    } else if (_positivePayments.isNotEmpty) {
-      _referencePaymentId = _positivePayments.first.id;
+    final invoice = widget.invoice;
+    final paid = int.tryParse(invoice.paidAmountPaise) ?? 0;
+    // Both refunds and corrections are signed ledger rows, in any order.
+    for (final payment in invoice.payments) {
+      final id = payment.isRefund ? payment.referencePaymentId : payment.id;
+      if (id == null) continue;
+      _remainingPaise[id] =
+          (_remainingPaise[id] ?? 0) + (int.tryParse(payment.amountPaise) ?? 0);
     }
+    for (final payment in invoice.payments) {
+      if (payment.isRefund) continue;
+      final remaining = _remainingPaise[payment.id]!;
+      if (remaining <= 0 || paid <= 0) continue;
+      _remainingPaise[payment.id] = remaining < paid ? remaining : paid;
+      _refundablePayments.add(payment);
+    }
+    _referencePaymentId = _refundablePayments.firstOrNull?.id;
+    _mode = invoice.balancePaise == 0 ? 'REFUND' : 'RECEIPT';
+    _prefillAmount();
+  }
+
+  int get _limitPaise => _isNegative
+      ? _remainingPaise[_referencePaymentId] ?? 0
+      : widget.invoice.balancePaise;
+
+  void _prefillAmount() {
+    final paise = _limitPaise;
+    _amountController.text = paise > 0
+        ? '${paise ~/ 100}.${(paise % 100).toString().padLeft(2, '0')}'
+        : '';
+  }
+
+  void _selectMode(String mode) {
+    if (_mode == mode) return;
+    setState(() {
+      _mode = mode;
+      _prefillAmount();
+    });
   }
 
   @override
@@ -78,7 +93,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
   Widget build(BuildContext context) {
     final gu = _gu;
     final balance = widget.invoice.balancePaise;
-    final positive = _positivePayments;
+    final positive = _refundablePayments;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(switch (_mode) {
@@ -127,7 +142,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                             : AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      onSelected: (_) => setState(() => _mode = 'RECEIPT'),
+                      onSelected: (_) => _selectMode('RECEIPT'),
                     ),
                   if (positive.isNotEmpty) ...[
                     ChoiceChip(
@@ -140,10 +155,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                             : AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      onSelected: (_) => setState(() {
-                        _mode = 'REFUND';
-                        _referencePaymentId ??= positive.first.id;
-                      }),
+                      onSelected: (_) => _selectMode('REFUND'),
                     ),
                     ChoiceChip(
                       label: Text(gu ? 'સુધારો' : 'Correction'),
@@ -155,10 +167,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                             : AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      onSelected: (_) => setState(() {
-                        _mode = 'CORRECTION';
-                        _referencePaymentId ??= positive.first.id;
-                      }),
+                      onSelected: (_) => _selectMode('CORRECTION'),
                     ),
                   ],
                 ],
@@ -198,7 +207,7 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                       gu ? 'મૂળ ચુકવણી પસંદ કરો' : 'Select original payment',
                     ),
                     items: positive.map((p) {
-                      final rem = _refundableRemaining(p.id);
+                      final rem = _remainingPaise[p.id]!;
                       return DropdownMenuItem(
                         value: p.id,
                         child: Text(
@@ -208,8 +217,13 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                         ),
                       );
                     }).toList(),
-                    onChanged: (val) =>
-                        setState(() => _referencePaymentId = val),
+                    onChanged: (val) {
+                      if (val == null || val == _referencePaymentId) return;
+                      setState(() {
+                        _referencePaymentId = val;
+                        _prefillAmount();
+                      });
+                    },
                     validator: (val) => _isNegative && val == null
                         ? (gu ? 'મૂળ ચુકવણી જરૂરી છે' : 'Reference required')
                         : null,
@@ -252,10 +266,8 @@ class _RecordPaymentDialogState extends State<RecordPaymentDialog> {
                         ? 'બાકી રકમ (${CurrencyFormatter.formatPaise(balance)}) કરતાં વધુ ન હોઈ શકે'
                         : 'Cannot exceed balance (${CurrencyFormatter.formatPaise(balance)})';
                   }
-                  if (_isNegative && _referencePaymentId != null) {
-                    final maxRefund = _refundableRemaining(
-                      _referencePaymentId!,
-                    );
+                  if (_isNegative) {
+                    final maxRefund = _limitPaise;
                     if (paise > maxRefund) {
                       return gu
                           ? 'મહત્તમ રિફંડ ${CurrencyFormatter.formatPaise(maxRefund)}'

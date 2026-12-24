@@ -17,6 +17,7 @@ import 'package:sterling_ro/features/billing/models/invoice_model.dart';
 import 'package:sterling_ro/features/billing/presentation/create_invoice_screen.dart';
 import 'package:sterling_ro/features/billing/presentation/invoice_detail_screen.dart';
 import 'package:sterling_ro/features/billing/presentation/widgets/pdf_receipt_generator.dart';
+import 'package:sterling_ro/features/billing/presentation/widgets/record_payment_dialog.dart';
 
 class _BillingFixtureClient extends ApiClient {
   final List<Map<String, dynamic>> posts = [];
@@ -246,6 +247,100 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
+
+  late Future<Map<String, dynamic>?> paymentResult;
+  Future<void> openPayment(
+    WidgetTester tester, {
+    required int total,
+    required int paid,
+    required List<Map<String, dynamic>> payments,
+  }) async {
+    final invoice = InvoiceModel.fromJson({
+      'totalPaise': total,
+      'paidAmountPaise': paid,
+      'payments': payments,
+    });
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    paymentResult = RecordPaymentDialog.show(
+      context: tester.element(find.byType(Scaffold)),
+      invoice: invoice,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final amount = find.byType(TextFormField).first;
+  String amountText(WidgetTester tester) =>
+      tester.widget<TextFormField>(amount).controller!.text;
+
+  for (final mode in ['Refund', 'Correction']) {
+    testWidgets('$mode uses the remaining ₹60 and rejects ₹60.01', (
+      tester,
+    ) async {
+      await openPayment(
+        tester,
+        total: 25000,
+        paid: 6000,
+        payments: [
+          {'id': 'cash', 'amountPaise': 10000},
+          {
+            'id': 'r',
+            'amountPaise': -3000,
+            'referencePaymentId': 'cash',
+            'type': 'REFUND',
+          },
+          {
+            'id': 'c',
+            'amountPaise': -1000,
+            'referencePaymentId': 'cash',
+            'type': 'CORRECTION',
+          },
+        ],
+      );
+      expect(amountText(tester), '190.00');
+      await tester.tap(find.text(mode));
+      await tester.pumpAndSettle();
+      expect(amountText(tester), '60.00');
+      final submit = find.widgetWithText(ElevatedButton, 'Record $mode');
+      await tester.enterText(amount, '60.01');
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text('Max refundable ₹60.00'), findsOneWidget);
+      await tester.enterText(amount, '60.00');
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      final entry = await paymentResult;
+      expect(entry?['amountPaise'], -6000);
+      expect(entry?['type'], mode.toUpperCase());
+      expect(entry?['referencePaymentId'], 'cash');
+    });
+  }
+
+  testWidgets(
+    'Paid receipt skips exhausted payments and updates the selected limit',
+    (tester) async {
+      await openPayment(
+        tester,
+        total: 8001,
+        paid: 8001,
+        payments: [
+          {'id': 'spent', 'amountPaise': 5000},
+          {'id': 'refund', 'amountPaise': -5000, 'referencePaymentId': 'spent'},
+          {'id': 'first', 'amountPaise': 6000},
+          {'id': 'second', 'amountPaise': 2001},
+        ],
+      );
+      expect(amountText(tester), '60.00');
+      await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('₹20.01').last);
+      await tester.pumpAndSettle();
+      expect(amountText(tester), '20.01');
+      await tester.enterText(amount, '10');
+      await tester.tap(find.text('Correction'));
+      await tester.pumpAndSettle();
+      expect(amountText(tester), '20.01');
+    },
+  );
 
   testWidgets(
     'CreateInvoiceScreen links unallocated job income without duplicating and computes integer-paise discount & tax %',

@@ -60,6 +60,44 @@ async function main() {
     const customer = await api('customers', { name: 'Ravi', phone: '9876543210', city: 'Surat' });
     assert.equal(customer.city, 'Surat');
     const customerId = customer.id;
+    if (process.argv.includes('--refund-limits')) {
+      for (const type of ['REFUND', 'CORRECTION']) {
+        const bill = await api('invoices', {
+          customerId,
+          lineItems: [{ description: 'Service', quantity: 1, unitRatePaise: 25000 }],
+          requestId: randomUUID(),
+        });
+        const path = 'invoices/' + bill.id;
+        const pay = (amountPaise, fields = {}, expected) =>
+          api(path + '/payments', {
+            amountPaise, method: 'CASH', requestId: randomUUID(), ...fields,
+          }, expected);
+        const original = await pay(10000);
+        const referencePaymentId = original.payment.id;
+        await pay(-3000, { type: 'REFUND', referencePaymentId });
+        await pay(-1000, { type: 'CORRECTION', referencePaymentId });
+        const partial = await api(path);
+        assert.equal(partial.paidAmountPaise, '6000');
+        const fields = { type, referencePaymentId };
+        await pay(-6001, fields, 400);
+        assert.deepEqual((await api(path)).payments, partial.payments);
+
+        // Extra credit on the invoice must not increase this payment's limit.
+        await pay(2000);
+        const before = await api(path);
+        await pay(-6001, fields, 400);
+        const { payment } = await pay(-6000, fields);
+        assert.equal(payment.type, type);
+        assert.equal(payment.referencePaymentId, referencePaymentId);
+        assert.equal(payment.amountPaise, '-6000');
+        await pay(-1, fields, 400);
+        const after = await api(path);
+        assert.equal(after.paidAmountPaise, '2000');
+        assert.deepEqual(after.payments.filter(p => p.id !== payment.id), before.payments);
+        console.log(type, '6001 rejected, 6000 accepted, ledger preserved');
+      }
+      return;
+    }
     const fixtureCustomer = { id: customerId, businessId: customer.businessId };
     assert.equal((await db.customer.findFirstOrThrow({ where: fixtureCustomer })).externalReference, null);
     await db.customer.updateMany({ where: fixtureCustomer, data: { externalReference: 'legacy-42' } });

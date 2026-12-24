@@ -373,3 +373,7 @@ Original run. Picker limits, dependency removal, shrink flags and size claims ar
 ## 24 December 2026 — browser QA
 - **Tested** R-PERM, R-AMC, R-REM, R-NEAR, R-BAK and navigation checks in isolated Chrome. [Browser QA](v2-browser-qa.md) records 21 passing checks, 7 failures, 2 blockers, the 38.98 s denied-link wait and findings F1–F10. Local encrypted download restored into a fresh QA database.
 - **Blocked** R-BAK-6 Drive credentials and physical Android handoffs. **Deferred** live UPI scan. No application changes.
+
+## 24 December 2026 — R-LEDGER-1, F3 amount
+- **Implemented** Refund and Correction use the remaining amount on the selected payment after prior reversals. Payment retains the outstanding balance.
+- **Tested** 6 billing widget/workflow tests, focused Flutter analysis and format, 6 billing service tests and isolated PostgreSQL `--refund-limits` passed. Both flows accepted ₹60 and rejected ₹60.01 without altering earlier entries. See [handoff](v2-handoff.md).

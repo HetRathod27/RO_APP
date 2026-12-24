@@ -1,3 +1,9 @@
+# F3 refund and correction amounts — 24 December 2026
+
+- **Implemented** F3 amount fix from 9d68af3. In `record_payment_dialog.dart`, Refund and Correction now prefill and validate the selected payment's remaining paise after all linked refunds and corrections, capped at invoice net paid. Exhausted payments are excluded. Changing the reference recalculates the amount. Payment still uses outstanding. No payment-method, schema, server behavior or historical data changes.
+- **Tested** `flutter test --no-pub test/billing_workflow_test.dart -r expanded` passed 6/6, including three new widget cases. On a ₹250 invoice, ₹100 less ₹30 refunded and ₹10 corrected leaves ₹60 refundable and ₹190 outstanding. Both modes rejected ₹60.01 and returned −6000 paise for ₹60. Also checked fully paid initialization, exhausted references and switching to ₹20.01. Format check and focused Flutter analysis passed on both changed Dart files. The existing PDF test printed Courier Unicode warnings.
+- **Tested** `npm.cmd test -- --runInBand billing.service.spec.ts` passed 6/6. `node --check test/postgres.cjs` and `node test/postgres.cjs --refund-limits` passed in backend against verified loopback sterlingv2qa on 55483 using generated records. For each mode the API rejected 6001 paise (HTTP 400), even with another payment on the invoice, accepted 6000 and rejected one further paise. Earlier ledger rows remained identical. Existing server invoice lock, original-payment and net-paid checks retained.
+
 # Task 12 engineering review - 22 December 2026
 
 Branch improvement/sterling-v2 from c3fe61c. Read [the consolidated audit](sterling-v2-final-audit.md) first. Classification 2, Ready for internal testing.

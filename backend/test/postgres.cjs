@@ -60,6 +60,36 @@ async function main() {
     const customer = await api('customers', { name: 'Ravi', phone: '9876543210', city: 'Surat' });
     assert.equal(customer.city, 'Surat');
     const customerId = customer.id;
+    if (process.argv.includes('--customer-forms')) {
+      const path = 'customers/' + customerId;
+      const sitePath = path + '/addresses';
+      const valid = {name:'  રવિ પટેલ  ', phone:'+૯૧ ૯૮૭૬૫-૪૩૨૧૦', pincode:'૩૬૦૦૦૧', city:'રાજકોટ'};
+      for (const bad of [{name:'  '},{name:null},{phone:'123'},{phone:null},{email:'bad@'},{pincode:'012345'},{city:'A'.repeat(101)},{address:'A'.repeat(501)}]) {
+        await api('customers', {...valid, ...bad}, 400);
+        await api(path, bad, 400, 'PATCH');
+      }
+      const saved = await api('customers', valid);
+      assert.equal(saved.name, 'રવિ પટેલ');
+      assert.equal(saved.phone, '9876543210');
+      assert.equal(saved.pincode, '360001');
+      const minimal = await api('customers', {name:'નામ',phone:'9987654321'});
+      assert.equal(minimal.address, null);
+      await api(path, {name:'રવિ', email:null, pincode:''}, 200, 'PATCH');
+      assert.equal((await api(path)).city, 'Surat');
+      for (const bad of [{lines:'   '},{lines:'a'.repeat(501)},{pincode:'1234'},{label:'x'.repeat(101)},{area:'x'.repeat(101)}])
+        await api(sitePath, {lines:'Road', ...bad}, 400);
+      const site = {lines:'  બજાર માર્ગ ', area:'મોટી ટાંકી', city:'રાજકોટ', pincode:'૩૬૦૦૦૧', requestId:randomUUID()};
+      const added = await api(sitePath, site);
+      assert.equal(added.lines,'બજાર માર્ગ');
+      assert.equal(added.pincode, '360001');
+      await api(sitePath, site, 409);
+      await api('technicians', tech);
+      const worker = client((await login(tech)).accessToken);
+      await worker(path, undefined, 404);
+      await worker(sitePath, site, 403);
+      console.log('Customer create/edit, optional fields, Gujarati input, site validation, replay and technician denial passed');
+      return;
+    }
     if (process.argv.includes('--refund-limits')) {
       for (const type of ['REFUND', 'CORRECTION']) {
         const bill = await api('invoices', {

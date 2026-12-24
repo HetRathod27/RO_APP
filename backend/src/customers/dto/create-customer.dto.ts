@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
-import { MaxLength, IsIn, IsUUID } from 'class-validator';
+import { digits, optionalText, optionalPin } from './contact-fields';
+import { IsEmail, MaxLength, IsIn, IsUUID } from 'class-validator';
 import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -18,15 +19,17 @@ export class CreateCustomerDto {
     'Other',
   ])
   referenceSource?: string;
-  @IsOptional() @IsString() @MaxLength(120) referrerName?: string;
-  @IsOptional() @IsString() @MaxLength(500) referenceNotes?: string;
+  @optionalText(120) referrerName?: string;
+  @optionalText(500) referenceNotes?: string;
 
-  @IsOptional() @IsString() city?: string;
-  @IsOptional() @IsString() email?: string;
-  @IsOptional() @IsString() pincode?: string;
+  @optionalText(100) city?: string;
+  @optionalText(254) @IsEmail() email?: string;
+  @optionalPin() pincode?: string;
 
   @ApiProperty({ example: 'Ramesh Patel' })
   @IsString()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @MaxLength(120)
   @IsNotEmpty({ message: 'Customer name is required' })
   name: string;
 
@@ -36,7 +39,11 @@ export class CreateCustomerDto {
   })
   @IsString()
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.replace(/[\s-]/g, '').replace(/^(\+91|0)/, '') : value,
+    typeof value === 'string'
+      ? digits(value)
+          .replace(/[\s-]/g, '')
+          .replace(/^(\+91|0)/, '')
+      : value,
   )
   @Matches(/^[6-9]\d{9}$/, {
     message: 'Phone must be a valid 10-digit Indian mobile number starting with 6-9',
@@ -44,12 +51,10 @@ export class CreateCustomerDto {
   phone: string;
 
   @ApiPropertyOptional({ example: 'B-204, Shanti Heights, Satellite, Ahmedabad' })
-  @IsOptional()
-  @IsString()
+  @optionalText(500)
   address?: string;
 
   @ApiPropertyOptional({ example: 'Prefers morning service visits' })
-  @IsOptional()
-  @IsString()
+  @optionalText(1000)
   notes?: string;
 }

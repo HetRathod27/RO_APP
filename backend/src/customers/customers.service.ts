@@ -19,7 +19,11 @@ export class CustomersService {
       }))
     )
       throw new NotFoundException();
-    return this.prisma.customerAddress.create({ data: { ...dto, customerId, businessId } });
+    const { requestId, ...fields } = dto;
+    return this.prisma.$transaction(async (tx) => {
+      await claim(tx, businessId, 'customer-address:' + customerId, requestId);
+      return tx.customerAddress.create({ data: { ...fields, customerId, businessId } });
+    });
   }
   async capture(user: AuthenticatedUser, customerId: string, id: string, dto: CoordinatesDto) {
     const businessId = user.businessId;

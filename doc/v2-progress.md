@@ -1,16 +1,22 @@
 # V2 execution record
 
+## 24 December 2026 — Installation registration
+
+- **Tested** R-PERM-1, R-JOB-1, R-PROD-2, R-DATA-4 and R-PHOTO-1. The isolated PostgreSQL `--installation` test covered scope denials, concurrent registration, photo enforcement and second-site replacement history. Both migration paths, Prisma validation, backend build, types, lint, formatting, 38 unit and 6 HTTP tests passed.
+- **Tested** Focused Flutter format and analysis plus 23 business_test.dart cases, including owner scheduling, replacement address preselection and technician registration. The existing PDF test emitted a Courier Unicode warning. Device performance and build size were not measured.
+- **Deferred** Physical Android camera and visit repeat. This session used generated fixtures and Flutter widget screenshots.
+
 S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files preserved.
 
 |ID|Priority|Affected files or area|Verification|Status|Notes|
 |---|---|---|---|---|---|
-|R-PERM-1|P0|roles.guard.ts, roles.decorator.ts, customers.controller.ts, ro-units.controller.ts, controllers|postgres.cjs and app.e2e-spec.ts|Tested|PostgreSQL denied owner actions and cross-tenant reads. Assigned installation registration exception remains absent.|
+|R-PERM-1|P0|roles.guard.ts, roles.decorator.ts, customers.controller.ts, ro-units.controller.ts, controllers|postgres.cjs and app.e2e-spec.ts|Tested|PostgreSQL denied owner actions and cross-tenant reads. Assigned installation registration checks the visit, technician, business, customer and selected site.|
 |R-PERM-2|P0|app_shell.dart, app_router.dart, technician_dashboard_screen.dart, customer/ro-unit/job screens|postgres.cjs, business_test.dart and web_qa.cjs|Tested|Role redirects, expiry, membership deactivation and technician UI checks.|
 |R-PERM-3|P1|jobs.service.ts, customers.service.ts, ro-units.service.ts, photos.controller.ts|postgres.cjs and web_qa.cjs|Tested|Assignment filters and restricted customer projections. Phone showed Test Site only.|
 |R-DATA-1|P0|All backend services and Prisma queries|postgres.cjs|Implemented|Domain queries use tenant scope. Global identities and refresh sessions are exceptions to literal per-table wording. No exhaustive query proof.|
 |R-DATA-2|P0|prisma/migrations/202612200001_v2|Task 12 SQL replay and Prisma deploy|Tested|Upgrade preserved legacy site, distinct unit address and linked job.|
 |R-DATA-3|P0|customers.service.ts, customer forms|postgres.cjs and isolated_api_test.dart|Tested|Shared phone warning and subsequent save.|
-|R-DATA-4|P0|ro-units.service.ts, schema.prisma|postgres.cjs|Tested|Replacement keeps predecessor and service history.|
+|R-DATA-4|P0|ro-units.service.ts, schema.prisma|postgres.cjs|Tested|Replacement keeps the predecessor, photos and service history. The new product defaults to the same site.|
 |R-DATA-5|P0|schema.prisma, customer and unit screens|postgres.cjs and business_test.dart|Tested|Nullable legacy records and required installation fields.|
 |R-DATA-6|P0|prisma/migrations/202612200001_v2|S8 EXPLAIN ANALYZE|Implemented|Search and spatial indexes plus unit lookup. Plans sampled, full index coverage not certified.|
 |R-DATA-7|P0|backend/prisma/migrations|Task 12 SQL replay and Prisma deploy|Tested|Eleven migrations from empty and V1 SQL replay with linked fixture.|
@@ -38,7 +44,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-PROD-2|P0|ro-units.service.ts, ro_unit_detail_screen.dart, customer_detail_screen.dart|postgres.cjs, business_test.dart and web_qa.cjs|Tested|Replacement marks old machine REPLACED, separates Active vs Previous machines, links View replacement & independent history|
 |R-MODEL-1|P0|catalogue.controller.ts, catalogue_screen.dart, add_edit_ro_unit_screen.dart|postgres.cjs and web_qa.cjs|Tested|Owner RO model CRUD, fallback text entry when empty, and immutable modelNameSnapshot on units|
 |R-PROD-3|P0|customer_detail_screen.dart, ro_unit_detail_screen.dart, product_photos.dart|business_test.dart and web_qa.cjs|Tested|Authenticated primary-photo thumbnails on customer/detail cards, status badge (Active/Inactive/Replaced), direct Photos action|
-|R-PHOTO-1|P0|jobs.service.ts|postgres.cjs|Tested|Installation completion requires a ready photo.|
+|R-PHOTO-1|P0|jobs.service.ts|postgres.cjs|Tested|Installation completion requires a ready photo, including products registered during the visit.|
 |R-PHOTO-2|P0|photos.controller.ts, product_photos.dart|postgres.cjs and web_qa.cjs|Tested|Chrome picker and retry, API primary and deletion checks. Phone opened photo screen only.|
 |R-PHOTO-3|P0|photos.controller.ts, storage.service.ts|postgres.cjs|Tested|Content checks, resizing, interrupted uploads and retry fixtures. Cleanup timer inspected. Private no-store response.|
 |R-PHOTO-4|P0|product_photos.dart, pending_io.dart, pending_web.dart|pending_upload_test.dart and web_qa.cjs|Tested|Thumbnail views and persistent retry storage. One pending upload per user, tenant and product.|
@@ -49,7 +55,7 @@ S0 · improvement/sterling-v2 from c3fe61c. Six pre-existing untracked files pre
 |R-GPS-3|P0|customers.service.ts|postgres.cjs|Tested|Updated location and audit history fixtures.|
 |R-GPS-4|P0|AndroidManifest.xml|Inspection|Tested|Manifest check and single foreground request.|
 |R-GPS-5|P0|field_reports.dart, customer_detail_screen.dart, technician_dashboard_screen.dart|business_test.dart and web_qa.cjs|Implemented|External actions present. Missing-coordinate behavior and Maps fallback need a device drill.|
-|R-JOB-1|P0|jobs.service.ts, job screens|postgres.cjs and isolated_api_test.dart|Tested|Installation, service, repair types and valid FSM transitions|
+|R-JOB-1|P0|jobs.service.ts, job screens|postgres.cjs and isolated_api_test.dart|Tested|Installation, service, repair types and valid FSM transitions. Owners can schedule installation by site before product registration.|
 |R-JOB-2|P0|jobs.service.ts|postgres.cjs|Tested|Owner can start and complete unassigned jobs|
 |R-JOB-3|P0|date_formatter.dart, jobs.service.ts, schedule_calendar_screen.dart, job_detail_screen.dart|isolated_api_test.dart and business_test.dart|Tested|UTC storage with Asia/Kolkata business-day calendar and explicit Unscheduled handling when hasSchedule is false|
 |R-JOB-4|P0|jobs.service.ts|postgres.cjs|Tested|Idempotent job completion|

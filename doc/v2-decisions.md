@@ -77,6 +77,11 @@ Repair diagnosis and work are labelled lines in completion notes so earlier visi
 - Keep the Flutter defaults for release optimization and preserve the signing gate. Additional shrinking requires release runtime verification. Restore cupertino_icons because the SDK references CupertinoIcons.back (U+F3CF) even with no direct application imports. The original tree-shaken font contained that glyph and cost 533 compressed bytes. Removing the package caused a missing-font warning.
 - Compare only matching QA release builds. The first reported 64% difference compared universal and arm64-only APKs. It cannot establish a code-size saving. A single debounced request also cannot stand in for 100 completed searches.
 
+## Installation registration — 24 December 2026
+
+- An owner can schedule an installation with an existing product or choose the customer address for on-site registration. The latter stores a nullable site reference on the visit so the server can check the technician's selection independently. Existing visits need no backfill.
+- Allow registration while ASSIGNED or IN_PROGRESS. Lock the visit before validating assignment and linking the product. A duplicate while open returns HTTP 409. The original product stays linked. Replacement stays owner-only and defaults to the previous machine's address, which the owner may change.
+
 ## Task 12 - 22 December 2026
 
 - Use fixed per-process windows of one minute. Allow 20 login attempts per resolved IP and 30 photo uploads per authenticated business and user. The 10,000 active-key cap bounds storage per guard. Revisit proxy and multi-instance behavior in hosting acceptance.

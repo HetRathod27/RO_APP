@@ -1,3 +1,11 @@
+# Installation registration and replacement — 24 December 2026
+
+- **Implemented** Apply migration `202612240001_installation_site` before the updated API. In Schedule Service Job choose Installation, leave Register during installation selected, choose the customer's site and assign the visit. Existing product scheduling still works.
+- **Implemented** Open the assigned visit and select Register product. The customer and site are fixed. Add the product photo through Photos before completion. General registration and replacement remain owner-only. Replace machine defaults to the original site and retains previous photos and visits.
+- **Tested** Backend `ffb3dac` and `node test/postgres.cjs --installation` on generated loopback PostgreSQL data. POST `/ro-units/installation/:jobId` rejects another business, another technician's visit, repair, wrong customer or site, replacement and closed visits. Concurrent requests returned 201 and 409 with one product. Completion returned 400 before photo upload and 200 afterward. The second-site replacement kept the original visit and photo on the old machine.
+- **Tested** Migration on populated and empty databases, Prisma validation, Nest build, types, ESLint, formatting, 38 unit and 6 HTTP tests. Focused Flutter analysis and format passed. All 23 business_test.dart cases passed including second-site scheduling, replacement and technician registration. Inspected both widget screenshots at 360×740.
+- **Deferred** Physical phone repeat with the QA app and generated data, including camera capture. This session used widget rendering and a generated JPEG upload.
+
 # Shared sign-in and technician profiles — 24 December 2026
 
 - **Implemented** One sign-in screen in English and Gujarati with “Register a business” and a hint to use owner-issued technician credentials. Existing role routing keeps owners on Home and labels the technician landing screen and tab Assigned Work.
@@ -19,7 +27,7 @@ Branch improvement/sterling-v2 from c3fe61c. Read [the consolidated audit](sterl
 - **Implemented** bd39a48 auth and photo controllers, request-limit.guard.ts and spec. 3c76eca schema.prisma, 202612220001_customer_external_reference and test/postgres.cjs. 650b22f field_reports.dart, job_detail_screen.dart and business_test.dart. 35b906e formatter-only changes in 12 tracked Dart files. Documentation updates include the audit, progress, decisions, handoff and doc/qa/task12.
 - **Tested** Prisma, Nest build, types, lint, format, 38 unit and 6 HTTP tests, SQL upgrade and 11-migration fresh targets, postgres.cjs --benchmark and both isolated restores. Flutter format, analysis, 48 tests, Chrome both roles, service, analytics, backup and repeat use. Physical Moto scripted owner and technician flows, GPS-off fix, ledger, AMC and reminder. All APKs are QA. Release formats and web-qa-release use example.invalid. Use the debug APK for connected testing.
 - **Waiting for external setup** signing, HTTPS, real business configuration and live Drive recovery. **Deferred** manual field checks and profile performance. No real messages, payments or deployment. Seven unrelated untracked inputs preserved.
-- Next assignment should begin with the section 2 technician registration exception. Inspect ROUnitsController products.manage, JobsService assignment and product checks and the Flutter visit form. Require assigned installation scope and atomic linkage with cross-tenant and replay tests. Keep general registration owner-only. Then repeat the physical checklist from the audit.
+- The section 2 registration exception is covered in the 24 December installation entry above. Repeat the physical checklist from the audit.
 - At handoff the isolated API and Chrome server were left on loopback 35483 and 35484 with adb reverse for 35483, QA owner dashboard visible. Check listeners and the sterlingv2qa path first. Stop the QA API before regenerating Prisma on Windows. Session keys are temporary. Do not use the live_backend_integration_test.dart script.
 
 # Task 10 verification handoff — 21 December 2026

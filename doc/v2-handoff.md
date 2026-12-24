@@ -1,3 +1,11 @@
+# Shared sign-in and technician profiles — 24 December 2026
+
+- **Implemented** One sign-in screen in English and Gujarati with “Register a business” and a hint to use owner-issued technician credentials. Existing role routing keeps owners on Home and labels the technician landing screen and tab Assigned Work.
+- **Implemented** More → Technicians has a single Add Technician action in empty and populated lists. The temporary password starts hidden and can be shown or hidden. Tap a card for the owner-only profile at `/technicians/:id`. The menu still activates or deactivates the technician.
+- **Implemented** The profile reads the existing owner-only membership endpoint and filters jobs by membership ID. Assigned jobs follow the same open schedule as Assigned Work. Completed services are completed jobs assigned to that membership. Each section pages independently in groups of five. Selecting a row opens visit details. No backend, schema or authentication protocol changes.
+- **Tested** Focused Dart format and Flutter analysis passed on 12 files. All 10 selected `business_test.dart` cases passed, covering both roles at 360×740, English and Gujarati, 1.0× and 1.3× text, temporary password visibility, profile content, owner Home and technician route restrictions.
+- **Tested** Chrome debug web on loopback 35484/35483 with generated accounts in sterlingv2qa. Separate sessions confirmed Home and Assigned Work, technician creation, both password toggle states, single Add action, profile isolation, opening completed work, page two of assigned work and activation changes. A technician profile link redirected to Assigned Work. API checks returned 403 for technician access, 404 for another business and 401 for the deactivated session.
+
 # F3 refund and correction amounts — 24 December 2026
 
 - **Implemented** F3 amount fix from 9d68af3. In `record_payment_dialog.dart`, Refund and Correction now prefill and validate the selected payment's remaining paise after all linked refunds and corrections, capped at invoice net paid. Exhausted payments are excluded. Changing the reference recalculates the amount. Payment still uses outstanding. No payment-method, schema, server behavior or historical data changes.

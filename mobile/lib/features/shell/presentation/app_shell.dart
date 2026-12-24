@@ -41,7 +41,7 @@ class AppShell extends ConsumerWidget {
                   BottomNavigationBarItem(
                     icon: const Icon(Icons.home_outlined),
                     activeIcon: const Icon(Icons.home),
-                    label: loc.translate("nav_dashboard"),
+                    label: loc.translate("assigned_work"),
                   ),
                   BottomNavigationBarItem(
                     icon: const Icon(Icons.build_outlined),

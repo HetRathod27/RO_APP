@@ -1,5 +1,6 @@
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/network/api_client.dart';
+import '../../jobs/models/job_model.dart';
 import '../models/technician_model.dart';
 
 class TechniciansRepository {
@@ -26,6 +27,30 @@ class TechniciansRepository {
   Future<TechnicianModel> getTechnicianById(String id) async {
     final response = await apiClient.get('${ApiEndpoints.technicians}/$id');
     return TechnicianModel.fromJson(Map<String, dynamic>.from(response as Map));
+  }
+
+  Future<({List<JobModel> jobs, int pages})> getWorkPage({
+    required String membershipId,
+    required bool completed,
+    required int page,
+  }) async {
+    final response = await apiClient.get(
+      ApiEndpoints.jobs,
+      queryParameters: {
+        'technicianId': membershipId,
+        if (completed) 'status': 'COMPLETED' else 'schedule': 'open',
+        'page': page,
+        'limit': 5,
+      },
+    );
+    return (
+      jobs: (response['items'] as List)
+          .map(
+            (row) => JobModel.fromJson(Map<String, dynamic>.from(row as Map)),
+          )
+          .toList(),
+      pages: response['meta']['pages'] as int,
+    );
   }
 
   Future<TechnicianModel> createTechnician({

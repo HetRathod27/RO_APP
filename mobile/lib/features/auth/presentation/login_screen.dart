@@ -270,13 +270,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     isLoading: authState.isLoading,
                     onPressed: _submit,
                   ),
-                  const SizedBox(height: 24),
-
-                  // Register link
+                  const SizedBox(height: AppLayout.gap),
+                  Text(
+                    context.tr('technician_sign_in'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                   TextButton(
                     onPressed: () => context.push('/register'),
                     child: Text(
-                      context.tr('dont_have_account'),
+                      context.tr('register'),
                       style: const TextStyle(
                         color: AppColors.primary,
                         fontSize: 14,

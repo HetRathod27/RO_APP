@@ -81,25 +81,36 @@ class TechnicianListScreen extends ConsumerWidget {
         onRefresh: () async => ref.invalidate(techniciansListProvider),
         child: techniciansAsync.when(
           loading: () => LoadingIndicator(message: context.tr('loading_staff')),
-          error: (err, _) => Center(child: Text(context.tr('load_failed'))),
+          error: (err, _) => EmptyStateView(
+            icon: Icons.error_outline,
+            title: context.tr('load_failed'),
+            actionText: context.tr('retry'),
+            onAction: () => ref.invalidate(techniciansListProvider),
+          ),
           data: (techs) {
             if (techs.isEmpty) {
               return EmptyStateView(
                 icon: Icons.engineering_outlined,
                 title: context.tr('no_techs'),
                 subtitle: context.tr('staff_intro'),
-                actionText: context.tr('onboard'),
-                onAction: () => context.push('/technicians/create'),
               );
             }
 
             return ListView.separated(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(
+                AppLayout.inset,
+                AppLayout.inset,
+                AppLayout.inset,
+                AppLayout.target + 3 * AppLayout.inset,
+              ),
               itemCount: techs.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final tech = techs[index];
                 return AppCard(
+                  key: ValueKey(tech.membershipId),
+                  onTap: () =>
+                      context.push('/technicians/${tech.membershipId}'),
                   child: Row(
                     children: [
                       Container(
@@ -124,7 +135,9 @@ class TechnicianListScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Wrap(
+                              spacing: AppLayout.gap,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
                                   tech.name,
@@ -133,7 +146,6 @@ class TechnicianListScreen extends ConsumerWidget {
                                     fontSize: 15,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 6,
@@ -161,13 +173,14 @@ class TechnicianListScreen extends ConsumerWidget {
                               ],
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              '+91 ${tech.phone}',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
+                            if (tech.phone.isNotEmpty)
+                              Text(
+                                '+91 ${tech.phone}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
-                            ),
                             Text(
                               tech.email,
                               style: const TextStyle(
@@ -178,14 +191,15 @@ class TechnicianListScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.phone_outlined,
-                          color: AppColors.primary,
-                          size: 20,
+                      if (tech.phone.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.phone_outlined,
+                            color: AppColors.primary,
+                            size: 20,
+                          ),
+                          onPressed: () => _makeCall(tech.phone),
                         ),
-                        onPressed: () => _makeCall(tech.phone),
-                      ),
                       PopupMenuButton<String>(
                         icon: const Icon(
                           Icons.more_vert,

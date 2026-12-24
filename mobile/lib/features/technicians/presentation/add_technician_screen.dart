@@ -24,6 +24,7 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -144,8 +145,21 @@ class _AddTechnicianScreenState extends ConsumerState<AddTechnicianScreen> {
               AppTextField(
                 controller: _passwordController,
                 label: context.tr('ui_temporary_login_password'),
-                hint: context.tr('password_length'),
-                obscureText: true,
+                hint: context.tr('temporary_password_hint'),
+                keyboardType: TextInputType.visiblePassword,
+                obscureText: _obscurePassword,
+                suffix: IconButton(
+                  tooltip: context.tr(
+                    _obscurePassword ? 'show_password' : 'hide_password',
+                  ),
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
                 prefix: const Icon(
                   Icons.lock_outline,
                   size: 20,

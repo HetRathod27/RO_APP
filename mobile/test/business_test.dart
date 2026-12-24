@@ -94,13 +94,31 @@ class FixtureClient extends ApiClient {
         'jobs': {'total': 4},
         'financial': {'totalOutstandingPaise': '5500'},
       },
-      '/jobs': [job],
+      '/jobs': queryParameters?['technicianId'] == 'member'
+          ? {
+              'items': [
+                if (queryParameters?['schedule'] == 'open') job,
+                if (queryParameters?['status'] == 'COMPLETED')
+                  {
+                    ...job,
+                    'id': 'done',
+                    'status': 'COMPLETED',
+                    'issueDescription': 'Clean tank',
+                  },
+              ],
+              'meta': {'pages': 1},
+            }
+          : [job],
       '/jobs/job12345': job,
       '/customers': [customer],
       '/customers/customer': customer,
       '/ro-units': [unit],
       '/ro-units/unit': unit,
       '/technicians': [],
+      '/technicians/member': {
+        'id': 'member',
+        'user': {'name': 'Field technician', 'email': 'field@example.org'},
+      },
       '/amc': [amc],
       '/amc/contract': amc,
       '/invoices': [bill],
@@ -450,6 +468,7 @@ void main() {
               '/ro-units/unit/edit?customerId=customer',
               '/technicians',
               '/technicians/create',
+              '/technicians/member',
               '/amc',
               '/amc/contract',
               '/amc/create?customerId=customer',
@@ -465,6 +484,35 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: path);
             expect(find.byType(ErrorWidget), findsNothing, reason: path);
+            if (path == '/login' && lang == 'en') {
+              expect(find.text('Register a business'), findsOneWidget);
+              expect(
+                find.textContaining('your owner gave you'),
+                findsOneWidget,
+              );
+            }
+            if (path == '/technicians' && lang == 'en') {
+              expect(find.text('Add Technician'), findsOneWidget);
+            }
+            if (path == '/technicians/create' && lang == 'en') {
+              final password = find.byType(EditableText).last;
+              expect(tester.widget<EditableText>(password).obscureText, isTrue);
+              for (final action in ['Show password', 'Hide password']) {
+                final toggle = find.byTooltip(action);
+                await tester.ensureVisible(toggle);
+                await tester.tap(toggle);
+                await tester.pumpAndSettle();
+                expect(
+                  tester.widget<EditableText>(password).obscureText,
+                  action == 'Hide password',
+                );
+              }
+            }
+            if (path == '/technicians/member') {
+              expect(find.text('Field technician'), findsOneWidget);
+              expect(find.textContaining('Change filter'), findsOneWidget);
+              expect(find.textContaining('Clean tank'), findsOneWidget);
+            }
             if (path == '/jobs/job12345' && lang == 'en') {
               expect(find.text('Parts Consumed on Job'), findsNothing);
             }
@@ -510,6 +558,7 @@ void main() {
     expect(find.text('Billing'), findsNothing);
     expect(find.text('More'), findsNothing);
     expect(find.text('Customers'), findsOneWidget);
+    expect(find.text('Assigned Work'), findsOneWidget);
     for (final blocked in [
       '/invoices',
       '/invoices/create',
@@ -517,6 +566,7 @@ void main() {
       '/more',
       '/technicians',
       '/technicians/create',
+      '/technicians/member',
       '/amc',
       '/amc/contract',
       '/reminders',

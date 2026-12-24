@@ -57,9 +57,7 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                   return Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      gu
-                          ? 'તમારી મુલાકાતો (${visits.length})'
-                          : 'Assigned visits (${visits.length})',
+                      '${context.tr('assigned_work')} (${visits.length})',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   );

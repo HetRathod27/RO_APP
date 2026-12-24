@@ -32,6 +32,7 @@ import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/more_menu_screen.dart';
 import '../../features/technicians/presentation/add_technician_screen.dart';
 import '../../features/technicians/presentation/technician_list_screen.dart';
+import '../../features/technicians/presentation/technician_profile_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -58,6 +59,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       final auth = ref.read(authProvider);
       if (!auth.isLoading && !auth.isAuthenticated) {
         return '/login';
+      }
+      if (location.startsWith('/technicians') && !auth.isOwner) {
+        return auth.isAuthenticated ? '/dashboard' : '/login';
       }
       if (auth.isAuthenticated && auth.isTechnician) {
         final allowed =
@@ -270,6 +274,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/technicians/create',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const AddTechnicianScreen(),
+      ),
+      GoRoute(
+        path: '/technicians/:id',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) =>
+            TechnicianProfileScreen(membershipId: state.pathParameters['id']!),
       ),
 
       // AMC

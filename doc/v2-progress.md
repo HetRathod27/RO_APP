@@ -377,3 +377,7 @@ Original run. Picker limits, dependency removal, shrink flags and size claims ar
 ## 24 December 2026 — R-LEDGER-1, F3 amount
 - **Implemented** Refund and Correction use the remaining amount on the selected payment after prior reversals. Payment retains the outstanding balance.
 - **Tested** 6 billing widget/workflow tests, focused Flutter analysis and format, 6 billing service tests and isolated PostgreSQL `--refund-limits` passed. Both flows accepted ₹60 and rejected ₹60.01 without altering earlier entries. See [handoff](v2-handoff.md).
+
+## 24 December 2026 — R-NAV-2/3, R-DASH-2 and R-PERM-2/3
+- **Implemented** Shared sign-in guidance, Assigned Work landing label, one Add Technician action, temporary password toggle and owner-only technician profiles with paginated assigned and completed visits.
+- **Tested** Focused Flutter analysis and format, 10 widget cases and Chrome using isolated owner and technician sessions. Confirmed role landings, profile access restrictions, business isolation, activation and deactivation. See [handoff](v2-handoff.md).

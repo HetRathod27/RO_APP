@@ -19,7 +19,7 @@ class PdfReceiptGenerator {
     bool gu = false,
   }) {
     final snap = invoice.snapshot;
-    final store = snap['businessName']?.toString() ?? businessName;
+    final store = invoice.receiptBusinessName(businessName);
     final customer = snap['customerName']?.toString() ?? invoice.customerName;
     final money = CurrencyFormatter.formatPaise;
     final upi = invoice.setting('upiId');
@@ -80,7 +80,8 @@ class PdfReceiptGenerator {
             ),
           ],
           text: message,
-          subject: '${invoice.invoiceNumber} - $businessName',
+          subject:
+              '${invoice.invoiceNumber} - ${invoice.receiptBusinessName(businessName)}',
         ),
       );
       return;
@@ -139,7 +140,7 @@ class PdfReceiptGenerator {
       rows.add(pw.SizedBox(height: 4));
     }
 
-    final storeName = snap['businessName']?.toString() ?? businessName;
+    final storeName = invoice.receiptBusinessName(businessName);
     await line(storeName, size: 19);
     await line(invoice.setting('address'));
     await line(invoice.setting('phones'));

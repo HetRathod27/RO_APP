@@ -7,6 +7,20 @@ class InvoiceModel {
   int get serviceIncomeAllocatedPaise => payments
       .where((p) => p.type == 'SERVICE_INCOME')
       .fold(0, (a, p) => a + int.parse(p.amountPaise));
+  // Normalize only historical Sterling display names. Keep the issued snapshot intact.
+  String receiptBusinessName(String accountName) {
+    final issued = snapshot['businessName']?.toString().trim() ?? '';
+    final name = issued.isEmpty ? accountName.trim() : issued;
+    return switch (name.toLowerCase().replaceAll(RegExp(r'\s+'), ' ')) {
+      'sterling' ||
+      'sterling ro' ||
+      'sterling ro management' ||
+      'sterling water solution' ||
+      'sterling water solutions' => 'Sterling Water Solutions',
+      _ => name,
+    };
+  }
+
   String setting(String key) => snapshot['settings']?[key]?.toString() ?? '';
   String get reference => snapshot['reference']?.toString() ?? '';
   int get taxPercentBps =>
@@ -16,7 +30,7 @@ class InvoiceModel {
   String get productLabel {
     final p = snapshot['product'];
     if (p is! Map) return '';
-    final brand = (p['brand']?.toString() ?? 'Sterling').trim();
+    final brand = (p['brand']?.toString() ?? '').trim();
     final cat = p['category']?.toString() ?? 'RO';
     final detail = switch (cat) {
       'SOLAR' =>

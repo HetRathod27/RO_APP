@@ -152,6 +152,8 @@ const Map<String, String> guStrings = {
   'print_receipt': 'પ્રિન્ટ / PDF શેર કરો',
 
   // Settings
+  'business_settings': 'વ્યવસાય સેટિંગ્સ',
+  'receipt_settings': 'રસીદ અને ચુકવણી સેટિંગ્સ',
   'settings_title': 'સેટિંગ્સ',
   'language': 'ભાષા',
   'english': 'English (અંગ્રેજી)',

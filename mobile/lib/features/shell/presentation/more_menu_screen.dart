@@ -91,6 +91,11 @@ class MoreMenuScreen extends ConsumerWidget {
             ]),
             group(context.tr('group_business'), [
               item(
+                Icons.settings_outlined,
+                context.tr('business_settings'),
+                () => context.push('/settings'),
+              ),
+              item(
                 Icons.bar_chart_rounded,
                 gu ? 'અહેવાલ' : 'Reports',
                 () => open(const FieldReport(nearby: false)),
@@ -118,11 +123,12 @@ class MoreMenuScreen extends ConsumerWidget {
             ]),
           ],
           group(context.tr('group_account'), [
-            item(
-              Icons.settings_outlined,
-              context.tr('settings_title'),
-              () => context.push('/settings'),
-            ),
+            if (!isOwner)
+              item(
+                Icons.settings_outlined,
+                context.tr('settings_title'),
+                () => context.push('/settings'),
+              ),
             item(
               Icons.translate,
               gu ? 'ભાષા · English' : 'Language · ગુજરાતી',

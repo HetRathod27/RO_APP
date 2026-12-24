@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:sterling_ro/core/storage/secure_storage_service.dart';
+import 'package:sterling_ro/features/settings/presentation/settings_screen.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -180,6 +182,40 @@ Map<String, dynamic> _sampleInvoiceJson({
   };
 }
 
+class _ReceiptClient extends ApiClient {
+  final saved = {
+    'address': 'Main Road',
+    'phones': '9876543201',
+    'upiId': 'fixture@bank',
+    'payee': 'Test Shop',
+    'reviewUrl': 'https://g.page/r/test/review',
+    'signature': 'QA Signer',
+    'terms': 'Test terms',
+  };
+  Map? lastPatch;
+
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+  }) async => {
+    'id': 'biz-1',
+    'name': 'Sterling Water Solutions',
+    'receiptSettings': saved,
+  };
+  @override
+  Future<dynamic> patch(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    lastPatch = data as Map;
+    saved.addAll(Map<String, String>.from(data));
+    return get(path);
+  }
+}
+
 class _SignedInOwner extends AuthNotifier {
   @override
   AuthState build() => AuthState(
@@ -244,9 +280,62 @@ void main() {
     });
   }
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await StorageService.setLanguage('en');
   });
+
+  for (final language in ['en', 'gu']) {
+    testWidgets(
+      'Receipt settings $language keep Save visible and submit only changes',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 740);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final client = _ReceiptClient();
+        final router = GoRouter(
+          routes: [
+            GoRoute(path: '/', builder: (_, _) => const SettingsScreen()),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(_wrapRouter(client, router, locale: language));
+        await tester.pumpAndSettle();
+        Future<void> open() async {
+          await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+          await tester.pumpAndSettle();
+        }
+
+        await open();
+        final save = find.byIcon(Icons.save_outlined).hitTestable();
+        expect(save, findsOneWidget);
+        final fields = find.byType(TextFormField);
+        expect(fields, findsNWidgets(8));
+        await tester.ensureVisible(fields.at(3));
+        await tester.enterText(fields.at(3), 'bad');
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(client.lastPatch, isNull);
+        await tester.enterText(fields.at(3), 'fixture@bank');
+        await tester.ensureVisible(fields.last);
+        await tester.enterText(fields.last, 'નવી શરતો');
+        await tester.pumpAndSettle();
+        expect(save, findsOneWidget);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(client.lastPatch, {'terms': 'નવી શરતો'});
+        await open();
+        expect(
+          tester
+              .widgetList<TextFormField>(fields)
+              .map((f) => f.controller!.text),
+          ['Sterling Water Solutions', ...client.saved.values],
+        );
+      },
+    );
+  }
 
   late Future<Map<String, dynamic>?> paymentResult;
   Future<void> openPayment(
@@ -470,11 +559,65 @@ void main() {
   );
 
   test(
+    'receipt name follows the issued business and only exact Sterling aliases change',
+    () {
+      InvoiceModel sample(String? issued) {
+        final data = _sampleInvoiceJson(paidPaise: '0', status: 'UNPAID');
+        data['receiptSnapshot'] = {
+          ...data['receiptSnapshot'] as Map,
+          'businessName': issued,
+        };
+        return InvoiceModel.fromJson(data);
+      }
+
+      for (final legacy in [
+        'Sterling',
+        ' Sterling RO ',
+        'STERLING RO MANAGEMENT',
+        'Sterling Water Solution',
+      ]) {
+        final invoice = sample(legacy);
+        expect(
+          invoice.receiptBusinessName('Current'),
+          'Sterling Water Solutions',
+        );
+        expect(invoice.snapshot['businessName'], legacy);
+        for (final gu in [true, false]) {
+          expect(
+            PdfReceiptGenerator.whatsappMessage(
+              invoice: invoice,
+              businessName: 'Current',
+              gu: gu,
+            ),
+            contains('Sterling Water Solutions'),
+          );
+        }
+      }
+      expect(
+        sample('Sterling RO Services').receiptBusinessName('Sterling'),
+        'Sterling RO Services',
+      );
+      expect(
+        sample('Other Store').receiptBusinessName('Renamed Store'),
+        'Other Store',
+      );
+      expect(sample('  ').receiptBusinessName('અમદાવાદ વોટર'), 'અમદાવાદ વોટર');
+      expect(
+        sample(null).receiptBusinessName('Sterling RO'),
+        'Sterling Water Solutions',
+      );
+    },
+  );
+
+  test(
     'PDF generator renders EN, multi-page GU long text, and paid zero-QR receipts cleanly',
     () async {
-      final openInvoice = InvoiceModel.fromJson(
-        _sampleInvoiceJson(paidPaise: '100000', status: 'PARTIALLY_PAID'),
+      final legacy = _sampleInvoiceJson(
+        paidPaise: '100000',
+        status: 'PARTIALLY_PAID',
       );
+      (legacy['receiptSnapshot'] as Map)['businessName'] = 'Sterling RO';
+      final openInvoice = InvoiceModel.fromJson(legacy);
       expect(openInvoice.paymentUri, contains('am=9500.00'));
       expect(openInvoice.paymentUri, contains('pa=fixture%40okbank'));
 
@@ -495,6 +638,8 @@ void main() {
         paidPaise: '100000',
         status: 'PARTIALLY_PAID',
       );
+      (longGuJson['receiptSnapshot'] as Map)['businessName'] =
+          'Sterling RO Management';
       (longGuJson['receiptSnapshot'] as Map<String, dynamic>)['customerName'] =
           'શ્રીમતી કમળાબેન રમેશભાઈ પટેલ - લાંબા ગ્રાહક નામ અને શાખા ચકાસણી (રાજકોટ પશ્ચિમ)';
       (longGuJson['receiptSnapshot'] as Map<String, dynamic>)['address'] =
@@ -505,11 +650,18 @@ void main() {
             'description':
                 'આર.ઓ. મેમ્બ્રેન અને ફિલ્ટર સર્વિસ કિટ #$i (ST Kainet)',
             'quantity': 1,
-            'unitRatePaise': '25000',
-            'lineTotalPaise': '25000',
+            'unitRatePaise': i <= 30 ? '32500' : '37500',
+            'lineTotalPaise': i <= 30 ? '32500' : '37500',
           },
       ];
       final guLong = InvoiceModel.fromJson(longGuJson);
+      expect(
+        (longGuJson['lineItems'] as List).fold<int>(
+          0,
+          (total, row) => total + int.parse(row['lineTotalPaise']),
+        ),
+        guLong.subtotalPaise,
+      );
       final guMultiBytes = await PdfReceiptGenerator.generate(
         invoice: guLong,
         businessName: 'Sterling Water Solutions',

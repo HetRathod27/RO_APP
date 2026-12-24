@@ -151,6 +151,19 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  Future<void> updateBusinessName(String businessId, String name) async {
+    final user = state.user;
+    if (user == null ||
+        user.businessId != businessId ||
+        user.businessName == name) {
+      return;
+    }
+    state = state.copyWith(
+      user: UserModel.fromJson({...user.toJson(), 'businessName': name}),
+    );
+    await StorageService.updateBusinessName(businessId, name);
+  }
+
   void _resetSessionFilters() {
     ref.invalidate(customerSearchQueryProvider);
     ref.invalidate(archivedProvider);

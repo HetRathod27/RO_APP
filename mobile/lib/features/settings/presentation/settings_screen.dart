@@ -35,6 +35,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _loadSettings() async {
     final profile = await StorageService.getUserProfile();
     final customUrl = await StorageService.getCustomBaseUrl();
+    if (!mounted) return;
     setState(() {
       _userProfile = profile;
       _urlController.text = customUrl ?? ApiEndpoints.defaultBaseUrl;
@@ -84,29 +85,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalization.of(context);
     final currentLocale = ref.watch(localeProvider);
+    final owner = ref.watch(authProvider.select((s) => s.isOwner));
+    final business = ref.watch(
+      authProvider.select((s) => s.user?.businessName),
+    );
 
     return Scaffold(
-      appBar: AppBar(title: Text(loc.translate('settings_title'))),
+      appBar: AppBar(
+        title: Text(
+          loc.translate(owner ? 'business_settings' : 'settings_title'),
+        ),
+      ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (ref.watch(authProvider.select((s) => s.isOwner)))
-                  ListTile(
-                    leading: const Icon(Icons.receipt_long_outlined),
-                    title: Text(
-                      currentLocale.languageCode == 'gu'
-                          ? 'રસીદ અને ચુકવણી'
-                          : 'Receipt and payment settings',
-                    ),
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ReceiptSettings(),
+                if (owner) ...[
+                  AppCard(
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: const Icon(Icons.receipt_long_outlined),
+                      trailing: const Icon(Icons.chevron_right),
+                      title: Text(context.tr('receipt_settings')),
+                      subtitle: Text(
+                        context.inGujarati
+                            ? 'સરનામું, ફોન, UPI, સમીક્ષા અને શરતો'
+                            : 'Address, phones, UPI, review link and terms',
+                      ),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ReceiptSettings(),
+                        ),
                       ),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                ],
                 // User & Business Info Card
                 AppCard(
                   child: Column(
@@ -183,7 +199,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        _userProfile['businessName'] ?? context.tr('workspace'),
+                        business ??
+                            _userProfile['businessName'] ??
+                            context.tr('workspace'),
                         style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 15,
@@ -299,6 +317,8 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
     ])
       key: TextEditingController(),
   };
+  final form = GlobalKey<FormState>();
+  final original = <String, String>{};
   bool saving = false;
   late Future<void> request = load();
   bool get gu => Localizations.localeOf(context).languageCode == 'gu';
@@ -312,6 +332,7 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
           (e.key == 'name' ? data['name'] : data['receiptSettings']?[e.key])
               ?.toString() ??
           '';
+      original[e.key] = e.value.text.trim();
     }
   }
 
@@ -324,59 +345,122 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
   }
 
   Future<void> save() async {
+    if (saving) return;
+    final invalid = form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      Scrollable.ensureVisible(invalid.first.context, alignment: .35);
+      return;
+    }
+    final changes = <String, String?>{};
+    for (final entry in fields.entries) {
+      final value = entry.value.text.trim();
+      if (value != original[entry.key]) {
+        changes[entry.key] = value.isEmpty ? null : value;
+      }
+    }
+    if (changes.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
     setState(() => saving = true);
     try {
-      await ref
+      final result = await ref
           .read(apiClientProvider)
-          .patch(
-            ApiEndpoints.currentBusiness,
-            data: {
-              for (final e in fields.entries)
-                e.key: e.value.text.trim().isEmpty ? null : e.value.text.trim(),
-            },
-          );
-      if (mounted) Navigator.pop(context);
+          .patch(ApiEndpoints.currentBusiness, data: changes);
+      if (!mounted) return;
+      await ref
+          .read(authProvider.notifier)
+          .updateBusinessName(result['id'], result['name']);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(gu ? 'રસીદની વિગતો સાચવી' : 'Receipt settings saved'),
+        ),
+      );
+      Navigator.pop(context);
     } catch (_) {
-      if (mounted) {
-        setState(() => saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              gu
-                  ? 'વિગતો તપાસો અને ફરી પ્રયાસ કરો'
-                  : 'Check your details and try again',
-            ),
-          ),
-        );
-      }
+      if (!mounted) return;
+      setState(() => saving = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.tr('save_failed'))));
     }
   }
 
+  String? validate(String key, String value) {
+    if (key == 'name' && value.isEmpty) {
+      return gu ? 'વ્યવસાયનું નામ લખો' : 'Enter a business name';
+    }
+    if (value.isEmpty || value == original[key]) return null;
+    final max = switch (key) {
+      'address' => 350,
+      'terms' => 900,
+      'reviewUrl' => 500,
+      'payee' || 'phones' || 'signature' => 90,
+      _ => null,
+    };
+    if (max != null && value.runes.length > max) {
+      return gu ? 'વધુમાં વધુ $max અક્ષર' : 'Use at most $max characters';
+    }
+    if (key == 'upiId' &&
+        !RegExp(
+          r'^[a-zA-Z0-9._-]{2,128}@[a-zA-Z0-9.-]{2,64}$',
+        ).hasMatch(value)) {
+      return gu ? 'માન્ય UPI ID લખો' : 'Enter a valid UPI ID';
+    }
+    if (key == 'reviewUrl' &&
+        !RegExp(
+          r'^https://(?:www\.)?(?:google\.com|g\.page|maps\.app\.goo\.gl|search\.google\.com|maps\.google\.com)/[^\s]+$',
+          caseSensitive: false,
+        ).hasMatch(value)) {
+      return gu
+          ? 'Google સમીક્ષાની માન્ય લિંક લખો'
+          : 'Enter a valid Google review link';
+    }
+    return null;
+  }
+
+  Widget field(
+    String key,
+    String label, {
+    int lines = 1,
+    TextInputType? keyboard,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: TextFormField(
+      controller: fields[key],
+      minLines: lines,
+      maxLines: lines == 1 ? 1 : null,
+      keyboardType:
+          keyboard ??
+          (lines > 1 ? TextInputType.multiline : TextInputType.text),
+      textInputAction: lines > 1
+          ? TextInputAction.newline
+          : TextInputAction.next,
+      autocorrect: key != 'upiId' && key != 'reviewUrl',
+      decoration: InputDecoration(
+        labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        alignLabelWithHint: true,
+        errorMaxLines: 3,
+      ),
+      validator: (v) => validate(key, v?.trim() ?? ''),
+    ),
+  );
+
+  Widget section(String title, [String? hint]) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.titleMedium),
+      if (hint != null)
+        Text(hint, style: Theme.of(context).textTheme.bodyMedium),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
-    final labels = gu
-        ? [
-            'વ્યવસાય',
-            'સરનામું',
-            'ફોન',
-            'UPI ID',
-            'ચુકવણી મેળવનાર',
-            'Google સમીક્ષા લિંક',
-            'અધિકૃત સહી',
-            'શરતો',
-          ]
-        : [
-            'Business name',
-            'Address',
-            'Phone numbers',
-            'UPI ID',
-            'UPI payee',
-            'Google review link',
-            'Authorized signatory',
-            'Terms',
-          ];
     return Scaffold(
-      appBar: AppBar(title: Text(gu ? 'રસીદ' : 'Receipt settings')),
+      appBar: AppBar(title: Text(gu ? 'રસીદ અને ચુકવણી' : 'Receipt & Payment')),
       body: FutureBuilder<void>(
         future: request,
         builder: (context, snapshot) {
@@ -393,29 +477,102 @@ class _ReceiptSettingsState extends ConsumerState<ReceiptSettings> {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                gu
-                    ? 'QR માટે UPI ID અને નામ અથવા સમીક્ષા લિંક ઉમેરો.'
-                    : 'Add a UPI ID and payee or a review link to print the corresponding QR.',
-              ),
-              for (final e in fields.entries.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: TextField(
-                    controller: e.$2.value,
-                    maxLines: ['terms', 'address'].contains(e.$2.key) ? 3 : 1,
-                    decoration: InputDecoration(labelText: labels[e.$1]),
-                  ),
+          return SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: AbsorbPointer(
+                          absorbing: saving,
+                          child: Form(
+                            key: form,
+                            autovalidateMode:
+                                AutovalidateMode.onUserInteraction,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                section(
+                                  gu ? 'રસીદ પરની વિગતો' : 'Receipt header',
+                                ),
+                                field(
+                                  'name',
+                                  gu ? 'વ્યવસાયનું નામ *' : 'Business name *',
+                                ),
+                                field(
+                                  'address',
+                                  gu
+                                      ? 'વ્યવસાયનું સરનામું'
+                                      : 'Business address',
+                                  lines: 2,
+                                ),
+                                field(
+                                  'phones',
+                                  gu ? 'ફોન નંબર' : 'Phone numbers',
+                                  keyboard: TextInputType.phone,
+                                ),
+                                const SizedBox(height: 24),
+                                section(
+                                  gu
+                                      ? 'ચુકવણી અને સમીક્ષા'
+                                      : 'Payment and reviews',
+                                  gu
+                                      ? 'ચુકવણીના QR માટે UPI ID અને નામ લખો. સમીક્ષાના QR માટે લિંક ઉમેરો.'
+                                      : 'Enter both UPI fields for the payment QR. Add a review link for the review QR.',
+                                ),
+                                field(
+                                  'upiId',
+                                  'UPI ID',
+                                  keyboard: TextInputType.emailAddress,
+                                ),
+                                field(
+                                  'payee',
+                                  gu
+                                      ? 'ચુકવણી મેળવનારનું નામ'
+                                      : 'UPI payee name',
+                                ),
+                                field(
+                                  'reviewUrl',
+                                  gu
+                                      ? 'Google સમીક્ષા લિંક'
+                                      : 'Google review link',
+                                  keyboard: TextInputType.url,
+                                ),
+                                const SizedBox(height: 24),
+                                section(gu ? 'રસીદના અંતે' : 'Receipt footer'),
+                                field(
+                                  'signature',
+                                  gu ? 'અધિકૃત સહી' : 'Authorized signatory',
+                                ),
+                                field(
+                                  'terms',
+                                  gu
+                                      ? 'નિયમો અને શરતો'
+                                      : 'Terms and conditions',
+                                  lines: 3,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: AppButton(
+                        text: context.tr('save'),
+                        icon: Icons.save_outlined,
+                        isLoading: saving,
+                        onPressed: save,
+                      ),
+                    ),
+                  ],
                 ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: saving ? null : save,
-                child: Text(gu ? 'સાચવો' : 'Save'),
               ),
-            ],
+            ),
           );
         },
       ),

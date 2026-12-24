@@ -63,6 +63,13 @@ class StorageService {
     await prefs.setString(_keyBusinessName, businessName);
   }
 
+  static Future<void> updateBusinessName(String businessId, String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_keyBusinessId) == businessId) {
+      await prefs.setString(_keyBusinessName, name);
+    }
+  }
+
   static Future<Map<String, String?>> getUserProfile() async {
     final prefs = await SharedPreferences.getInstance();
     return {

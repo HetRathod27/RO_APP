@@ -5,6 +5,7 @@ const { mkdirSync } = require("node:fs");
 const assert = require("node:assert/strict");
 const origin = "http://127.0.0.1:35484";
 const base = "http://127.0.0.1:35483/api/v1/";
+const receiptSettings = process.argv.includes('--receipt-settings');
 const customerForms = process.argv.includes('--customer-forms');
 const performanceRun = process.argv.includes("--performance");
 const visual = process.argv.find(arg=>['--before','--after'].includes(arg));
@@ -192,7 +193,7 @@ async function main(technician = false) {
       discountPaise: 5000,
       requestId: randomUUID(),
     });
-    if (!customerForms && !process.argv.includes('--backup')) {
+    if (!customerForms && !receiptSettings && !process.argv.includes('--backup')) {
       await api("backups/setup", {});
       await api("backups", {});
     }
@@ -360,6 +361,64 @@ async function main(technician = false) {
       await btn.click();
       await pause(650);
     };
+    if (receiptSettings) {
+      const path = 'businesses/current';
+      const values = {
+        name:'QA Water Services', address:'Test Road, રાજકોટ', phones:'9876543201',
+        upiId:'fixture@okbank', payee:'QA Water', reviewUrl:'https://g.page/r/test/review',
+        signature:'QA Signatory', terms:'મુલાકાતની શરતો',
+      };
+      const save = page.getByRole('button',{name:/^Save$/});
+      const open = async () => {
+        await page.goto(origin+'/#/more');
+        await pause(650);
+        await go(/^Business Settings/);
+        await snap('business-settings');
+        await page.getByText(/Receipt & Payment Settings/).first().click();
+        await save.waitFor();
+        await pause(450);
+        const position = await save.boundingBox();
+        assert.ok(position && position.y + position.height <= 844);
+        assert.equal(await page.getByRole('textbox').count(),8);
+      };
+      const focus = async i => {
+        const field = page.getByRole('textbox').nth(i);
+        await field.scrollIntoViewIfNeeded();
+        await field.click();
+        await pause(220);
+      };
+      await open();
+      let index = 0;
+      for (const value of Object.values(values)) {
+        await focus(index++);
+        await page.keyboard.press('Control+A');
+        await page.keyboard.insertText(value);
+        await pause(160);
+      }
+      await snap('receipt-settings-footer');
+      const response = page.waitForResponse(r=>r.url()===base+path && r.request().method()==='PATCH');
+      await go(/^Save$/);
+      assert.equal((await response).status(),200);
+      const {name,...settings} = values;
+      const saved = await api(path);
+      assert.equal(saved.name,name);
+      assert.deepEqual(saved.receiptSettings,settings);
+      await page.reload();
+      await page.waitForSelector('flutter-view',{timeout:40000});
+      await pause(2200);
+      if (await semantics.count()) await semantics.evaluate(el=>el.click());
+      await pause(650);
+      await open();
+      await snap('receipt-settings-refreshed');
+      index = 0;
+      for (const value of Object.values(values)) {
+        await focus(index++);
+        assert.ok((await tree()).includes(value),'Missing field after reload: '+index);
+      }
+      assert.equal(failures.length,0);
+      console.log('Chrome Business Settings, pinned Save and eight fields persisted after reload');
+      return;
+    }
     if (customerForms) {
       let lookups = 0;
       await page.route('https://photon.komoot.io/reverse**', async route => {
@@ -993,7 +1052,7 @@ async function main(technician = false) {
       ["Service activities", "activities"],
       ["Backup and recovery", "backups"],
       ["Reports", "reports"],
-      ["Settings", "settings"],
+      ["Business Settings", "settings"],
     ]) {
       await go(new RegExp("^" + menu));
       await snap(file);
@@ -1016,7 +1075,7 @@ async function main(technician = false) {
       }
       if (file === "settings") {
         // Configure Receipt & Payment settings (UPI QR, Review QR, Signatory)
-        await page.getByText(/Receipt and payment settings/).first().click();
+        await page.getByText(/Receipt & Payment Settings/).first().click();
         await pause(800);
         await typeBox(page.getByRole("textbox", { name: /UPI ID/ }), "fixture@okbank");
         await typeBox(page.getByRole("textbox", { name: /UPI payee/ }), "QA Payee");
@@ -1128,7 +1187,7 @@ async function main(technician = false) {
         await pause(1500);
         if (await semantics.count()) await semantics.evaluate((el) => el.click());
         await pause(700);
-        await go(/^Settings/);
+        await go(/^Business Settings/);
         await page.getByRole("radio", { name: /Gujarati/ }).click();
         await pause(500);
         await snap("gu");
@@ -1141,9 +1200,9 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-(performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
+(receiptSettings||performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
-    console.error((customerForms ? err.stack : err.message).slice(0, 1200));
+    console.error(((customerForms || receiptSettings) ? err.stack : err.message).slice(0, 1200));
     process.exitCode = 1;
   });

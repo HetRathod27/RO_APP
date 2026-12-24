@@ -152,6 +152,8 @@ const Map<String, String> enStrings = {
   'print_receipt': 'Print / Share PDF',
 
   // Settings
+  'business_settings': 'Business Settings',
+  'receipt_settings': 'Receipt & Payment Settings',
   'settings_title': 'Settings',
   'language': 'Language',
   'english': 'English',

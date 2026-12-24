@@ -7,6 +7,10 @@ export class CreateJobDto {
   @IsNotEmpty()
   customerId: string;
 
+  @IsOptional()
+  @IsUUID('4')
+  installationAddressId?: string;
+
   @ApiPropertyOptional({ description: 'Optional RO unit ID' })
   @IsOptional()
   @IsUUID('4')

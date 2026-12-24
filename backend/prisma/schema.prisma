@@ -236,6 +236,8 @@ model ROUnit {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model ServiceJob {
+  installationAddressId String?          @map("installation_address_id")
+  installationSite      CustomerAddress? @relation(fields: [installationAddressId], references: [id], onDelete: Restrict)
   kind       String?
   activities JobActivity[]
 
@@ -560,6 +562,7 @@ enum PaymentType {
 }
 
 model CustomerAddress {
+  installations      ServiceJob[]
   id                 String    @id @default(uuid())
   businessId         String    @map("business_id")
   createdAt          DateTime  @default(now())

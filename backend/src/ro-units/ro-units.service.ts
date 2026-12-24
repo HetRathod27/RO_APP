@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AuthenticatedUser } from '../common/decorators/current-user.decorator';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateROUnitDto } from './dto/create-ro-unit.dto';
@@ -13,32 +14,74 @@ import { UpdateROUnitDto } from './dto/update-ro-unit.dto';
 export class ROUnitsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(businessId: string, dto: CreateROUnitDto) {
-    // Cross-tenant verification: Customer must belong to the same business
-    const customer = await this.prisma.customer.findFirst({
-      where: { id: dto.customerId, businessId },
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer not found in this business');
-    }
-
-    // D-022: Optional serial number must be unique within business when provided
-    if (dto.serialNumber) {
-      const cleanSerial = dto.serialNumber.trim();
-      const existing = await this.prisma.rOUnit.findFirst({
-        where: { businessId, serialNumber: cleanSerial },
+  async create(
+    businessId: string,
+    dto: CreateROUnitDto,
+    installation?: { jobId: string; user: AuthenticatedUser },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      if (installation) {
+        const { jobId, user } = installation;
+        if (!dto.addressId || dto.replacesId || dto.address)
+          throw new BadRequestException(
+            'Use the assigned installation address without replacement',
+          );
+        // Serialize retries and assignment/status changes before checking the current scope.
+        await tx.$queryRaw`SELECT id FROM service_jobs WHERE business_id=${businessId} AND id=${jobId} FOR UPDATE`;
+        const job = await tx.serviceJob.findFirst({
+          where: {
+            id: jobId,
+            businessId,
+            kind: 'INSTALLATION',
+            customerId: dto.customerId,
+            installationAddressId: dto.addressId,
+            status: { in: ['ASSIGNED', 'IN_PROGRESS'] },
+            ...(user.role === 'TECHNICIAN'
+              ? {
+                  assignedTechnician: {
+                    businessId,
+                    userId: user.userId,
+                    role: 'TECHNICIAN',
+                    status: 'ACTIVE',
+                  },
+                }
+              : {}),
+          },
+          select: { roUnitId: true },
+        });
+        if (!job) throw new NotFoundException('Assigned installation not found');
+        if (job.roUnitId) throw new ConflictException('Product already registered');
+      }
+      const customer = await tx.customer.findFirst({
+        where: { id: dto.customerId, businessId },
       });
 
-      if (existing) {
-        throw new ConflictException(
-          `An RO unit with serial number "${cleanSerial}" already exists in this business.`,
-        );
+      if (!customer) {
+        throw new NotFoundException('Customer not found in this business');
       }
-    }
 
-    const addressId = dto.addressId ?? dto.customerId;
-    return this.prisma.$transaction(async (tx) => {
+      // D-022: Optional serial number must be unique within business when provided
+      if (dto.serialNumber) {
+        const cleanSerial = dto.serialNumber.trim();
+        const existing = await tx.rOUnit.findFirst({
+          where: { businessId, serialNumber: cleanSerial },
+        });
+
+        if (existing) {
+          throw new ConflictException(
+            `An RO unit with serial number "${cleanSerial}" already exists in this business.`,
+          );
+        }
+      }
+
+      const previous =
+        dto.replacesId && !dto.addressId
+          ? await tx.rOUnit.findFirst({
+              where: { businessId, customerId: customer.id, id: dto.replacesId },
+              select: { addressId: true },
+            })
+          : null;
+      const addressId = dto.addressId ?? previous?.addressId ?? dto.customerId;
       if (
         !(await tx.customerAddress.findFirst({
           where: { id: addressId, businessId, customerId: dto.customerId },
@@ -63,6 +106,14 @@ export class ROUnitsService {
         ? await tx.roModel.findFirst({ where: { id: dto.roModelId, businessId, active: true } })
         : null;
       if (dto.roModelId && !model) throw new NotFoundException('Active model not found');
+      if (
+        installation &&
+        (!dto.installationDate ||
+          (category === 'RO' && (!(model || dto.model?.trim()) || !dto.color?.trim())) ||
+          (category === 'SOLAR' && !dto.capacityLitres) ||
+          (category === 'GEYSER' && !dto.geyserType))
+      )
+        throw new BadRequestException('Complete the product details before registration');
       const product = await tx.rOUnit.create({
         data: {
           businessId,
@@ -93,6 +144,12 @@ export class ROUnitsService {
           data: { replacedByProductId: product.id, replacedAt: new Date(), status: 'REPLACED' },
         });
         if (updated.count !== 1) throw new NotFoundException('Active product not found');
+      }
+      if (installation) {
+        await tx.serviceJob.update({
+          where: { id: installation.jobId, businessId, roUnitId: null },
+          data: { roUnitId: product.id },
+        });
       }
       return product;
     });

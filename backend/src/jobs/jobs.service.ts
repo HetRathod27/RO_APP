@@ -27,6 +27,17 @@ function covers(
     day <= contract.endDate.toISOString().slice(0, 10)
   );
 }
+const installationSiteFields = {
+  id: true,
+  label: true,
+  lines: true,
+  area: true,
+  city: true,
+  pincode: true,
+  latitude: true,
+  longitude: true,
+} as const;
+
 @Injectable()
 export class JobsService {
   async activity(businessId: string, dto: ActivityDto) {
@@ -51,8 +62,17 @@ export class JobsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(businessId: string, actingUserId: string, dto: CreateJobDto) {
-    if (dto.serviceType === 'INSTALLATION' && !dto.roUnitId)
-      throw new BadRequestException('Select the product to install');
+    const registerOnSite = dto.serviceType === 'INSTALLATION' && !dto.roUnitId;
+    if (registerOnSite !== !!dto.installationAddressId)
+      throw new BadRequestException('Choose either a product or an installation address');
+    if (
+      registerOnSite &&
+      !(await this.prisma.customerAddress.findFirst({
+        where: { businessId, customerId: dto.customerId, id: dto.installationAddressId },
+        select: { id: true },
+      }))
+    )
+      throw new NotFoundException('Installation address not found');
     if (dto.amcContractId && !dto.amcCovered)
       throw new BadRequestException('Coverage required for linked contract');
     // 1. Verify customer belongs to this business
@@ -125,6 +145,7 @@ export class JobsService {
         data: {
           businessId,
           customerId: dto.customerId,
+          installationAddressId: dto.installationAddressId,
           roUnitId: dto.roUnitId ?? null,
           kind:
             dto.serviceType === 'INSTALLATION'
@@ -210,6 +231,7 @@ export class JobsService {
           customer: {
             select: { id: true, name: true, phone: true, address: true },
           },
+          installationSite: { select: installationSiteFields },
           roUnit: {
             select: {
               id: true,
@@ -280,6 +302,7 @@ export class JobsService {
         customer: technician
           ? { select: { id: true, name: true, address: true, phone: true } }
           : true,
+        installationSite: { select: installationSiteFields },
         activities: { where: { businessId } },
         roUnit: {
           include: {
@@ -347,6 +370,18 @@ export class JobsService {
       throw new NotFoundException('Service job not found');
     }
 
+    if (
+      job.installationAddressId &&
+      !job.roUnitId &&
+      ['ASSIGNED', 'IN_PROGRESS'].includes(job.status)
+    ) {
+      const installationModels = await this.prisma.roModel.findMany({
+        where: { businessId, active: true },
+        select: { id: true, name: true, active: true },
+        orderBy: { name: 'asc' },
+      });
+      return { ...job, installationModels };
+    }
     return job;
   }
 
@@ -447,6 +482,7 @@ export class JobsService {
         if (job.kind === 'INSTALLATION') {
           if (
             !product.addressId ||
+            (job.installationAddressId && job.installationAddressId !== product.addressId) ||
             !product.installationDate ||
             (product.category === 'RO' && (!product.model || !product.color)) ||
             (product.category === 'SOLAR' &&

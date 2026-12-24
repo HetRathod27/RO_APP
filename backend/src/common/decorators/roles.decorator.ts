@@ -17,6 +17,7 @@ export const access = {
   'finance.record': owner,
   'products.view': member,
   'products.manage': owner,
+  'products.install': member,
   'location.capture': member,
   'location.nearby': owner,
   'photos.upload': member,

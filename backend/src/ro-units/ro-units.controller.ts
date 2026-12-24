@@ -7,6 +7,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -35,6 +36,16 @@ export class ROUnitsController {
   @ApiResponse({ status: 409, description: 'Serial number already exists in business.' })
   create(@CurrentUser('businessId') businessId: string, @Body() dto: CreateROUnitDto) {
     return this.roUnitsService.create(businessId, dto);
+  }
+
+  @Post('installation/:jobId')
+  @Requires('products.install')
+  install(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('jobId', ParseUUIDPipe) jobId: string,
+    @Body() dto: CreateROUnitDto,
+  ) {
+    return this.roUnitsService.create(user.businessId, dto, { jobId, user });
   }
 
   @Get()

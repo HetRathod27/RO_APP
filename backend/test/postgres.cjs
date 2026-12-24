@@ -106,6 +106,65 @@ async function main() {
     const assignedTechnicianId = (await api('technicians', tech)).id;
     const techAuth = await login(tech);
     const t = client(techAuth.accessToken);
+    if (process.argv.includes('--installation')) {
+      const site = await api('customers/' + customerId + '/addresses', { lines: 'Shop' });
+      const model = await api('catalogue/models', { name: 'Prime', active: true });
+      const visit = { customerId, assignedTechnicianId, issueDescription: 'Install',
+        serviceType: 'INSTALLATION', installationAddressId: site.id };
+      await api('jobs', { ...visit, installationAddressId: randomUUID() }, 404);
+      const job = await api('jobs', visit);
+      const path = 'ro-units/installation/' + job.id;
+      const details = await t('jobs/' + job.id);
+      assert.equal(details.installationSite.id, site.id);
+      assert.equal(details.installationModels[0].id, model.id);
+      const payload = { customerId, addressId: site.id, roModelId: model.id,
+        color: 'Blue', installationDate: '2026-12-24' };
+      const outsider = account();
+      await anon('auth/register', { ...outsider, businessName: 'Other QA' });
+      await client((await login(outsider)).accessToken)(path, payload, 404);
+      const unrelated = await api('jobs', { ...visit, assignedTechnicianId: (await api('technicians', account())).id });
+      await t('ro-units/installation/' + unrelated.id, payload, 404);
+      const repair = await api('jobs', { customerId, assignedTechnicianId, issueDescription: 'Repair', serviceType: 'REPAIR' });
+      await t('ro-units/installation/' + repair.id, payload, 404);
+      await t('ro-units', payload, 403);
+      await t(path, { ...payload, addressId: customerId }, 404);
+      await t(path, { ...payload, customerId: randomUUID() }, 404);
+      await t(path, { ...payload, replacesId: unit.id }, 400);
+      await t(path, { ...payload, color: '' }, 400);
+      const status = (status, expected) => t('jobs/' + job.id + '/status', { status }, expected, 'PATCH');
+      await status('IN_PROGRESS', 200);
+      await status('COMPLETED', 400);
+      const requests = await Promise.all([1,2].map(() => fetch(url + '/' + path, {
+        method: 'POST', headers: { Authorization: 'Bearer ' + techAuth.accessToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })));
+      assert.deepEqual(requests.map(r => r.status).sort(), [201,409]);
+      const product = await requests.find(r => r.ok).json();
+      assert.equal(product.addressId, site.id);
+      assert.equal((await t('jobs/' + job.id)).roUnitId, product.id);
+      assert.equal((await api('ro-units?customerId=' + customerId)).length, 3);
+      await status('COMPLETED', 400);
+      const photo = new FormData();
+      const jpeg = await require('sharp')({ create: { width: 40, height: 40, channels: 3, background: 'blue' } }).jpeg().toBuffer();
+      photo.append('photo', new Blob([jpeg]), 'install.jpg');
+      assert.ok((await fetch(url + '/products/' + product.id + '/photos/' + randomUUID(), {
+        method: 'POST', headers: { Authorization: 'Bearer ' + techAuth.accessToken }, body: photo,
+      })).ok);
+      await status('COMPLETED', 200);
+      await t(path, payload, 404);
+      const before = await api('ro-units/' + product.id);
+      assert.equal(before.serviceJobs[0].id, job.id);
+      const next = await api('ro-units', { customerId, replacesId: product.id });
+      assert.equal(next.addressId, site.id);
+      const old = await api('ro-units/' + product.id);
+      assert.equal(old.status, 'REPLACED');
+      assert.equal(old.replacedByProductId, next.id);
+      assert.deepEqual(old.serviceJobs, before.serviceJobs);
+      assert.deepEqual(old.photos, before.photos);
+      assert.equal((await api('ro-units/' + next.id)).serviceJobs.length, 0);
+      console.log('Assigned installation, scope denials, concurrent replay, photo gate and replacement history passed');
+      return;
+    }
     const item=await db.inventoryItem.create({data:{businessId:customer.businessId,name:'Historical filter',quantityInStock:0}});
     const roUnitId = unit.id;
     const contract = await api('amc', {

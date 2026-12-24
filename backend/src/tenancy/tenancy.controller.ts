@@ -17,6 +17,7 @@ export class TenancyController {
   constructor(private readonly tenancyService: TenancyService) {}
 
   @Get('current')
+  @Requires('settings.manage')
   @ApiOperation({ summary: 'Get current active business information' })
   @ApiResponse({ status: 200, description: 'Returns business profile and entity counts.' })
   getCurrentBusiness(@CurrentUser('businessId') businessId: string) {

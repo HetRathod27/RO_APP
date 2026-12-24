@@ -60,6 +60,38 @@ async function main() {
     const customer = await api('customers', { name: 'Ravi', phone: '9876543210', city: 'Surat' });
     assert.equal(customer.city, 'Surat');
     const customerId = customer.id;
+    if (process.argv.includes('--receipt-settings')) {
+      const path = 'businesses/current';
+      const update = (body, expected = 200) => api(path, body, expected, 'PATCH');
+      const settings = {address:'Test Road', phones:'9876543201', upiId:'fixture@demo',
+        payee:'Test Shop', reviewUrl:'https://g.page/r/test/review', signature:'QA', terms:'First terms'};
+      await update({name:'Test Shop', ...settings});
+      const receipt = await api('invoices', {customerId, requestId:randomUUID(),
+        lineItems:[{description:'Fixture',quantity:1,unitRatePaise:10000}]});
+      await Promise.all([update({address:'નવું સરનામું'}), update({terms:'New terms'})]);
+      await update({name:'Second name'});
+      await update({name:'  '},400);
+      await update({name:null},400);
+      await update({reviewUrl:'https://example.org/'},400);
+      await update({upiId:'invalid'},400);
+      const current = await api(path);
+      assert.equal(current.name,'Second name');
+      assert.deepEqual(current.receiptSettings,{...settings,address:'નવું સરનામું',terms:'New terms'});
+      await update({phones:null});
+      assert.deepEqual((await api(path)).receiptSettings,{...current.receiptSettings,phones:''});
+      const issued = await api('invoices/'+receipt.id);
+      assert.equal(issued.receiptSnapshot.businessName,'Test Shop');
+      assert.deepEqual(issued.receiptSnapshot.settings, settings);
+      const foreign = client((await anon('auth/register',{...account(), businessName:'Other store'})).accessToken);
+      await foreign(path,{address:'Other Road'},200,'PATCH');
+      assert.equal((await api(path)).receiptSettings.address,'નવું સરનામું');
+      await api('technicians', tech);
+      const worker = client((await login(tech)).accessToken);
+      await worker(path, undefined, 403);
+      await worker(path,{name:'Blocked'},403,'PATCH');
+      console.log('Receipt settings merge, explicit clearing, validation, snapshots and access passed');
+      return;
+    }
     if (process.argv.includes('--customer-forms')) {
       const path = 'customers/' + customerId;
       const sitePath = path + '/addresses';

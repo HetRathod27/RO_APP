@@ -1,5 +1,5 @@
-import { IsOptional, Matches, MaxLength, IsNotEmpty, IsString } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsOptional, Matches, MaxLength, ValidateIf, IsString } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateBusinessDto {
   @IsOptional() @Matches(/^[a-zA-Z0-9._-]{2,128}@[a-zA-Z0-9.-]{2,64}$/) upiId?: string;
@@ -14,8 +14,9 @@ export class UpdateBusinessDto {
   @IsOptional() @IsString() @MaxLength(90) phones?: string;
   @IsOptional() @IsString() @MaxLength(90) signature?: string;
   @IsOptional() @IsString() @MaxLength(900) terms?: string;
-  @ApiProperty({ example: 'PureAqua Services Private Limited' })
+  @ApiPropertyOptional({ example: 'PureAqua Services Private Limited' })
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
-  @IsNotEmpty({ message: 'Business name is required' })
-  name: string;
+  @Matches(/\S/, { message: 'Business name is required' })
+  name?: string;
 }

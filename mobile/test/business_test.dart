@@ -141,6 +141,63 @@ class FixtureClient extends ApiClient {
   }
 }
 
+class _InstallationClient extends FixtureClient {
+  Map? saved;
+  String? endpoint;
+  static const shop = {'id': 'shop', 'label': 'Shop', 'lines': 'Market Road'};
+  @override
+  Future<dynamic> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
+  }) async {
+    if (path == '/customers/customer') {
+      return {
+        ...customer,
+        'addresses': [
+          {'id': 'home', 'label': 'Home'},
+          shop,
+        ],
+      };
+    }
+    if (path == '/ro-units/unit') return {...unit, 'addressId': 'shop'};
+    if (path == '/ro-units') {
+      return [
+        {...unit, 'addressId': 'shop'},
+      ];
+    }
+    if (path == '/catalogue/models') return [];
+    if (path == '/jobs/job12345') {
+      return {
+        ...job,
+        'status': 'IN_PROGRESS',
+        'kind': 'INSTALLATION',
+        'installationSite': shop,
+        'installationModels': [
+          {'id': 'prime', 'name': 'Prime', 'active': true},
+        ],
+        if (saved != null) ...{
+          'roUnitId': 'new',
+          'roUnit': {...unit, 'site': shop, 'photos': []},
+        },
+      };
+    }
+    return super.get(path, queryParameters: queryParameters);
+  }
+
+  @override
+  Future<dynamic> post(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    endpoint = path;
+    saved = data as Map;
+    if (path == '/jobs') return job;
+    return {...unit, 'id': 'new'};
+  }
+}
+
 class SignedIn extends AuthNotifier {
   final String role;
   SignedIn(this.role);
@@ -536,6 +593,100 @@ void main() {
       }
     }
   }
+  for (final role in ['OWNER', 'TECHNICIAN']) {
+    testWidgets('installation address and registration $role', (tester) async {
+      final client = _InstallationClient();
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(client),
+          authProvider.overrideWith(() => SignedIn(role)),
+        ],
+      );
+      addTearDown(container.dispose);
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = container.read(routerProvider);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: RepaintBoundary(key: key, child: const SterlingROApp()),
+        ),
+      );
+      await container.read(localeProvider.notifier).setLocale('en');
+      await tester.pumpAndSettle();
+      Future<void> tap(String text) async {
+        final target = find.text(text).last;
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      if (role == 'OWNER') {
+        router.push('/ro-units/create?customerId=customer&replacesId=unit');
+        await tester.pumpAndSettle();
+        expect(find.text('Shop · Market Road').hitTestable(), findsOneWidget);
+      } else {
+        router.go('/jobs/job12345');
+        await tester.pumpAndSettle();
+        await tap('Register product');
+        expect(find.textContaining('Market Road'), findsOneWidget);
+        expect(find.text('Manage models'), findsNothing);
+        expect(find.text('Replacing a machine'), findsNothing);
+        await tap('Blue');
+        await tap('RO model');
+        await tap('Prime');
+      }
+      if (capture) {
+        await tester.runAsync(() async {
+          final image =
+              await (key.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary)
+                  .toImage();
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          File(
+            'build/installation-$role.png',
+          ).writeAsBytesSync(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tap('Save product');
+      expect(client.saved?['addressId'], 'shop');
+      expect(client.saved?['customerId'], 'customer');
+      if (role == 'OWNER') {
+        expect(client.saved?['replacesId'], 'unit');
+        expect(client.endpoint, '/ro-units');
+        router.push('/jobs/create?customerId=customer');
+        await tester.pumpAndSettle();
+        await tap('Service');
+        await tap('Installation');
+        await tap('Installation address');
+        await tap('Shop · Market Road');
+        await tester.enterText(find.byType(TextField).last, 'Install');
+        final submit = find.descendant(
+          of: find.byType(Form),
+          matching: find.text('Schedule Service Job'),
+        );
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(client.endpoint, '/jobs');
+        expect(client.saved?['installationAddressId'], 'shop');
+        expect(client.saved?['roUnitId'], isNull);
+      } else {
+        expect(client.endpoint, '/ro-units/installation/job12345');
+        expect(client.saved?['roModelId'], 'prime');
+        expect(
+          find.text('Add a product photo to complete installation.'),
+          findsOneWidget,
+        );
+      }
+    });
+  }
+
   testWidgets('technician UI hides owner controls and blocks owner routes', (
     tester,
   ) async {

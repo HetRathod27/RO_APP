@@ -35,9 +35,14 @@ class ROUnitsRepository {
     return ROUnitModel.fromJson(Map<String, dynamic>.from(response as Map));
   }
 
-  Future<ROUnitModel> createROUnit(ROUnitModel unit) async {
+  Future<ROUnitModel> createROUnit(
+    ROUnitModel unit, {
+    String? installationJobId,
+  }) async {
     final response = await apiClient.post(
-      ApiEndpoints.roUnits,
+      installationJobId == null
+          ? ApiEndpoints.roUnits
+          : '${ApiEndpoints.roUnits}/installation/$installationJobId',
       data: unit.toJson(),
     );
     return ROUnitModel.fromJson(Map<String, dynamic>.from(response as Map));

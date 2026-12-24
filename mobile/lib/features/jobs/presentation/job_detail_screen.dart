@@ -4,6 +4,7 @@ import '../../../app/localization/app_localization.dart';
 import '../../customers/providers/customers_provider.dart';
 import '../../reports/field_reports.dart';
 import '../../ro_units/presentation/product_photos.dart';
+import '../../ro_units/presentation/add_edit_ro_unit_screen.dart';
 import '../../ro_units/providers/ro_units_provider.dart';
 import '../../amc/providers/amc_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -338,6 +339,9 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         loading: () => LoadingIndicator(message: context.tr('loading_job')),
         error: (err, _) => Center(child: Text(context.tr('load_failed'))),
         data: (job) {
+          final gu = Localizations.localeOf(context).languageCode == 'gu';
+          final installation = job.kind == 'INSTALLATION';
+          final needsRegistration = installation && job.roUnitId == null;
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -790,14 +794,45 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                     ),
                   ],
 
+                  if (needsRegistration &&
+                      job.siteId != null &&
+                      (job.status == 'ASSIGNED' || job.status == 'IN_PROGRESS'))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.add),
+                      label: Text(gu ? 'ઉત્પાદન ઉમેરો' : 'Register product'),
+                      onPressed: () async {
+                        final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AddEditROUnitScreen(
+                              customerId: job.customerId,
+                              installation: job,
+                            ),
+                          ),
+                        );
+                        if (!mounted || saved != true) return;
+                        ref.invalidate(jobDetailProvider(job.id));
+                        ref.invalidate(assignedVisitsProvider);
+                        ref.invalidate(jobsListProvider);
+                      },
+                    ),
                   // If IN_PROGRESS
                   if (job.status == 'IN_PROGRESS') ...[
-                    AppButton(
-                      text: context.tr('ui_complete_service'),
-                      icon: Icons.check_circle_rounded,
-                      isLoading: _isActionLoading,
-                      onPressed: _handleCompleteJob,
-                    ),
+                    if (installation &&
+                        !needsRegistration &&
+                        job.thumbnailId == null)
+                      Text(
+                        gu
+                            ? 'કામ પૂરું કરવા માટે ફોટો ઉમેરો'
+                            : 'Add a product photo to complete installation.',
+                      )
+                    else if (!needsRegistration)
+                      AppButton(
+                        text: context.tr('ui_complete_service'),
+                        icon: Icons.check_circle_rounded,
+                        isLoading: _isActionLoading,
+                        onPressed: _handleCompleteJob,
+                      ),
                     const SizedBox(height: 10),
                     Row(
                       children: [

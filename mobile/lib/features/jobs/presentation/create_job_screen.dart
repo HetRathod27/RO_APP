@@ -35,7 +35,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
 
   String? _selectedCustomerId;
   String kind = 'SERVICE';
-  String? _selectedUnitId;
+  String? _selectedUnitId, _installationAddressId;
   DateTime _scheduledDate = DateFormatter.indiaNow().add(
     const Duration(hours: 2),
   );
@@ -91,13 +91,15 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
       return;
     }
     if (!_formKey.currentState!.validate()) return;
-    if (kind == 'INSTALLATION' && _selectedUnitId == null) {
+    if (kind == 'INSTALLATION' &&
+        _selectedUnitId == null &&
+        _installationAddressId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             Localizations.localeOf(context).languageCode == 'gu'
-                ? 'ઉત્પાદન પસંદ કરો'
-                : 'Select the product to install',
+                ? 'ઇન્સ્ટોલેશનનું સરનામું પસંદ કરો'
+                : 'Select the installation address',
           ),
         ),
       );
@@ -126,6 +128,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
         customerId: _selectedCustomerId!,
         roUnitId: _selectedUnitId,
         kind: kind,
+        siteId: _installationAddressId,
         status: 'SCHEDULED',
         priority: 'MEDIUM',
         description: _descriptionController.text.trim(),
@@ -169,6 +172,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final gu = Localizations.localeOf(context).languageCode == 'gu';
+    final onsite = gu
+        ? 'મુલાકાત સમયે ઉત્પાદન ઉમેરો'
+        : 'Register during installation';
     final unitsAsync = _selectedCustomerId != null
         ? ref.watch(roUnitsByCustomerProvider(_selectedCustomerId!))
         : null;
@@ -204,6 +211,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                   setState(() {
                     _selectedCustomerId = val;
                     _selectedUnitId = null;
+                    _installationAddressId = null;
                     _contractId = null;
                   });
                 },
@@ -215,10 +223,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                 Text(
                   Localizations.localeOf(context).languageCode == 'gu'
                       ? (kind == 'INSTALLATION'
-                            ? 'ઉત્પાદન *'
+                            ? 'ઉત્પાદન'
                             : 'ઉત્પાદન (વૈકલ્પિક)')
                       : (kind == 'INSTALLATION'
-                            ? context.tr('product_required')
+                            ? 'Product'
                             : context.tr('product_optional')),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
@@ -228,7 +236,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                   error: (e, _) => Text(context.tr('load_failed')),
                   data: (units) {
                     return DropdownButtonFormField<String>(
-                      key: ValueKey(_selectedCustomerId),
+                      key: ValueKey((_selectedCustomerId, kind)),
                       isExpanded: true,
                       initialValue: _selectedUnitId,
                       decoration: const InputDecoration(
@@ -238,12 +246,18 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                         ),
                       ),
                       hint: Text(
-                        context.tr('ui_select_purifier_unit_optional'),
+                        kind == 'INSTALLATION'
+                            ? onsite
+                            : context.tr('ui_select_purifier_unit_optional'),
                       ),
                       items: [
                         DropdownMenuItem(
                           value: null,
-                          child: Text(context.tr('no_product')),
+                          child: Text(
+                            kind == 'INSTALLATION'
+                                ? onsite
+                                : context.tr('no_product'),
+                          ),
                         ),
                         ...units.map((u) {
                           return DropdownMenuItem(
@@ -273,6 +287,50 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                 const SizedBox(height: 16),
               ],
 
+              if (kind == 'INSTALLATION' &&
+                  _selectedUnitId == null &&
+                  _selectedCustomerId != null) ...[
+                ref
+                    .watch(customerDetailProvider(_selectedCustomerId!))
+                    .when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (_, _) => TextButton(
+                        onPressed: () => ref.invalidate(
+                          customerDetailProvider(_selectedCustomerId!),
+                        ),
+                        child: Text(context.tr('ui_retry')),
+                      ),
+                      data: (customer) => DropdownButtonFormField<String>(
+                        key: ValueKey(_selectedCustomerId),
+                        isExpanded: true,
+                        initialValue: _installationAddressId,
+                        decoration: InputDecoration(
+                          labelText: gu
+                              ? 'ઇન્સ્ટોલેશનનું સરનામું'
+                              : 'Installation address',
+                        ),
+                        items: [
+                          for (final site in customer.sites)
+                            DropdownMenuItem(
+                              value: site['id'].toString(),
+                              child: Text(
+                                [
+                                  site['label'],
+                                  site['lines'],
+                                  site['area'],
+                                  site['city'],
+                                  site['pincode'],
+                                ].whereType<String>().join(' · '),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _installationAddressId = value),
+                      ),
+                    ),
+                const SizedBox(height: 16),
+              ],
               // Problem / Service description
               AppTextField(
                 controller: _descriptionController,

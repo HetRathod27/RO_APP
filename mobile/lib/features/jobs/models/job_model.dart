@@ -21,6 +21,7 @@ class JobModel {
   final String? customerPhone;
   final String? customerAddress;
   final String? siteId;
+  final List<Map> installationModels;
   final String? destination;
   final String? thumbnailId;
   final String? previousVisit;
@@ -70,6 +71,7 @@ class JobModel {
     this.customerPhone,
     this.customerAddress,
     this.siteId,
+    this.installationModels = const [],
     this.destination,
     this.previousVisit,
     this.thumbnailId,
@@ -107,7 +109,7 @@ class JobModel {
       cAddress = json['customer']['address']?.toString();
     }
 
-    final site = json['roUnit']?['site'] as Map?;
+    final site = (json['roUnit']?['site'] ?? json['installationSite']) as Map?;
     final address = [
       site?['lines'],
       site?['area'],
@@ -191,7 +193,11 @@ class JobModel {
       customerName: cName,
       customerPhone: cPhone,
       customerAddress: cAddress,
-      siteId: site?['id']?.toString(),
+      siteId:
+          site?['id']?.toString() ?? json['installationAddressId']?.toString(),
+      installationModels: (json['installationModels'] as List? ?? [])
+          .whereType<Map>()
+          .toList(),
       hasSchedule: json['scheduledAt'] != null || json['scheduledDate'] != null,
       destination: site?['latitude'] != null && site?['longitude'] != null
           ? "${site!['latitude']},${site['longitude']}"
@@ -227,6 +233,8 @@ class JobModel {
       if (roUnitId != null && roUnitId!.isNotEmpty) 'roUnitId': roUnitId,
       'issueDescription': description,
       'serviceType': kind,
+      if (kind == 'INSTALLATION' && roUnitId == null && siteId != null)
+        'installationAddressId': siteId,
       if (hasSchedule) 'scheduledAt': scheduledAt.toUtc().toIso8601String(),
       if (amcCovered) 'amcCovered': true,
       if (amcCovered) 'amcContractId': amcContractId,

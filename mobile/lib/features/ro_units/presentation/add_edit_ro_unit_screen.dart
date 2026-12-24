@@ -1,3 +1,5 @@
+import '../../jobs/models/job_model.dart';
+import '../../../core/utils/date_formatter.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../customers/providers/customers_provider.dart';
 import '../../shell/presentation/catalogue_screen.dart';
@@ -16,12 +18,14 @@ class AddEditROUnitScreen extends ConsumerStatefulWidget {
   final String customerId;
   final String? unitId;
   final String? replacesId;
+  final JobModel? installation;
 
   const AddEditROUnitScreen({
     super.key,
     required this.customerId,
     this.unitId,
     this.replacesId,
+    this.installation,
   });
 
   bool get isEdit => unitId != null;
@@ -35,7 +39,9 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
   bool get gu => Localizations.localeOf(context).languageCode == 'gu';
   String? siteId, modelId, replaceId;
   String status = 'ACTIVE';
-  late Future<List> catalogue = loadCatalogue();
+  late Future<List> catalogue = widget.installation == null
+      ? loadCatalogue()
+      : Future.value(widget.installation!.installationModels);
   Future<List> loadCatalogue() async =>
       await ref.read(apiClientProvider).get('/catalogue/models') as List;
   final _formKey = GlobalKey<FormState>();
@@ -54,7 +60,12 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
   void initState() {
     super.initState();
     replaceId = widget.replacesId;
-    if (widget.isEdit) _loadUnit();
+    if (widget.installation != null) {
+      siteId = widget.installation!.siteId;
+      _installationDate = DateFormatter.indiaNow();
+    } else if (widget.isEdit || replaceId != null) {
+      _loadUnit();
+    }
   }
 
   Future<void> _loadUnit() async {
@@ -62,9 +73,13 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
     try {
       final u = await ref
           .read(roUnitsRepositoryProvider)
-          .getROUnitById(widget.unitId!);
+          .getROUnitById(widget.unitId ?? replaceId!);
       if (!mounted) return;
       siteId = u.addressId;
+      if (!widget.isEdit) {
+        setState(() => _isLoading = false);
+        return;
+      }
       category = u.category;
       status = u.status;
       modelId = u.roModelId;
@@ -113,14 +128,28 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
+    if (widget.installation != null &&
+        category == 'RO' &&
+        (colour.text.trim().isEmpty ||
+            (modelId == null && _modelController.text.trim().isEmpty))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            gu ? 'મોડલ અને રંગ પસંદ કરો' : 'Enter the model and colour',
+          ),
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
 
     try {
-      final sites =
-          ref.read(customerDetailProvider(widget.customerId)).value?.sites ??
-          const <Map>[];
+      final sites = siteId != null
+          ? const <Map>[]
+          : ref.read(customerDetailProvider(widget.customerId)).value?.sites ??
+                const <Map>[];
       final chosenSite =
           siteId ?? (sites.isNotEmpty ? sites.first['id']?.toString() : null);
       final unit = ROUnitModel(
@@ -160,14 +189,23 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
         if (!mounted) return;
         ref.invalidate(roUnitDetailProvider(widget.unitId!));
       } else {
-        await repo.createROUnit(unit);
+        await repo.createROUnit(
+          unit,
+          installationJobId: widget.installation?.id,
+        );
+        if (!mounted) return;
+        if (replaceId != null) ref.invalidate(roUnitDetailProvider(replaceId!));
       }
 
       if (!mounted) return;
       ref.invalidate(dashboardSummaryProvider);
       ref.invalidate(roUnitsByCustomerProvider(widget.customerId));
       ref.invalidate(customerDetailProvider(widget.customerId));
-      if (mounted) context.pop();
+      if (widget.installation != null) {
+        Navigator.of(context).pop(true);
+      } else {
+        context.pop();
+      }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -182,15 +220,19 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customer = ref.watch(customerDetailProvider(widget.customerId));
-    final sites = customer.value?.sites ?? const <Map>[];
-    final previous =
-        ref
-            .watch(roUnitsByCustomerProvider(widget.customerId))
-            .value
-            ?.where((u) => u.status == 'ACTIVE')
-            .toList() ??
-        <ROUnitModel>[];
+    final visit = widget.installation;
+    final sites = visit != null
+        ? const <Map>[]
+        : ref.watch(customerDetailProvider(widget.customerId)).value?.sites ??
+              const <Map>[];
+    final previous = visit != null
+        ? <ROUnitModel>[]
+        : ref
+                  .watch(roUnitsByCustomerProvider(widget.customerId))
+                  .value
+                  ?.where((u) => u.status == 'ACTIVE')
+                  .toList() ??
+              <ROUnitModel>[];
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -209,9 +251,19 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (visit != null) ...[
+                      Text(
+                        [
+                          visit.customerName,
+                          visit.customerAddress,
+                        ].whereType<String>().join(' · '),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     if (sites.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
                         isExpanded: true,
+                        key: ValueKey(siteId),
                         initialValue: sites.any((a) => a['id'] == siteId)
                             ? siteId
                             : sites.first['id']?.toString(),
@@ -269,7 +321,14 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                               ),
                             ),
                         ],
-                        onChanged: (v) => replaceId = v == '' ? null : v,
+                        onChanged: (v) => setState(() {
+                          replaceId = v == '' ? null : v;
+                          if (replaceId != null) {
+                            siteId = previous
+                                .firstWhere((u) => u.id == replaceId)
+                                .addressId;
+                          }
+                        }),
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -413,25 +472,26 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                           );
                         },
                       ),
-                      TextButton.icon(
-                        onPressed: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  const CatalogueScreen(models: true),
-                            ),
-                          );
-                          if (mounted) {
-                            setState(() {
-                              modelId = null;
-                              catalogue = loadCatalogue();
-                            });
-                          }
-                        },
-                        icon: const Icon(Icons.edit_outlined),
-                        label: Text(gu ? 'મોડલ સૂચિ' : 'Manage models'),
-                      ),
+                      if (visit == null)
+                        TextButton.icon(
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    const CatalogueScreen(models: true),
+                              ),
+                            );
+                            if (mounted) {
+                              setState(() {
+                                modelId = null;
+                                catalogue = loadCatalogue();
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.edit_outlined),
+                          label: Text(gu ? 'મોડલ સૂચિ' : 'Manage models'),
+                        ),
                     ],
                     if (widget.isEdit && category == 'RO' && modelId == null)
                       AppTextField(
@@ -485,7 +545,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                            if (_installationDate != null)
+                            if (_installationDate != null && visit == null)
                               IconButton(
                                 onPressed: () =>
                                     setState(() => _installationDate = null),

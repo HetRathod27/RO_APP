@@ -77,6 +77,12 @@ Repair diagnosis and work are labelled lines in completion notes so earlier visi
 - Keep the Flutter defaults for release optimization and preserve the signing gate. Additional shrinking requires release runtime verification. Restore cupertino_icons because the SDK references CupertinoIcons.back (U+F3CF) even with no direct application imports. The original tree-shaken font contained that glyph and cost 533 compressed bytes. Removing the package caused a missing-font warning.
 - Compare only matching QA release builds. The first reported 64% difference compared universal and arm64-only APKs. It cannot establish a code-size saving. A single debounced request also cannot stand in for 100 completed searches.
 
+## Customer forms — 24 December 2026
+
+- Name and mobile number are sufficient for quick creation. Another address needs a street line. Email, city, area, label, PIN and referral details remain optional. Editing submits changed values so untouched legacy data can remain as recorded. Gujarati phone and PIN digits are converted to ASCII.
+- Fetch Current Address uses the existing one-shot foreground location request. A separate client sends only latitude, longitude and a result limit to the [Photon public service](https://github.com/komoot/photon#demo-server). No business token, name, phone or typed address is sent. Fill only empty fields. A six-second lookup timeout or missing result leaves manual input available. Saving GPS coordinates remains a separate confirmed action.
+- Customer detail skips Riverpod retries on 401, 403 and 404. A shared unavailable message avoids revealing whether a customer belongs to someone else. The server still filters by tenant and assignment.
+
 ## Installation registration — 24 December 2026
 
 - An owner can schedule an installation with an existing product or choose the customer address for on-site registration. The latter stores a nullable site reference on the visit so the server can check the technician's selection independently. Existing visits need no backfill.

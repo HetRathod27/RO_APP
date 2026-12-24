@@ -1,5 +1,12 @@
 # V2 execution record
 
+## 24 December 2026 — Customer forms and F4
+
+- **Implemented** R-CUST-2, R-CUST-6, R-ADDR-1 and R-GPS-4. One owner Add Customer action, grouped forms, optional legacy fields, Gujarati text and digits, inline validation and foreground address suggestions. GPS storage remains separate.
+- **Tested** R-PERM-3 and F4. Customer detail does not repeat denied requests. The browser QA baseline was 11 reads over 38,977 ms. See the handoff for Chrome measurements. The server still denies unrelated technician and cross-business links.
+- **Tested** Prisma validation, backend build, types, lint, formatting, 38 unit tests, 6 HTTP tests, generated PostgreSQL `--customer-forms`, focused Flutter format and analysis, 43 Flutter tests and the debug web build. No migration. Device performance and build size were not measured.
+- **Deferred** Physical GPS and live third-party lookup. Chrome uses a simulated position and intercepted lookup responses.
+
 ## 24 December 2026 — Installation registration
 
 - **Tested** R-PERM-1, R-JOB-1, R-PROD-2, R-DATA-4 and R-PHOTO-1. The isolated PostgreSQL `--installation` test covered scope denials, concurrent registration, photo enforcement and second-site replacement history. Both migration paths, Prisma validation, backend build, types, lint, formatting, 38 unit and 6 HTTP tests passed.

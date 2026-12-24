@@ -16,7 +16,7 @@ class ApiException implements Exception {
       final code = data['code']?.toString() ?? 'ERROR_$statusCode';
       final message =
           data['message']?.toString() ?? 'An unexpected error occurred';
-      final detailsRaw = data['details'];
+      final detailsRaw = data['details'] ?? data['message'];
       List<String> details = [];
       if (detailsRaw is List) {
         details = detailsRaw.map((e) => e.toString()).toList();

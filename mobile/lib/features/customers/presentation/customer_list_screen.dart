@@ -205,10 +205,6 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                                     'gu'
                                 ? 'તમને સોંપેલ મુલાકાતોના ગ્રાહકો અહીં દેખાશે.'
                                 : 'Customers from your assigned visits will appear here.'),
-                      actionText: isOwner ? context.tr('add_customer') : null,
-                      onAction: isOwner
-                          ? () => context.push('/customers/create')
-                          : null,
                     );
                   }
 

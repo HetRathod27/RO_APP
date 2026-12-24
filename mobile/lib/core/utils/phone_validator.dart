@@ -10,11 +10,16 @@ class PhoneValidator {
 
   static bool isValid(String? phone) => isValidIndianPhone(phone);
 
+  static String asciiDigits(String text) => text.replaceAllMapped(
+    RegExp('[૦-૯]'),
+    (m) => (m[0]!.codeUnitAt(0) - 0xae6).toString(),
+  );
+
   /// Cleans the phone number to standard 10 digits
   static String clean(String phone) {
-    return phone
-        .replaceAll(RegExp(r'[\s-]'), '')
-        .replaceFirst(RegExp(r'^(\+91|0)'), '');
+    return asciiDigits(
+      phone,
+    ).replaceAll(RegExp(r'[\s-]'), '').replaceFirst(RegExp(r'^(\+91|0)'), '');
   }
 
   static String format(String phone) {

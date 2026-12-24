@@ -8,6 +8,7 @@ import '../../../core/utils/phone_validator.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../models/customer_model.dart';
+import 'address_form.dart';
 import '../providers/customers_provider.dart';
 
 class AddEditCustomerScreen extends ConsumerStatefulWidget {
@@ -23,17 +24,9 @@ class AddEditCustomerScreen extends ConsumerStatefulWidget {
 }
 
 class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _addressController = TextEditingController();
-  final _cityController = TextEditingController();
-  final _pincodeController = TextEditingController();
+  final fields = CustomerFields();
   String? source;
-  final referrer = TextEditingController(), refNotes = TextEditingController();
-  final _notesController = TextEditingController();
-
+  CustomerModel? original;
   bool _isLoading = false;
 
   @override
@@ -51,43 +44,39 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
           .read(customersRepositoryProvider)
           .getCustomerById(widget.customerId!);
       if (!mounted) return;
-      _nameController.text = customer.name;
-      _phoneController.text = customer.phone;
-      _emailController.text = customer.email ?? '';
-      _addressController.text = customer.address ?? '';
-      _cityController.text = customer.city ?? '';
-      _pincodeController.text = customer.pincode ?? '';
+      original = customer;
+      fields.original = customer.toJson();
+      for (final entry in customer.toJson().entries) {
+        if (entry.key != 'referenceSource') {
+          fields[entry.key].text = entry.value?.toString() ?? '';
+        }
+      }
       source = customer.referenceSource;
-      referrer.text = customer.referrerName ?? "";
-      refNotes.text = customer.referenceNotes ?? "";
-      _notesController.text = customer.notes ?? '';
       setState(() => _isLoading = false);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(context.tr('load_failed'))));
-        context.pop();
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/customers');
+        }
       }
     }
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _emailController.dispose();
-    _addressController.dispose();
-    _cityController.dispose();
-    _pincodeController.dispose();
-    referrer.dispose();
-    refNotes.dispose();
-    _notesController.dispose();
+    fields.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !fields.validate()) return;
+    String? optional(String key) =>
+        fields.value(key).isEmpty ? null : fields.value(key);
 
     setState(() {
       _isLoading = true;
@@ -96,31 +85,27 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
     try {
       final customer = CustomerModel(
         id: widget.customerId ?? '',
-        name: _nameController.text.trim(),
-        phone: PhoneValidator.clean(_phoneController.text),
-        email: _emailController.text.trim().isEmpty
+        name: fields.value('name'),
+        phone: PhoneValidator.clean(fields.value('phone')),
+        email: optional('email'),
+        address: optional('address'),
+        city: optional('city'),
+        pincode: optional('pincode') == null
             ? null
-            : _emailController.text.trim(),
-        address: _addressController.text.trim().isEmpty
-            ? null
-            : _addressController.text.trim(),
-        city: _cityController.text.trim().isEmpty
-            ? null
-            : _cityController.text.trim(),
-        pincode: _pincodeController.text.trim().isEmpty
-            ? null
-            : _pincodeController.text.trim(),
+            : PhoneValidator.asciiDigits(fields.value('pincode')),
         referenceSource: source,
-        referrerName: referrer.text.trim(),
-        referenceNotes: refNotes.text.trim(),
-        notes: _notesController.text.trim().isEmpty
-            ? null
-            : _notesController.text.trim(),
+        referrerName: optional('referrerName'),
+        referenceNotes: optional('referenceNotes'),
+        notes: optional('notes'),
       );
 
       final repo = ref.read(customersRepositoryProvider);
       if (widget.isEdit) {
-        await repo.updateCustomer(widget.customerId!, customer);
+        await repo.updateCustomer(
+          widget.customerId!,
+          customer,
+          original: original,
+        );
       } else {
         final created = await repo.createCustomer(customer);
         if (!mounted) return;
@@ -147,9 +132,14 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
       }
 
       if (mounted) {
-        context.pop();
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/customers');
+        }
       }
     } catch (e) {
+      if (!mounted || fields.serverErrors(e)) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.tr('save_failed')),
@@ -172,165 +162,133 @@ class _AddEditCustomerScreenState extends ConsumerState<AddEditCustomerScreen> {
               : context.tr('ui_add_new_customer'),
         ),
       ),
-      body: _isLoading
+      body: _isLoading && widget.isEdit && original == null
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppTextField(
-                      controller: _nameController,
-                      label: context.tr('ui_customer_full_name'),
-                      hint: context.tr('example_customer'),
-                      prefix: const Icon(
-                        Icons.person_outline,
-                        size: 20,
-                        color: AppColors.textSecondary,
+              child: AbsorbPointer(
+                absorbing: _isLoading,
+                child: Form(
+                  key: fields.key,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FieldGroup(
+                        context.inGujarati ? 'સંપર્ક વિગતો' : 'Contact details',
                       ),
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return Localizations.localeOf(context).languageCode ==
-                                  'gu'
-                              ? 'ગ્રાહકનું નામ જરૂરી છે'
-                              : 'Customer name is required';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 16),
+                      AppTextField(
+                        controller: fields['name'],
+                        label: context.tr('ui_customer_full_name'),
+                        hint: context.tr('example_customer'),
+                        prefix: const Icon(
+                          Icons.person_outline,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                        validator: (_) => fields.check(context, 'name'),
+                      ),
+                      const SizedBox(height: 16),
 
-                    AppTextField(
-                      controller: _phoneController,
-                      label: context.tr('ui_10_digit_mobile_number'),
-                      hint: '9876543210',
-                      keyboardType: TextInputType.phone,
-                      prefix: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 14,
-                        ),
-                        child: const Text(
-                          '+91 ',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                      AppTextField(
+                        controller: fields['phone'],
+                        label: context.tr('ui_10_digit_mobile_number'),
+                        hint: '9876543210',
+                        keyboardType: TextInputType.phone,
+                        prefix: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 14,
                           ),
-                        ),
-                      ),
-                      validator: (v) => PhoneValidator.validate(v) == null
-                          ? null
-                          : context.tr(
-                              v == null || v.trim().isEmpty
-                                  ? 'phone_required'
-                                  : 'phone_invalid',
+                          child: const Text(
+                            '+91 ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    AppTextField(
-                      controller: _emailController,
-                      label: context.tr('ui_email_address_optional'),
-                      hint: 'customer@example.com',
-                      keyboardType: TextInputType.emailAddress,
-                      prefix: const Icon(
-                        Icons.email_outlined,
-                        size: 20,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    AppTextField(
-                      controller: _addressController,
-                      label: context.tr('ui_service_address'),
-                      hint: 'House/Flat No., Society, Road',
-                      maxLines: 2,
-                      prefix: const Icon(
-                        Icons.home_outlined,
-                        size: 20,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: AppTextField(
-                            controller: _cityController,
-                            label: context.tr('ui_city'),
-                            hint: context.tr('example_city'),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 1,
-                          child: AppTextField(
-                            controller: _pincodeController,
-                            label: context.tr('ui_pincode'),
-                            hint: '380001',
-                            keyboardType: TextInputType.number,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    AppTextField(
-                      controller: _notesController,
-                      label: context.tr('ui_service_location_notes'),
-                      hint: context.tr('example_note'),
-                      maxLines: 2,
-                    ),
-                    DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: source,
-                      decoration: InputDecoration(
-                        labelText: context.tr('source'),
+                        validator: (_) => fields.check(context, 'phone'),
                       ),
-                      items: [
-                        for (final value in [
-                          'Instagram',
-                          'Facebook',
-                          'YouTube',
-                          'Google',
-                          'Existing customer referral',
-                          'Friend or relative',
-                          'Walk-in',
-                          'Advertisement',
-                          'Other',
-                        ])
-                          DropdownMenuItem(
-                            value: value,
-                            child: Text(context.tr(value)),
-                          ),
-                      ],
-                      onChanged: (v) => source = v,
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      controller: referrer,
-                      label: context.tr('referrer'),
-                    ),
-                    const SizedBox(height: 16),
-                    AppTextField(
-                      controller: refNotes,
-                      label: context.tr('reference_notes'),
-                    ),
-                    const SizedBox(height: 28),
+                      const SizedBox(height: 16),
 
-                    AppButton(
-                      text: widget.isEdit
-                          ? context.tr('ui_update_customer')
-                          : context.tr('ui_save_customer'),
-                      isLoading: _isLoading,
-                      onPressed: _save,
-                    ),
-                  ],
+                      AppTextField(
+                        controller: fields['email'],
+                        validator: (_) => fields.check(context, 'email'),
+                        label: context.tr('ui_email_address_optional'),
+                        hint: 'customer@example.com',
+                        keyboardType: TextInputType.emailAddress,
+                        prefix: const Icon(
+                          Icons.email_outlined,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      AddressFields(fields),
+                      AppTextField(
+                        controller: fields['notes'],
+                        validator: (_) => fields.check(context, 'notes'),
+                        label: context.tr('ui_service_location_notes'),
+                        hint: context.tr('example_note'),
+                        maxLines: 2,
+                      ),
+                      const SizedBox(height: 16),
+                      FieldGroup(
+                        context.inGujarati
+                            ? 'સંદર્ભ (વૈકલ્પિક)'
+                            : 'Referral (optional)',
+                      ),
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: source,
+                        decoration: InputDecoration(
+                          labelText: context.tr('source'),
+                        ),
+                        items: [
+                          for (final value in [
+                            'Instagram',
+                            'Facebook',
+                            'YouTube',
+                            'Google',
+                            'Existing customer referral',
+                            'Friend or relative',
+                            'Walk-in',
+                            'Advertisement',
+                            'Other',
+                          ])
+                            DropdownMenuItem(
+                              value: value,
+                              child: Text(context.tr(value)),
+                            ),
+                        ],
+                        onChanged: (v) => source = v,
+                      ),
+                      const SizedBox(height: 16),
+                      AppTextField(
+                        controller: fields['referrerName'],
+                        validator: (_) => fields.check(context, 'referrerName'),
+                        label: context.tr('referrer'),
+                      ),
+                      const SizedBox(height: 16),
+                      AppTextField(
+                        controller: fields['referenceNotes'],
+                        validator: (_) =>
+                            fields.check(context, 'referenceNotes'),
+                        label: context.tr('reference_notes'),
+                      ),
+                      const SizedBox(height: 28),
+
+                      AppButton(
+                        text: widget.isEdit
+                            ? context.tr('ui_update_customer')
+                            : context.tr('ui_save_customer'),
+                        isLoading: _isLoading,
+                        onPressed: _save,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -46,11 +46,17 @@ class CustomersRepository {
 
   Future<CustomerModel> updateCustomer(
     String id,
-    CustomerModel customer,
-  ) async {
+    CustomerModel customer, {
+    CustomerModel? original,
+  }) async {
+    final data = customer.toJson();
+    if (original != null) {
+      final before = original.toJson();
+      data.removeWhere((key, value) => before[key] == value);
+    }
     final response = await apiClient.patch(
       '${ApiEndpoints.customers}/$id',
-      data: customer.toJson(),
+      data: data,
     );
     return CustomerModel.fromJson(Map<String, dynamic>.from(response as Map));
   }

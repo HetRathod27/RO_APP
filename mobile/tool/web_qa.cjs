@@ -5,6 +5,7 @@ const { mkdirSync } = require("node:fs");
 const assert = require("node:assert/strict");
 const origin = "http://127.0.0.1:35484";
 const base = "http://127.0.0.1:35483/api/v1/";
+const customerForms = process.argv.includes('--customer-forms');
 const performanceRun = process.argv.includes("--performance");
 const visual = process.argv.find(arg=>['--before','--after'].includes(arg));
 const out = visual ? 'build/browser-qa/'+visual.slice(2) : 'build/browser-qa';
@@ -191,7 +192,7 @@ async function main(technician = false) {
       discountPaise: 5000,
       requestId: randomUUID(),
     });
-    if (!process.argv.includes('--backup')) {
+    if (!customerForms && !process.argv.includes('--backup')) {
       await api("backups/setup", {});
       await api("backups", {});
     }
@@ -234,6 +235,36 @@ async function main(technician = false) {
     if (await page.getByRole("button", { name: "Login", exact: true }).count())
       await page.getByRole("button", { name: "Login", exact: true }).click();
     await pause(1500);
+    if (customerForms) {
+      let forbidden = unrelatedCustomer;
+      if (!technician) {
+        const ownToken = token;
+        token = (await api('auth/register',{email:randomUUID()+'@example.org',password,name:'QA',businessName:'Other QA'})).accessToken;
+        forbidden = await api('customers',{name:'Hidden Customer',phone:'9876500021'});
+        token = ownToken;
+      }
+      const url = base + 'customers/' + forbidden.id;
+      let reads = 0;
+      page.on('request', request => {
+        if (request.method() === 'GET' && request.url() === url) reads++;
+      });
+      const denied = page.waitForResponse(r => r.url() === url && r.request().method() === 'GET');
+      allowNetworkFailure = true;
+      const start = Date.now();
+      await page.goto(origin + '/#/customers/' + forbidden.id);
+      assert.equal((await denied).status(), 404);
+      await page.getByText('Customer unavailable', {exact:true}).first().waitFor({timeout:3000});
+      const elapsed = Date.now() - start;
+      await snap(technician ? 'customer-denied' : 'customer-foreign');
+      assert.equal(reads, 1);
+      assert.doesNotMatch(await tree(), /Private Road|Hidden Customer|Add address/);
+      assert.ok(elapsed < 4000);
+      console.log(technician ? 'Technician' : 'Owner', 'denied customer in', elapsed, 'ms with one 404');
+      if (technician) return;
+      allowNetworkFailure = false;
+      await page.goto(origin+'/#/customers');
+      await pause(800);
+    }
     if (technician) {
       await snap("technician");
       const work = await tree();
@@ -320,7 +351,7 @@ async function main(technician = false) {
       console.log("Technician Chrome QA passed");
       return;
     }
-    await snap("home");
+    if (!customerForms) await snap("home");
     const check = async (name) =>
       page.getByRole("button", { name }).first().waitFor();
     const go = async (name) => {
@@ -329,6 +360,96 @@ async function main(technician = false) {
       await btn.click();
       await pause(650);
     };
+    if (customerForms) {
+      let lookups = 0;
+      await page.route('https://photon.komoot.io/reverse**', async route => {
+        const request = route.request();
+        const params = new URL(request.url()).searchParams;
+        assert.equal(Number(params.get('lat')),22.3039);
+        assert.equal(Number(params.get('lon')),70.8022);
+        assert.equal(request.headers().authorization, undefined);
+        const properties = {street:'બજાર માર્ગ',district:'મોટી ટાંકી',city:'રાજકોટ',postcode:'360001'};
+        lookups++;
+        await route.fulfill({headers:{'access-control-allow-origin':'*'},json:{features:lookups === 3 ? [] : [{properties}]}});
+      });
+      const box = index => page.getByRole('textbox').nth(index);
+      const replace = async (i,value) => {
+        await box(i).click();
+        await pause(180);
+        await page.keyboard.press('Control+A');
+        await page.keyboard.insertText(value);
+        await pause(200);
+      };
+      const add = page.getByRole('button',{name:/Add Customer/});
+      assert.equal(await add.count(),1);
+      for (let attempt=0; attempt<3; attempt++) {
+        await replace(0,'no-matches-123');
+        await pause(750);
+        if (/No Customers Found/.test(await tree())) break;
+      }
+      assert.match(await tree(),/No Customers Found/);
+      assert.equal(await add.count(),1);
+      await go(/Add Customer/);
+      await go(/Save Customer/);
+      assert.match(await tree(), /Customer name is required/);
+      await replace(0,'રવિ પટેલ');
+      await replace(1,'૯૮૭૬૫૪૩૨૧૨');
+      await replace(2,'invalid');
+      assert.match(await tree(), /Enter a valid email/);
+      await replace(2,'invalid@example.123');
+      allowNetworkFailure = true;
+      const invalidEmail = page.waitForResponse(r=>r.url() === base+'customers' && r.request().method()==='POST');
+      await go(/Save Customer/);
+      assert.equal((await invalidEmail).status(),400);
+      assert.match(await tree(),/Check this value/);
+      allowNetworkFailure = false;
+      await replace(2,'qa@example.org');
+      await go(/Fetch Current Address/);
+      await snap('customer-prefill');
+      await box(4).click();
+      await pause(300);
+      assert.match(await tree(), /રાજકોટ/);
+      await replace(4,'રાજકોટ શહેર');
+      await replace(5,'123');
+      assert.match(await tree(),/valid 6-digit PIN/);
+      await replace(5,'૩૬૦૦૦૨');
+      const created = page.waitForResponse(r=>r.url() === base+'customers' && r.request().method()==='POST');
+      await go(/Save Customer/);
+      const record = await (await created).json();
+      assert.equal(record.phone,'9876543212');
+      assert.equal(record.city,'રાજકોટ શહેર');
+      assert.equal(record.pincode,'360002');
+      assert.match(record.address,/બજાર માર્ગ/);
+      await page.goto(origin+'/#/customers/'+record.id);
+      await pause(850);
+      const openSite = async () => {
+        await page.getByText(/Add address/).or(page.getByRole('button',{name:/Add address/})).first().click();
+        await pause(500);
+      };
+      await openSite();
+      await go(/^Save$/);
+      assert.match(await tree(), /Enter a street address/);
+      await replace(0,'દુકાન');
+      await go(/Fetch Current Address/);
+      await snap('customer-site');
+      await box(3).click();
+      await pause(300);
+      assert.match(await tree(), /રાજકોટ/);
+      await replace(1,'ગોંડલ રોડ');
+      await go(/^Save$/);
+      const profile = await api('customers/'+record.id);
+      assert.ok(profile.addresses.some(a=>a.label==='દુકાન' && a.lines==='ગોંડલ રોડ' && a.city==='રાજકોટ' && a.area==='મોટી ટાંકી'));
+      await openSite();
+      await replace(1,'Manual Road');
+      await go(/Fetch Current Address/);
+      assert.match(await tree(),/Address unavailable/);
+      await go(/^Save$/);
+      assert.ok((await api('customers/'+record.id)).addresses.some(a=>a.lines==='Manual Road' && !a.city));
+      assert.equal(lookups,3);
+      assert.equal(failures.length,0);
+      console.log('Chrome customer and site forms, validation, editable lookup and fallback passed');
+      return;
+    }
     const pngBytes = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
       "base64",
@@ -782,8 +903,8 @@ async function main(technician = false) {
     // Add a second address & capture simulated browser GPS
     await page.getByText(/Add address/).or(page.getByRole("button", { name: /Add address/ })).first().click();
     await pause(500);
-    await typeBox(page.getByRole("textbox", { name: /Label/ }), "Shop");
-    await typeBox(page.getByRole("textbox", { name: /Street address/ }), "Gondal Road");
+    await typeBox(page.getByRole("textbox").nth(0), "Shop");
+    await typeBox(page.getByRole("textbox").nth(1), "Gondal Road");
     await page.getByRole("button", { name: /^Save$/ }).first().click();
     await pause(800);
     await page.getByRole("button", { name: /Save GPS location/ }).last().click();
@@ -1023,6 +1144,6 @@ async function main(technician = false) {
 (performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
-    console.error(err.message.slice(0, 1200));
+    console.error((customerForms ? err.stack : err.message).slice(0, 1200));
     process.exitCode = 1;
   });

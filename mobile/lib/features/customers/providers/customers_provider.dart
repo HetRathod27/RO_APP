@@ -1,3 +1,4 @@
+import '../../../core/errors/api_exception.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -60,14 +61,24 @@ final customersListProvider = FutureProvider.autoDispose<List<CustomerModel>>((
 
 final customerListProvider = customersListProvider;
 
+bool customerUnavailable(Object error) =>
+    error is ApiException && const {401, 403, 404}.contains(error.statusCode);
+
 final customerDetailProvider = FutureProvider.autoDispose
-    .family<CustomerModel, String>((ref, id) async {
-      ref.watch(
-        authProvider.select((s) => (s.isAuthenticated, s.user?.businessId)),
-      );
-      final repository = ref.watch(customersRepositoryProvider);
-      return repository.getCustomerById(id);
-    });
+    .family<CustomerModel, String>(
+      (ref, id) async {
+        ref.watch(
+          authProvider.select(
+            (s) => (s.isAuthenticated, s.user?.businessId, s.user?.id),
+          ),
+        );
+        final repository = ref.watch(customersRepositoryProvider);
+        return repository.getCustomerById(id);
+      },
+      retry: (attempt, error) => customerUnavailable(error)
+          ? null
+          : ProviderContainer.defaultRetry(attempt, error),
+    );
 
 const customerPageSize = 40;
 final customerSearchPageProvider = FutureProvider.autoDispose

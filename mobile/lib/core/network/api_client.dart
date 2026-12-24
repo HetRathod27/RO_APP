@@ -114,6 +114,7 @@ class ApiClient {
     if (data is! Map ||
         !(path == ApiEndpoints.invoices ||
             path == ApiEndpoints.customers ||
+            path.endsWith('/addresses') ||
             path == '/invoices/income' ||
             path.endsWith('/payments') ||
             path.endsWith('/adjust') ||

@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'address_form.dart';
 import 'package:dio/dio.dart';
 import '../../reports/field_reports.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -87,74 +88,13 @@ class CustomerDetailScreen extends ConsumerWidget {
   }
 
   Future<void> _addSite(BuildContext context, WidgetRef ref) async {
-    final gu = Localizations.localeOf(context).languageCode == 'gu';
-    final values = <String, String>{};
-    final form = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(
+    final added = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(gu ? 'સરનામું ઉમેરો' : 'Add address'),
-        content: SingleChildScrollView(
-          child: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final e in {
-                  'label': gu
-                      ? 'ઘર, દુકાન, ઓફિસ'
-                      : 'Label (home, shop, office)',
-                  'lines': gu ? 'સરનામું' : 'Street address',
-                  'area': gu ? 'વિસ્તાર' : 'Area',
-                  'city': gu ? 'શહેર' : 'City',
-                  'pincode': gu ? 'પિન કોડ' : 'PIN code',
-                }.entries)
-                  TextFormField(
-                    decoration: InputDecoration(labelText: e.value),
-                    onChanged: (v) => values[e.key] = v.trim(),
-                    validator: (v) {
-                      if (e.key == 'lines' && (v ?? '').trim().isEmpty) {
-                        return e.value;
-                      }
-                      if (e.key == 'pincode' &&
-                          (v ?? '').isNotEmpty &&
-                          !RegExp(r'^\d{6}$').hasMatch(v!)) {
-                        return e.value;
-                      }
-                      return null;
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (form.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: Text(gu ? 'સાચવો' : 'Save'),
-          ),
-        ],
-      ),
+      builder: (_) => AddAddressDialog(customerId: customerId),
     );
-    if (!context.mounted || ok != true) return;
-    try {
-      values.removeWhere((k, v) => v.isEmpty);
-      await ref
-          .read(apiClientProvider)
-          .post('/customers/$customerId/addresses', data: values);
-      if (context.mounted) ref.invalidate(customerDetailProvider(customerId));
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.tr('ui_retry'))));
-      }
+    if (context.mounted && added == true) {
+      ref.invalidate(customerDetailProvider(customerId));
+      ref.invalidate(customersListProvider);
     }
   }
 
@@ -164,7 +104,6 @@ class CustomerDetailScreen extends ConsumerWidget {
     final isOwner = ref.watch(authProvider.select((s) => s.isOwner));
     final customerAsync = ref.watch(customerDetailProvider(customerId));
     final archived = customerAsync.value?.isArchived;
-    final unitsAsync = ref.watch(roUnitsByCustomerProvider(customerId));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -182,7 +121,7 @@ class CustomerDetailScreen extends ConsumerWidget {
           },
         ),
         actions: [
-          if (isOwner)
+          if (isOwner && archived != null)
             IconButton(
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => context.push('/customers/$customerId/edit'),
@@ -203,37 +142,58 @@ class CustomerDetailScreen extends ConsumerWidget {
       body: customerAsync.when(
         loading: () =>
             LoadingIndicator(message: context.tr('loading_customer')),
-        error: (err, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.error_outline,
-                  size: 48,
-                  color: AppColors.error,
+        error: (err, _) => customerUnavailable(err)
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      gu
+                          ? 'ગ્રાહકની માહિતી ઉપલબ્ધ નથી'
+                          : 'Customer unavailable',
+                    ),
+                    TextButton(
+                      onPressed: () => context.go('/customers'),
+                      child: Text(context.tr('nav_customers')),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  context.tr('load_failed'),
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              )
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        size: 48,
+                        color: AppColors.error,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        context.tr('load_failed'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () {
+                          ref.invalidate(customerDetailProvider(customerId));
+                          ref.invalidate(roUnitsByCustomerProvider(customerId));
+                          ref.invalidate(dashboardSummaryProvider);
+                        },
+                        child: Text(context.tr('ui_retry')),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () {
-                    ref.invalidate(customerDetailProvider(customerId));
-                    ref.invalidate(roUnitsByCustomerProvider(customerId));
-                    ref.invalidate(dashboardSummaryProvider);
-                  },
-                  child: Text(context.tr('ui_retry')),
-                ),
-              ],
-            ),
-          ),
-        ),
+              ),
         data: (customer) {
+          final unitsAsync = ref.watch(roUnitsByCustomerProvider(customerId));
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(

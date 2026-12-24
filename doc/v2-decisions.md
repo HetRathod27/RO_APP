@@ -77,6 +77,11 @@ Repair diagnosis and work are labelled lines in completion notes so earlier visi
 - Keep the Flutter defaults for release optimization and preserve the signing gate. Additional shrinking requires release runtime verification. Restore cupertino_icons because the SDK references CupertinoIcons.back (U+F3CF) even with no direct application imports. The original tree-shaken font contained that glyph and cost 533 compressed bytes. Removing the package caused a missing-font warning.
 - Compare only matching QA release builds. The first reported 64% difference compared universal and arm64-only APKs. It cannot establish a code-size saving. A single debounced request also cannot stand in for 100 completed searches.
 
+## Receipt branding — 24 December 2026
+
+- Use the issued business name first and the account name only when the snapshot has no name. For display, map exact Sterling, Sterling RO, Sterling RO Management, Sterling Water Solution and Sterling Water Solutions names to Sterling Water Solutions, ignoring case and extra spaces. Keep longer names such as Sterling RO Services unchanged. Never infer an account name from a product brand or payee. No historical records are edited.
+- Preserve omitted receipt fields during partial saves. Only explicit clearing removes an optional value. The printed address, phone, QR details, terms and signature continue to come from the issued snapshot.
+
 ## Customer forms — 24 December 2026
 
 - Name and mobile number are sufficient for quick creation. Another address needs a street line. Email, city, area, label, PIN and referral details remain optional. Editing submits changed values so untouched legacy data can remain as recorded. Gujarati phone and PIN digits are converted to ASCII.

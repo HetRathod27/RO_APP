@@ -1,5 +1,11 @@
 # V2 execution record
 
+## 24 December 2026 — Receipt settings and branding
+
+- **Tested** R-NAV-2, R-QR-1 and R-PERM-1. Chrome saved and reloaded all eight owner fields. Isolated PostgreSQL checked partial and concurrent edits, intentional clearing, role and tenant boundaries, and preserved snapshots.
+- **Tested** R-BRAND-1 receipt scope, R-BILL-1, R-BILL-2 and R-BILL-5. Inspected both PDF languages and the repeated table header on the second Gujarati page. See v2-handoff.md for sample paths and the Courier warning. 32 Flutter tests, 38 backend unit tests, 6 HTTP tests, formatting, analysis, Prisma validation, types, ESLint and builds passed. No migration. Performance and size not measured.
+- **Deferred** Physical printing and Android checks. This session used Chrome, widget tests and rendered PDF pages.
+
 ## 24 December 2026 — Customer forms and F4
 
 - **Implemented** R-CUST-2, R-CUST-6, R-ADDR-1 and R-GPS-4. One owner Add Customer action, grouped forms, optional legacy fields, Gujarati text and digits, inline validation and foreground address suggestions. GPS storage remains separate.

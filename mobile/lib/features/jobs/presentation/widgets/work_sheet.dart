@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/localization/app_localization.dart';
+import '../../../../core/utils/phone_validator.dart';
 import '../../../auth/providers/auth_provider.dart';
 import '../../models/job_model.dart';
 
@@ -12,6 +13,7 @@ class WorkSheet extends ConsumerStatefulWidget {
 }
 
 class _WorkSheetState extends ConsumerState<WorkSheet> {
+  final reading = GlobalKey<FormFieldState<String>>();
   final changes = <String, String>{};
   final selected = <String>{};
   String notes = '';
@@ -90,6 +92,11 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
             },
           ),
           if (job.category == 'RO') ...[
+            const SizedBox(height: 16),
+            Text(
+              gu ? 'આરઓ ઘટકો' : 'RO components',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             for (final type in [
               'PUMP',
               'MEMBRANE',
@@ -101,13 +108,30 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: TextFormField(
+                  key: type == 'TDS' ? reading : ValueKey(type),
                   initialValue: job.components[type],
+                  validator: type != 'TDS'
+                      ? null
+                      : (value) {
+                          final text = PhoneValidator.asciiDigits(
+                            value?.trim() ?? '',
+                          );
+                          if (text.isEmpty ||
+                              value == job.components[type] ||
+                              RegExp(r'^\d{1,5}$').hasMatch(text)) {
+                            return null;
+                          }
+                          return gu ? '૧ થી ૫ અંક લખો' : 'Enter 1 to 5 digits';
+                        },
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   keyboardType: type == 'TDS'
                       ? TextInputType.number
                       : TextInputType.text,
                   decoration: InputDecoration(labelText: context.tr(type)),
-                  maxLength: 90,
-                  onChanged: (v) => changes[type] = v.trim(),
+                  maxLength: type == 'TDS' ? null : 90,
+                  onChanged: (v) => changes[type] = type == 'TDS'
+                      ? PhoneValidator.asciiDigits(v.trim())
+                      : v.trim(),
                 ),
               ),
             for (final type in ['COVER', 'OPENER'])
@@ -124,21 +148,30 @@ class _WorkSheetState extends ConsumerState<WorkSheet> {
           ),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: () => Navigator.pop(context, <String, dynamic>{
-              'completionNotes': [
-                if (diagnosis.trim().isNotEmpty)
-                  "${gu ? 'ખામી' : 'Problem'}: ${diagnosis.trim()}",
-                if (repair.trim().isNotEmpty)
-                  "${gu ? 'સમારકામ' : 'Repair'}: ${repair.trim()}",
-                if (notes.trim().isNotEmpty) notes.trim(),
-              ].join('\n'),
-              'activityIds': selected.toList(),
-              'components': [
-                for (final e in changes.entries)
-                  if (e.value.isNotEmpty && e.value != job.components[e.key])
-                    {'type': e.key, 'identifier': e.value},
-              ],
-            }),
+            onPressed: () {
+              if (reading.currentState?.validate() == false) {
+                Scrollable.ensureVisible(
+                  reading.currentContext!,
+                  alignment: .3,
+                );
+                return;
+              }
+              Navigator.pop(context, <String, dynamic>{
+                'completionNotes': [
+                  if (diagnosis.trim().isNotEmpty)
+                    "${gu ? 'ખામી' : 'Problem'}: ${diagnosis.trim()}",
+                  if (repair.trim().isNotEmpty)
+                    "${gu ? 'સમારકામ' : 'Repair'}: ${repair.trim()}",
+                  if (notes.trim().isNotEmpty) notes.trim(),
+                ].join('\n'),
+                'activityIds': selected.toList(),
+                'components': [
+                  for (final e in changes.entries)
+                    if (e.value.isNotEmpty && e.value != job.components[e.key])
+                      {'type': e.key, 'identifier': e.value},
+                ],
+              });
+            },
             child: Text(context.tr('ui_complete_service')),
           ),
         ],

@@ -337,240 +337,338 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       appBar: AppBar(title: Text(context.tr('ui_job_details_workflow'))),
       body: jobAsync.when(
         loading: () => LoadingIndicator(message: context.tr('loading_job')),
-        error: (err, _) => Center(child: Text(context.tr('load_failed'))),
+        error: (err, _) => Center(
+          child: TextButton(
+            onPressed: () => ref.invalidate(jobDetailProvider(widget.jobId)),
+            child: Text(context.tr('ui_retry')),
+          ),
+        ),
         data: (job) {
           final gu = Localizations.localeOf(context).languageCode == 'gu';
           final installation = job.kind == 'INSTALLATION';
           final needsRegistration = installation && job.roUnitId == null;
+          final needsPhoto =
+              installation &&
+              job.roUnitId != null &&
+              job.thumbnailId == null &&
+              job.status == 'IN_PROGRESS';
+          final scheduled = job.status == 'SCHEDULED';
+          final assigned = job.status == 'ASSIGNED';
+          final reschedule = job.status == 'RESCHEDULE_REQUIRED';
+          Future<void> photos() async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ProductPhotos(product: job.roUnitId!),
+              ),
+            );
+            if (mounted) {
+              ref.invalidate(jobDetailProvider(widget.jobId));
+              ref.invalidate(assignedVisitsProvider);
+            }
+          }
+
+          Future<void> register() async {
+            final saved = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AddEditROUnitScreen(
+                  customerId: job.customerId,
+                  installation: job,
+                ),
+              ),
+            );
+            if (!mounted || saved != true) return;
+            ref.invalidate(jobDetailProvider(job.id));
+            ref.invalidate(assignedVisitsProvider);
+            ref.invalidate(jobsListProvider);
+          }
+
+          final heading = Theme.of(context).textTheme.titleMedium;
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Status & Header Card
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [StatusBadge.fromJobStatus(job.status)],
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (!scheduled || job.hasSchedule)
+                      StatusBadge.fromJobStatus(job.status),
+                    Text(context.tr(job.kind), style: heading),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  job.customerName ?? context.tr('customer'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(job.description, style: heading),
+                const SizedBox(height: 8),
+                if (!job.isTerminal || job.hasSchedule)
+                  Text(
+                    job.hasSchedule
+                        ? context.displayDateTime(job.scheduledAt)
+                        : (gu ? 'સમય નક્કી નથી' : 'Unscheduled'),
+                  ),
+                const SizedBox(height: 16),
+                if (scheduled && isOwner) ...[
+                  AppButton(
+                    text: context.tr('ui_assign_technician'),
+                    icon: Icons.person_pin_rounded,
+                    isLoading: _isActionLoading,
+                    onPressed: _handleAssignTechnician,
+                  ),
+                  const SizedBox(height: 8),
+                  AppButton(
+                    text: context.tr('ui_start_service_in_progress'),
+                    variant: AppButtonVariant.secondary,
+                    icon: Icons.play_arrow_rounded,
+                    isLoading: _isActionLoading,
+                    onPressed: _handleStartJob,
+                  ),
+                ] else if (assigned)
+                  AppButton(
+                    text: context.tr('ui_start_service_in_progress'),
+                    icon: Icons.play_arrow_rounded,
+                    isLoading: _isActionLoading,
+                    onPressed: _handleStartJob,
+                  )
+                else if (job.status == 'IN_PROGRESS' && !needsRegistration) ...[
+                  if (needsPhoto) ...[
+                    AppButton(
+                      text: gu ? 'ઉત્પાદનનો ફોટો ઉમેરો' : 'Add product photo',
+                      icon: Icons.photo_camera_outlined,
+                      onPressed: photos,
+                    ),
+                    Text(
+                      gu
+                          ? 'કામ પૂરું કરવા માટે ફોટો ઉમેરો'
+                          : 'Add a product photo to complete installation.',
+                    ),
+                  ] else
+                    AppButton(
+                      text: context.tr('ui_complete_service'),
+                      icon: Icons.check_circle_rounded,
+                      isLoading: _isActionLoading,
+                      onPressed: _handleCompleteJob,
+                    ),
+                ] else if (reschedule && isOwner)
+                  AppButton(
+                    text: context.tr('new_schedule'),
+                    icon: Icons.calendar_month_rounded,
+                    isLoading: _isActionLoading,
+                    onPressed: () => _handleOwnerReschedule(job.scheduledAt),
+                  )
+                else if (reschedule)
+                  Text(context.tr('reschedule_sent'))
+                else if (job.isTerminal) ...[
+                  Text(
+                    context.tr(
+                      job.isCompleted ? 'completed_visit' : 'cancelled_visit',
+                    ),
+                    style: heading,
+                  ),
+                  if (isOwner && job.isCompleted)
+                    AppButton(
+                      text: gu ? 'રસીદ બનાવો' : 'Create receipt',
+                      onPressed: () => context.push(
+                        '/invoices/create?customerId=${job.customerId}&serviceJobId=${job.id}',
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        job.description,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                    ),
+                ],
+                if (needsRegistration &&
+                    job.siteId != null &&
+                    (assigned || job.status == 'IN_PROGRESS'))
+                  AppButton(
+                    text: gu ? 'ઉત્પાદન ઉમેરો' : 'Register product',
+                    icon: Icons.add,
+                    variant: assigned
+                        ? AppButtonVariant.secondary
+                        : AppButtonVariant.primary,
+                    onPressed: _isActionLoading ? null : register,
+                  ),
+                const SizedBox(height: 16),
+                if (job.customerAddress != null)
+                  Text(job.customerAddress!, style: heading),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (job.customerPhone != null)
+                      TextButton.icon(
+                        icon: const Icon(Icons.call_outlined),
+                        label: Text(
+                          "${context.tr('ui_call')} +91 ${job.customerPhone}",
+                        ),
+                        onPressed: () => _makeCall(job.customerPhone!),
+                      ),
+                    if (job.destination != null)
+                      TextButton.icon(
+                        icon: const Icon(Icons.directions_outlined),
+                        label: Text(gu ? 'દિશાઓ' : 'Directions'),
+                        onPressed: () => external(
+                          context,
+                          'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(job.destination!)}',
                         ),
                       ),
-                      const Divider(height: 24),
-                      _DetailItem(
-                        label: context.tr('ui_customer'),
-                        value: job.customerName ?? context.tr('customer'),
+                    if (job.siteId != null)
+                      TextButton.icon(
+                        icon: const Icon(Icons.my_location),
+                        label: Text(gu ? 'GPS સાચવો' : 'Save GPS'),
+                        onPressed: () =>
+                            _captureSiteLocation(job.customerId, job.siteId!),
                       ),
-                      if (job.customerPhone != null) ...[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  ],
+                ),
+                const Divider(height: 24),
+                if (job.roUnitId != null) ...[
+                  Row(
+                    children: [
+                      if (job.thumbnailId != null) ...[
+                        _JobProductThumbnail(
+                          path:
+                              '/products/${job.roUnitId}/photos/${job.thumbnailId}/thumb',
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '+91 ${job.customerPhone}',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
+                              job.unitSummary.isEmpty
+                                  ? (gu ? 'ઉત્પાદન' : 'Product')
+                                  : job.unitSummary,
+                              style: heading,
                             ),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
-                                foregroundColor: Colors.white,
-                                minimumSize: Size.zero,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                elevation: 0,
-                              ),
-                              icon: const Icon(Icons.call, size: 15),
-                              label: Text(context.tr('ui_call')),
-                              onPressed: () => _makeCall(job.customerPhone!),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      if (job.customerAddress != null)
-                        _DetailItem(
-                          label: context.tr('ui_address'),
-                          value: job.customerAddress!,
-                        ),
-                      if (job.destination != null || job.siteId != null) ...[
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            if (job.destination != null)
-                              OutlinedButton.icon(
-                                icon: const Icon(
-                                  Icons.directions_outlined,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  Localizations.localeOf(
-                                            context,
-                                          ).languageCode ==
-                                          'gu'
-                                      ? 'દિશાઓ'
-                                      : 'Directions',
-                                ),
-                                onPressed: () => external(
-                                  context,
-                                  'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(job.destination!)}',
-                                ),
-                              ),
-                            if (job.siteId != null)
-                              OutlinedButton.icon(
-                                icon: const Icon(Icons.my_location, size: 16),
-                                label: Text(
-                                  Localizations.localeOf(
-                                            context,
-                                          ).languageCode ==
-                                          'gu'
-                                      ? 'GPS સાચવો'
-                                      : 'Save GPS',
-                                ),
-                                onPressed: () => _captureSiteLocation(
-                                  job.customerId,
-                                  job.siteId!,
-                                ),
+                            if (job.unitSerialNumber != null)
+                              Text(
+                                "${context.tr('ui_serial_number')} ${job.unitSerialNumber}",
                               ),
                           ],
                         ),
-                        const SizedBox(height: 10),
-                      ],
-                      if (job.unitBrand != null || job.unitSummary.isNotEmpty)
-                        _DetailItem(
-                          label: context.tr('ui_ro_purifier'),
-                          value: job.unitSummary.isNotEmpty
-                              ? job.unitSummary
-                              : '${job.unitBrand ?? ''} ${job.unitModel ?? ''}'
-                                    .trim(),
-                        ),
-                      if (job.unitSerialNumber != null)
-                        _DetailItem(
-                          label: context.tr('ui_serial_number'),
-                          value: job.unitSerialNumber!,
-                        ),
-                      if (job.components.isNotEmpty)
-                        _DetailItem(
-                          label:
-                              Localizations.localeOf(context).languageCode ==
-                                  'gu'
-                              ? 'ઘટકો'
-                              : 'Components',
-                          value: job.components.entries
-                              .map((e) => '${context.tr(e.key)}: ${e.value}')
-                              .join(', '),
-                        ),
-                      if (job.roUnitId != null) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            if (job.thumbnailId != null) ...[
-                              _JobProductThumbnail(
-                                path:
-                                    '/products/${job.roUnitId}/photos/${job.thumbnailId}/thumb',
-                              ),
-                              const SizedBox(width: 10),
-                            ],
-                            Expanded(
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  OutlinedButton.icon(
-                                    icon: const Icon(
-                                      Icons.photo_camera_outlined,
-                                      size: 16,
-                                    ),
-                                    label: Text(
-                                      Localizations.localeOf(
-                                                context,
-                                              ).languageCode ==
-                                              'gu'
-                                          ? 'ફોટા'
-                                          : 'Photos',
-                                    ),
-                                    onPressed: () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => ProductPhotos(
-                                            product: job.roUnitId!,
-                                          ),
-                                        ),
-                                      );
-                                      if (mounted) {
-                                        ref.invalidate(
-                                          jobDetailProvider(widget.jobId),
-                                        );
-                                        ref.invalidate(assignedVisitsProvider);
-                                      }
-                                    },
-                                  ),
-                                  OutlinedButton.icon(
-                                    icon: const Icon(
-                                      Icons.info_outline,
-                                      size: 16,
-                                    ),
-                                    label: Text(
-                                      Localizations.localeOf(
-                                                context,
-                                              ).languageCode ==
-                                              'gu'
-                                          ? 'ઉત્પાદન'
-                                          : 'Product details',
-                                    ),
-                                    onPressed: () => context.push(
-                                      '/ro-units/${job.roUnitId}',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      _DetailItem(
-                        label: context.tr('ui_scheduled_time'),
-                        value: job.hasSchedule
-                            ? context.displayDateTime(job.scheduledAt)
-                            : (Localizations.localeOf(context).languageCode ==
-                                      'gu'
-                                  ? 'સમય નક્કી નથી'
-                                  : 'Unscheduled'),
-                      ),
-                      _DetailItem(
-                        label: context.tr('ui_technician_assigned'),
-                        value: job.technicianName ?? context.tr('unassigned'),
-                      ),
-                      _DetailItem(
-                        label: context.tr('ui_amc_covered'),
-                        value: job.amcCovered
-                            ? context.tr('contract_visit')
-                            : context.tr('no_label'),
                       ),
                     ],
                   ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      if (!needsPhoto)
+                        TextButton.icon(
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: Text(gu ? 'ફોટા' : 'Photos'),
+                          onPressed: photos,
+                        ),
+                      TextButton.icon(
+                        icon: const Icon(Icons.info_outline),
+                        label: Text(gu ? 'ઉત્પાદન' : 'Product details'),
+                        onPressed: () =>
+                            context.push('/ro-units/${job.roUnitId}'),
+                      ),
+                    ],
+                  ),
+                  if (job.components.isNotEmpty)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(gu ? 'ઘટકો' : 'Components'),
+                      children: [
+                        for (final entry in job.components.entries)
+                          _DetailItem(
+                            label: context.tr(entry.key),
+                            value: switch (entry.value) {
+                              'true'
+                                  when const {
+                                    'COVER',
+                                    'OPENER',
+                                  }.contains(entry.key) =>
+                                gu ? 'હા' : 'Yes',
+                              'false'
+                                  when const {
+                                    'COVER',
+                                    'OPENER',
+                                  }.contains(entry.key) =>
+                                context.tr('no_label'),
+                              _ => entry.value,
+                            },
+                          ),
+                      ],
+                    ),
+                ],
+                _DetailItem(
+                  label: context.tr('ui_technician_assigned'),
+                  value: job.technicianName ?? context.tr('unassigned'),
                 ),
-                const SizedBox(height: 20),
+                _DetailItem(
+                  label: context.tr('ui_amc_covered'),
+                  value: context.tr(
+                    job.amcCovered ? 'contract_visit' : 'no_label',
+                  ),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (isOwner && (scheduled || assigned))
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_calendar_outlined),
+                        onPressed: _isActionLoading
+                            ? null
+                            : () => _handleOwnerReschedule(
+                                job.hasSchedule
+                                    ? job.scheduledAt
+                                    : DateTime.now(),
+                              ),
+                        label: Text(
+                          context.tr(
+                            job.hasSchedule
+                                ? 'reschedule_visit'
+                                : 'schedule_visit',
+                          ),
+                        ),
+                      ),
+                    if (!job.isTerminal && !reschedule)
+                      OutlinedButton(
+                        onPressed: _isActionLoading
+                            ? null
+                            : _handleRequestReschedule,
+                        child: Text(context.tr('ui_request_reschedule')),
+                      ),
+                    if (isOwner && !job.isTerminal)
+                      TextButton(
+                        onPressed: _isActionLoading ? null : _handleCancelJob,
+                        child: Text(
+                          context.tr('ui_cancel_job'),
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                      ),
+                    if (isOwner && job.status != 'CANCELLED')
+                      TextButton.icon(
+                        icon: const Icon(Icons.payments_outlined),
+                        label: Text(
+                          gu
+                              ? 'આવક અથવા એડવાન્સ નોંધો'
+                              : 'Record income or advance',
+                        ),
+                        onPressed: () => _income(job.customerId),
+                      ),
+                    if (isOwner && job.isCompleted)
+                      TextButton(
+                        onPressed: () => context.push(
+                          '/reminders/new?customerId=${job.customerId}&serviceJobId=${job.id}',
+                        ),
+                        child: Text(
+                          gu
+                              ? 'આગલી સેવા યાદ કરાવો'
+                              : 'Set next service reminder',
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
 
                 if (job.activities.isNotEmpty ||
                     (job.completionNotes != null &&
@@ -655,289 +753,6 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                ],
-
-                if (isOwner && job.status != 'CANCELLED')
-                  TextButton.icon(
-                    icon: const Icon(Icons.payments_outlined),
-                    label: Text(
-                      Localizations.localeOf(context).languageCode == 'gu'
-                          ? 'આવક અથવા એડવાન્સ નોંધો'
-                          : 'Record income or advance',
-                    ),
-                    onPressed: () => _income(job.customerId),
-                  ),
-                if (isOwner && job.isCompleted) ...[
-                  AppButton(
-                    text: Localizations.localeOf(context).languageCode == 'gu'
-                        ? 'રસીદ બનાવો'
-                        : 'Create receipt',
-                    onPressed: () => context.push(
-                      '/invoices/create?customerId=${job.customerId}&serviceJobId=${job.id}',
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => context.push(
-                      '/reminders/new?customerId=${job.customerId}&serviceJobId=${job.id}',
-                    ),
-                    child: Text(
-                      Localizations.localeOf(context).languageCode == 'gu'
-                          ? 'આગલી સેવા યાદ કરાવો'
-                          : 'Set next service reminder',
-                    ),
-                  ),
-                ],
-                if (!job.isTerminal) ...[
-                  Text(
-                    context.tr('ui_available_actions'),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  if (isOwner &&
-                      (job.status == 'SCHEDULED' || job.status == 'ASSIGNED'))
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_calendar_outlined),
-                      onPressed: _isActionLoading
-                          ? null
-                          : () => _handleOwnerReschedule(
-                              job.hasSchedule
-                                  ? job.scheduledAt
-                                  : DateTime.now(),
-                            ),
-                      label: Text(
-                        Localizations.localeOf(context).languageCode == 'gu'
-                            ? 'મુલાકાતનો સમય નક્કી કરો'
-                            : job.hasSchedule
-                            ? context.tr('reschedule_visit')
-                            : context.tr('schedule_visit'),
-                      ),
-                    ),
-                  // If SCHEDULED
-                  if (job.status == 'SCHEDULED') ...[
-                    if (isOwner)
-                      AppButton(
-                        text: context.tr('ui_start_service_in_progress'),
-                        onPressed: _handleStartJob,
-                        isLoading: _isActionLoading,
-                      ),
-                    if (isOwner) ...[
-                      AppButton(
-                        text: context.tr('ui_assign_technician'),
-                        icon: Icons.person_pin_rounded,
-                        isLoading: _isActionLoading,
-                        onPressed: _handleAssignTechnician,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AppButton(
-                            text: context.tr('ui_request_reschedule'),
-                            variant: AppButtonVariant.secondary,
-                            isLoading: _isActionLoading,
-                            onPressed: _handleRequestReschedule,
-                          ),
-                        ),
-                        if (isOwner) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AppButton(
-                              text: context.tr('ui_cancel_job'),
-                              variant: AppButtonVariant.destructive,
-                              isLoading: _isActionLoading,
-                              onPressed: _handleCancelJob,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-
-                  // If ASSIGNED
-                  if (job.status == 'ASSIGNED') ...[
-                    AppButton(
-                      text: context.tr('ui_start_service_in_progress'),
-                      icon: Icons.play_arrow_rounded,
-                      isLoading: _isActionLoading,
-                      onPressed: _handleStartJob,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AppButton(
-                            text: context.tr('ui_request_reschedule'),
-                            variant: AppButtonVariant.secondary,
-                            isLoading: _isActionLoading,
-                            onPressed: _handleRequestReschedule,
-                          ),
-                        ),
-                        if (isOwner) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AppButton(
-                              text: context.tr('ui_cancel_job'),
-                              variant: AppButtonVariant.destructive,
-                              isLoading: _isActionLoading,
-                              onPressed: _handleCancelJob,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-
-                  if (needsRegistration &&
-                      job.siteId != null &&
-                      (job.status == 'ASSIGNED' || job.status == 'IN_PROGRESS'))
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.add),
-                      label: Text(gu ? 'ઉત્પાદન ઉમેરો' : 'Register product'),
-                      onPressed: () async {
-                        final saved = await Navigator.push<bool>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AddEditROUnitScreen(
-                              customerId: job.customerId,
-                              installation: job,
-                            ),
-                          ),
-                        );
-                        if (!mounted || saved != true) return;
-                        ref.invalidate(jobDetailProvider(job.id));
-                        ref.invalidate(assignedVisitsProvider);
-                        ref.invalidate(jobsListProvider);
-                      },
-                    ),
-                  // If IN_PROGRESS
-                  if (job.status == 'IN_PROGRESS') ...[
-                    if (installation &&
-                        !needsRegistration &&
-                        job.thumbnailId == null)
-                      Text(
-                        gu
-                            ? 'કામ પૂરું કરવા માટે ફોટો ઉમેરો'
-                            : 'Add a product photo to complete installation.',
-                      )
-                    else if (!needsRegistration)
-                      AppButton(
-                        text: context.tr('ui_complete_service'),
-                        icon: Icons.check_circle_rounded,
-                        isLoading: _isActionLoading,
-                        onPressed: _handleCompleteJob,
-                      ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AppButton(
-                            text: context.tr('ui_request_reschedule'),
-                            variant: AppButtonVariant.secondary,
-                            isLoading: _isActionLoading,
-                            onPressed: _handleRequestReschedule,
-                          ),
-                        ),
-                        if (isOwner) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AppButton(
-                              text: context.tr('ui_cancel_job'),
-                              variant: AppButtonVariant.destructive,
-                              isLoading: _isActionLoading,
-                              onPressed: _handleCancelJob,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
-
-                  // If RESCHEDULE_REQUIRED (Owner only sets new date)
-                  if (job.status == 'RESCHEDULE_REQUIRED') ...[
-                    if (isOwner) ...[
-                      AppButton(
-                        text: context.tr('new_schedule'),
-                        icon: Icons.calendar_month_rounded,
-                        isLoading: _isActionLoading,
-                        onPressed: () =>
-                            _handleOwnerReschedule(job.scheduledAt),
-                      ),
-                      const SizedBox(height: 10),
-                      AppButton(
-                        text: context.tr('ui_cancel_job'),
-                        variant: AppButtonVariant.destructive,
-                        isLoading: _isActionLoading,
-                        onPressed: _handleCancelJob,
-                      ),
-                    ] else ...[
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.warningBg,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.warningBorder),
-                        ),
-                        child: Text(
-                          context.tr('reschedule_sent'),
-                          style: TextStyle(
-                            color: Color(0xFF92400E),
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                  const SizedBox(height: 24),
-                ] else ...[
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: job.status == 'COMPLETED'
-                          ? AppColors.successBg
-                          : AppColors.errorBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: job.status == 'COMPLETED'
-                            ? AppColors.successBorder
-                            : AppColors.errorBorder,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          job.status == 'COMPLETED'
-                              ? Icons.check_circle_outline
-                              : Icons.cancel_outlined,
-                          color: job.status == 'COMPLETED'
-                              ? AppColors.success
-                              : AppColors.error,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            job.status == 'COMPLETED'
-                                ? context.tr('completed_visit')
-                                : context.tr('cancelled_visit'),
-                            style: TextStyle(
-                              color: job.status == 'COMPLETED'
-                                  ? AppColors.success
-                                  : AppColors.error,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
                 ],
 
                 if (job.partsUsed.isNotEmpty) ...[

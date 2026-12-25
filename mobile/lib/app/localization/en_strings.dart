@@ -231,7 +231,7 @@ const Map<String, String> enStrings = {
   'ui_assign_technician': 'Assign Technician',
   'ui_request_reschedule': 'Request Reschedule',
   'ui_cancel_job': 'Cancel Job',
-  'ui_start_service_in_progress': 'Start Service (In Progress)',
+  'ui_start_service_in_progress': 'Start Service',
   'ui_complete_service': 'Complete Service',
   'ui_parts_consumed_on_job': 'Parts Consumed on Job',
   'ui_onboard_technician': 'Add Technician',

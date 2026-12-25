@@ -7,6 +7,7 @@ const origin = "http://127.0.0.1:35484";
 const base = "http://127.0.0.1:35483/api/v1/";
 const receiptSettings = process.argv.includes('--receipt-settings');
 const customerForms = process.argv.includes('--customer-forms');
+const modelVisits = process.argv.includes("--model-visits");
 const performanceRun = process.argv.includes("--performance");
 const visual = process.argv.find(arg=>['--before','--after'].includes(arg));
 const out = visual ? 'build/browser-qa/'+visual.slice(2) : 'build/browser-qa';
@@ -346,7 +347,8 @@ async function main(technician = false) {
       if (await semantics.count()) await semantics.evaluate((el) => el.click());
       await pause(800);
       const afterBlockedRoute = await tree();
-      assert.match(afterBlockedRoute, /Assigned visits/);
+      assert.match(afterBlockedRoute, /Assigned Work Tab 1 of 3/);
+      assert.match(afterBlockedRoute, /No assigned visits today or upcoming/);
       assert.doesNotMatch(afterBlockedRoute, /Billing|Outstanding/);
       assert.equal(failures.length, 0);
       console.log("Technician Chrome QA passed");
@@ -513,6 +515,68 @@ async function main(technician = false) {
       "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC",
       "base64",
     );
+    if (modelVisits) {
+      await page.goto(origin+'/#/more');
+      await pause(900);
+      await go('RO models');
+      await go('Add');
+      await typeBox(page.getByRole('textbox'),'Preview model');
+      const choosing=page.waitForEvent('filechooser');
+      await go(/Reference image/);
+      await (await choosing).setFiles({name:'reference.png',mimeType:'image/png',buffer:pngBytes});
+      await pause(700);
+      await go(/^Save$/);
+      await snap('reference-model');
+      assert.ok((await api('catalogue/models')).find(m=>m.name==='Preview model')?.referenceThumbnail);
+      await go('Back');
+      await go('Service activities');
+      await go(/^Add$/);
+      await go(/^Save$/);
+      await snap('activity-required');
+      assert.match(await tree(),/English name \*/);
+      assert.match(await tree(),/Gujarati name \*/);
+      assert.match(await tree(),/Required/);
+      await go('Cancel');
+      await go('Back');
+      await page.goto(origin+'/#/ro-units/create?customerId='+customer.id);
+      await pause(1000);
+      await go(/RO model/);
+      await snap('reference-picker');
+      assert.match(await tree(),/Preview model/);
+      await page.keyboard.press('Escape');
+      await pause(500);
+      const visit=await api('jobs',{customerId:customer.id,roUnitId:unit.id,issueDescription:'Check purifier',serviceType:'SERVICE'});
+      await page.goto(origin+'/#/jobs/'+visit.id);
+      await pause(1100);
+      await snap('visit-next');
+      await go(/Start Service/);
+      await go(/Complete Service/);
+      for (const name of [/Pump No/,/Membrane No/,/Alk. B12 No/,/SMPS No/,/External filter No/]) {
+        await typeBox(page.getByRole('textbox',{name}),'QA-123');
+      }
+      const tds=page.getByRole('textbox',{name:/TDS/});
+      await typeBox(tds,'123456');
+      for(const name of [/Cover/,/Opener/]) await page.getByRole('checkbox',{name}).click();
+      const finish=page.getByRole('button',{name:/Complete Service/}).last();
+      await finish.click();
+      await pause(600);
+      await snap('visit-components');
+      assert.match(await tree(),/Enter 1 to 5 digits/);
+      await tds.click();
+      await pause(200);
+      await page.keyboard.press('Control+a');
+      await page.keyboard.insertText('૧૨૩');
+      await finish.click();
+      await pause(1200);
+      const done=await api('jobs/'+visit.id);
+      assert.equal(done.status,'COMPLETED');
+      assert.equal(done.roUnit.components.length,8);
+      assert.equal(done.roUnit.components.find(c=>c.type==='TDS').identifier,'123');
+      await snap('visit-completed');
+      assert.deepEqual(failures,[]);
+      console.log('Model, activity labels, visit actions and eight RO values passed');
+      return;
+    }
     if (performanceRun) {
       const field = page.getByRole("textbox").first();
       await go(/Customers Tab/);
@@ -1200,9 +1264,9 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-(receiptSettings||performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
+(modelVisits||receiptSettings||performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
-    console.error(((customerForms || receiptSettings) ? err.stack : err.message).slice(0, 1200));
+    console.error(((modelVisits || customerForms || receiptSettings) ? err.stack : err.message).slice(0, 1200));
     process.exitCode = 1;
   });

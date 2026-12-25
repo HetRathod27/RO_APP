@@ -154,12 +154,27 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
     if (!result.count) throw new NotFoundException();
     return { url: cfg.redirect.slice(0, -'callback'.length) + 'authorize?ticket=' + ticket };
   }
+  private async clearDrive(businessId: string, rejectedToken?: string) {
+    return this.db.$transaction(async (tx) => {
+      // A late failure must never disconnect a newly authorized account.
+      const result = await tx.backupSettings.updateMany({
+        where: { businessId, driveToken: rejectedToken },
+        data: {
+          driveToken: null,
+          ...(rejectedToken ? {} : { oauthHash: null, oauthExpires: null, driveWarning: null }),
+        },
+      });
+      if (result.count)
+        await tx.backupRun.updateMany({
+          where: { businessId, driveStatus: { in: ['QUEUED', 'RETRY', 'UPLOADING'] } },
+          data: { driveStatus: 'FAILED', driveError: 'RECONNECT', driveRetryAt: null },
+        });
+      return result;
+    });
+  }
   @Post('drive/disconnect')
   async disconnect(@CurrentUser('businessId') businessId: string) {
-    const result = await this.db.backupSettings.updateMany({
-      where: { businessId },
-      data: { driveToken: null, oauthHash: null, oauthExpires: null, driveWarning: null },
-    });
+    const result = await this.clearDrive(businessId);
     if (!result.count) throw new NotFoundException();
     return { connected: false };
   }
@@ -188,7 +203,7 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
       storageBytes: size,
       lastVerified: last?.finishedAt,
       driveAvailable: !!config() && ready(),
-      driveConnected: !!settings?.driveToken,
+      driveConnected: !!config() && ready() && !!settings?.driveToken,
       driveWarning: settings?.driveWarning,
       retention: settings && {
         daily: settings.daily,
@@ -250,6 +265,8 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
       return new StreamableFile(stream, { disposition: 'attachment; filename="' + id + '.swb"' });
     } catch (e) {
       cleanup();
+      if (e instanceof DriveError && e.message === 'RECONNECT')
+        await this.clearDrive(businessId, settings.driveToken);
       if (e instanceof DriveError && ['MISMATCH', 'MISSING'].includes(e.message)) {
         await this.db.backupRun.updateMany({
           where: { businessId, id },
@@ -350,7 +367,9 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
               bytes: (await stat(file)).size,
               status: 'VERIFIED',
               finishedAt: new Date(),
-              ...(settings.driveToken ? { driveStatus: 'QUEUED', driveRetryAt: new Date() } : {}),
+              ...(settings.driveToken && config()
+                ? { driveStatus: 'QUEUED', driveRetryAt: new Date() }
+                : {}),
             },
           });
         },
@@ -458,7 +477,8 @@ export class BackupController implements OnModuleInit, OnModuleDestroy {
           ...(code === 'MISMATCH' ? { driveId: null } : {}),
         },
       });
-      if (!changed.count)
+      if (code === 'RECONNECT') await this.clearDrive(businessId, settings.driveToken);
+      else if (!changed.count)
         await this.db.backupSettings.updateMany({
           where: { businessId },
           data: { driveWarning: 'RETENTION' },

@@ -61,7 +61,15 @@ module.exports = async ({
     GOOGLE_DRIVE_REDIRECT_URI: redirect,
   };
   const before = { ...process.env };
+  assert.equal((await api('backups')).driveAvailable, false);
+  assert.equal(scheduled.driveStatus, null);
+  await api('backups/drive/connect', {}, 400);
   Object.assign(process.env, env);
+  process.env.GOOGLE_DRIVE_REDIRECT_URI = 'https://user@example.org/backups/drive/callback';
+  assert.equal((await api('backups')).driveAvailable, false);
+  process.env.GOOGLE_DRIVE_REDIRECT_URI = redirect;
+  let revoked = false,
+    unavailable = false;
   global.fetch = async (target, options = {}) => {
     const dest = new URL(target);
     if (dest.origin === url) return realFetch(target, options);
@@ -72,6 +80,7 @@ module.exports = async ({
         return Response.json({ scope, refresh_token: refresh });
       }
       assert.ok(body.get('refresh_token') === refresh);
+      if (revoked) return Response.json({ error: 'invalid_grant' }, { status: 400 });
       return Response.json({ access_token: randomUUID() });
     }
     assert.equal(dest.hostname, 'www.googleapis.com');
@@ -79,6 +88,7 @@ module.exports = async ({
     if (dest.pathname.endsWith('/about'))
       return Response.json({ storageQuota: { limit: full ? '100' : '999999999', usage: '50' } });
     if (dest.pathname.startsWith('/upload/')) {
+      if (unavailable) return new Response(null, { status: 503 });
       session = JSON.parse(options.body);
       return new Response(null, { headers: { location: 'https://www.googleapis.com/session' } });
     }
@@ -118,6 +128,10 @@ module.exports = async ({
     await t(download, undefined, 403);
     await second(download, undefined, 404);
     await second(retry, {}, 400);
+    const disconnected = await api('backups');
+    assert.equal(disconnected.driveAvailable, true);
+    assert.equal(disconnected.driveConnected, false);
+    await api(retry, {}, 400);
     const link = new URL((await api('backups/drive/connect', {})).url);
     const begin = () => fetch(url + link.pathname + link.search, { redirect: 'manual' });
     const first = await begin();
@@ -230,6 +244,29 @@ module.exports = async ({
       (await db.backupRun.findFirstOrThrow({ where: { businessId, id: fresh.id } })).driveError,
       'MISMATCH',
     );
+    wrong = false;
+    unavailable = true;
+    const freshWhere = { businessId, id: fresh.id };
+    const attempt = async (attempts, status, error) => {
+      await db.backupRun.update({
+        where: freshWhere,
+        data: { driveStatus: 'QUEUED', driveAttempts: attempts, driveRetryAt: new Date(0) },
+      });
+      await worker.processQueue(businessId);
+      const result = (await api('backups')).runs.find((r) => r.id === fresh.id);
+      assert.equal(result.status, 'VERIFIED');
+      assert.equal(result.remote, false);
+      assert.equal(result.driveStatus, status);
+      assert.equal(result.driveError, error);
+      assert.equal(!!result.driveRetryAt, status === 'RETRY');
+    };
+    await attempt(0, 'RETRY', 'TRANSFER');
+    await attempt(4, 'FAILED', 'TRANSFER');
+    unavailable = false;
+    revoked = true;
+    await attempt(0, 'FAILED', 'RECONNECT');
+    assert.equal((await api('backups')).driveConnected, false);
+    await api('backups/' + fresh.id + '/retry', {}, 400);
     await api('backups/drive/disconnect', {});
     assert.equal((await api('backups')).driveConnected, false);
     // A failed manual export must not prune the last good archive.

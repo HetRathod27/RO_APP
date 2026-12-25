@@ -5,6 +5,10 @@ process.env.STERLING_STORAGE=require('node:path').join(require('node:os').tmpdir
 process.env.STERLING_BACKUP_KEY=require('node:crypto').randomBytes(32).toString('base64');
 process.env.STERLING_BACKUP_DIR=require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'sterling-export-'));
 process.env.JWT_ACCESS_SECRET = randomUUID();
+// Never inherit a real OAuth client in the generated-data API.
+process.env.GOOGLE_DRIVE_CLIENT_ID = '';
+process.env.GOOGLE_DRIVE_CLIENT_SECRET = '';
+process.env.GOOGLE_DRIVE_REDIRECT_URI = '';
 const { NestFactory } = require('@nestjs/core');
 const { ValidationPipe } = require('@nestjs/common');
 const { AppModule } = require('../dist/app.module');

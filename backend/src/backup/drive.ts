@@ -16,7 +16,17 @@ export function config() {
     GOOGLE_DRIVE_CLIENT_SECRET: secret,
     GOOGLE_DRIVE_REDIRECT_URI: redirect,
   } = process.env;
-  if (!id || !secret || !redirect || !/^https:\/\/[^?#]+\/backups\/drive\/callback$/.test(redirect))
+  if (!id?.trim() || !secret?.trim() || !redirect || !URL.canParse(redirect)) return null;
+  const url = new URL(redirect);
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.href !== redirect ||
+    !url.pathname.endsWith('/backups/drive/callback')
+  )
     return null;
   return { id, secret, redirect };
 }
@@ -46,7 +56,8 @@ async function request(url: string, init: RequestInit, allow: number[] = []) {
   const data = await res.json().catch(() => null);
   const reason = data?.error?.errors?.[0]?.reason;
   if (reason === 'storageQuotaExceeded') throw new DriveError('QUOTA');
-  if (data?.error === 'invalid_grant' || res.status === 401) throw new DriveError('RECONNECT');
+  if (data?.error === 'invalid_grant' || res.status === 401 || reason === 'insufficientPermissions')
+    throw new DriveError('RECONNECT');
   throw new DriveError('TRANSFER');
 }
 async function tokens(values: Record<string, string>) {

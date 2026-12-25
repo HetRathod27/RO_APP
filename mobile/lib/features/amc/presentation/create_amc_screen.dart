@@ -170,6 +170,8 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                         child: Text(context.tr('ui_retry')),
                       ),
                       data: (units) => DropdownButtonFormField<String>(
+                        itemHeight: null,
+                        isDense: false,
                         key: ValueKey(_selectedCustomerId),
                         isExpanded: true,
                         initialValue: _unit ?? '',
@@ -195,7 +197,7 @@ class _CreateAMCScreenState extends ConsumerState<CreateAMCScreen> {
                                     .whereType<String>()
                                     .where((s) => s.isNotEmpty)
                                     .join(' · '),
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: true,
                               ),
                             ),
                         ],

@@ -89,19 +89,19 @@ class AMCDetailScreen extends ConsumerWidget {
                       _RowItem(
                         label: context.tr('ui_contract_period'),
                         value:
-                            '${context.displayDate(amc.startDate)} → ${context.displayDate(amc.endDate)}',
+                            '${context.displayDate(amc.startDate)} – ${context.displayDate(amc.endDate)}',
                       ),
                       _RowItem(
                         label: context.tr('ui_total_visits_allowed'),
-                        value: '${amc.totalVisitsAllowed} visits',
+                        value: '${amc.totalVisitsAllowed}',
                       ),
                       _RowItem(
                         label: context.tr('ui_visits_consumed'),
-                        value: '${amc.visitsUsed} visits used',
+                        value: '${amc.visitsUsed}',
                       ),
                       _RowItem(
                         label: context.tr('ui_visits_remaining'),
-                        value: '${amc.remainingVisits} visits available',
+                        value: '${amc.remainingVisits}',
                       ),
                       if (amc.amountPaise != null)
                         _RowItem(

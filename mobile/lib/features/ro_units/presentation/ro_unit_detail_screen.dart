@@ -60,11 +60,6 @@ class ROUnitDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(context.tr('ui_ro_purifier_details')),
         actions: [
-          IconButton(
-            tooltip: gu ? 'ફોટા' : 'Photos',
-            icon: const Icon(Icons.photo_camera_outlined),
-            onPressed: openPhotos,
-          ),
           if (isOwner && unitAsync.value != null)
             IconButton(
               tooltip: context.tr('edit'),
@@ -75,7 +70,7 @@ class ROUnitDetailScreen extends ConsumerWidget {
             ),
           if (isOwner)
             IconButton(
-              icon: const Icon(Icons.archive_outlined, color: AppColors.error),
+              icon: const Icon(Icons.archive_outlined),
               onPressed: () => _archiveUnit(context, ref),
             ),
         ],

@@ -58,10 +58,16 @@ class CustomerModel {
       amcContracts.where((c) => c['status']?.toString() == 'ACTIVE').length;
 
   DateTime? get lastServiceDate {
-    for (final j in history) {
-      if (j.isCompleted) return j.completedAt ?? j.scheduledAt;
+    DateTime? latest;
+    for (final visit in history) {
+      if (!visit.isCompleted || visit.kind != 'SERVICE') continue;
+      final date =
+          visit.completedAt ?? (visit.hasSchedule ? visit.scheduledAt : null);
+      if (date != null && (latest == null || date.isAfter(latest))) {
+        latest = date;
+      }
     }
-    return null;
+    return latest;
   }
 
   factory CustomerModel.fromJson(Map<String, dynamic> json) {
@@ -87,7 +93,12 @@ class CustomerModel {
           .toList(),
       history: [
         for (final row in json['serviceJobs'] as List? ?? const [])
-          JobModel.fromJson(row),
+          // Nearby uses the terminal update timestamp when no separate completion date exists.
+          JobModel.fromJson({
+            ...row as Map<String, dynamic>,
+            if (row['status'] == 'COMPLETED' && row['completedAt'] == null)
+              'completedAt': row['updatedAt'],
+          }),
       ],
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',

@@ -104,7 +104,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
               onPressed: () => ref.read(archivedProvider.notifier).toggle(),
             ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.refresh(customersListProvider),
           ),
         ],
@@ -210,10 +210,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
 
                   return ListView.separated(
                     key: const PageStorageKey('customers-list-scroll'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
+                    padding: AppLayout.listWithAction,
                     itemCount: customers.length + (hasMore ? 1 : 0),
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
@@ -239,14 +236,12 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                             Container(
                               width: 44,
                               height: 44,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.08),
-                                shape: BoxShape.circle,
-                              ),
+                              decoration: AppLayout.iconTile,
                               child: Center(
                                 child: Text(
                                   customer.name.isNotEmpty
-                                      ? customer.name[0].toUpperCase()
+                                      ? customer.name.characters.first
+                                            .toUpperCase()
                                       : 'C',
                                   style: const TextStyle(
                                     fontSize: 18,
@@ -263,17 +258,15 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                                 children: [
                                   Text(
                                     customer.name,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                    ),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     '+91 ${customer.phone}',
                                     style: const TextStyle(
-                                      fontSize: 13,
+                                      fontSize: 14,
                                       color: AppColors.textSecondary,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -284,7 +277,7 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                                     Text(
                                       customer.city!,
                                       style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 14,
                                         color: AppColors.textMuted,
                                       ),
                                     ),
@@ -292,17 +285,14 @@ class _CustomerListState extends ConsumerState<CustomerListScreen> {
                                 ],
                               ),
                             ),
-                            IconButton(
+                            IconButton.filledTonal(
+                              tooltip: context.inGujarati ? 'ફોન કરો' : 'Call',
                               icon: const Icon(
                                 Icons.phone_outlined,
                                 color: AppColors.primary,
                                 size: 22,
                               ),
                               onPressed: () => _makeCall(customer.phone),
-                            ),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppColors.textMuted,
                             ),
                           ],
                         ),

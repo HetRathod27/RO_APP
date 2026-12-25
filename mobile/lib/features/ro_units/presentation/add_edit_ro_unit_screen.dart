@@ -263,6 +263,8 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                     ],
                     if (sites.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
+                        isDense: false,
+                        itemHeight: null,
                         isExpanded: true,
                         key: ValueKey(siteId),
                         initialValue: sites.any((a) => a['id'] == siteId)
@@ -287,7 +289,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                                         a['lines'],
                                         a['city'],
                                       ].whereType<String>().join(' · '),
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: true,
                               ),
                             ),
                         ],
@@ -297,6 +299,8 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                     ],
                     if (widget.unitId == null && previous.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
+                        isDense: false,
+                        itemHeight: null,
                         isExpanded: true,
                         initialValue: previous.any((u) => u.id == replaceId)
                             ? replaceId
@@ -318,7 +322,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                               value: u.id,
                               child: Text(
                                 context.productName(u.displayName),
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: true,
                               ),
                             ),
                         ],
@@ -473,10 +477,7 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                                         const SizedBox(width: 8),
                                       ],
                                       Expanded(
-                                        child: Text(
-                                          m['name'],
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                        child: Text(m['name'], softWrap: true),
                                       ),
                                     ],
                                   ),

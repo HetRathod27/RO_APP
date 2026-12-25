@@ -30,7 +30,7 @@ class AMCListScreen extends ConsumerWidget {
         title: Text(context.tr('ui_amc_maintenance_contracts')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.refresh(amcListProvider),
           ),
         ],
@@ -101,14 +101,12 @@ class AMCListScreen extends ConsumerWidget {
                       subtitle: selectedFilter != null
                           ? context.tr('no_contract_matches')
                           : context.tr('amc_intro'),
-                      actionText: context.tr('new_amc'),
-                      onAction: () => context.push('/amc/create'),
                     );
                   }
 
                   return ListView.separated(
                     key: const PageStorageKey('amc-list-scroll'),
-                    padding: const EdgeInsets.all(16),
+                    padding: AppLayout.listWithAction,
                     itemCount: contracts.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
@@ -144,7 +142,7 @@ class AMCListScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  '${context.displayDate(amc.startDate)} → ${context.displayDate(amc.endDate)}',
+                                  '${context.displayDate(amc.startDate)} – ${context.displayDate(amc.endDate)}',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: AppColors.textSecondary,

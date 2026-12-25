@@ -55,6 +55,8 @@ class CustomerPicker extends ConsumerWidget {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<String>(
+                    isDense: false,
+                    itemHeight: null,
                     key: ValueKey(id),
                     initialValue: selected?.id,
                     isExpanded: true,
@@ -88,7 +90,7 @@ class CustomerPicker extends ConsumerWidget {
                           value: customer.id,
                           child: Text(
                             '${customer.name} (${label || showReference || optional ? '' : '+91 '}${customer.phone})',
-                            overflow: TextOverflow.ellipsis,
+                            softWrap: true,
                           ),
                         ),
                     ],

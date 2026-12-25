@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import '../../../core/widgets/status_badge.dart';
+import '../../../core/utils/date_formatter.dart';
 import 'address_form.dart';
 import 'package:dio/dio.dart';
 import '../../reports/field_reports.dart';
@@ -133,7 +135,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                   : (gu ? 'ગ્રાહક આર્કાઇવ કરો' : 'Archive customer'),
               icon: Icon(
                 archived ? Icons.unarchive_outlined : Icons.archive_outlined,
-                color: archived ? AppColors.primary : AppColors.error,
+                color: AppColors.surface,
               ),
               onPressed: () => _changeArchive(context, ref, archived),
             ),
@@ -193,6 +195,10 @@ class CustomerDetailScreen extends ConsumerWidget {
                 ),
               ),
         data: (customer) {
+          final located = customer.sites
+              .where((s) => s['latitude'] != null && s['longitude'] != null)
+              .toList();
+          final locatedSite = located.length == 1 ? located.first : null;
           final unitsAsync = ref.watch(roUnitsByCustomerProvider(customerId));
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -216,7 +222,8 @@ class CustomerDetailScreen extends ConsumerWidget {
                             child: Center(
                               child: Text(
                                 customer.name.isNotEmpty
-                                    ? customer.name[0].toUpperCase()
+                                    ? customer.name.characters.first
+                                          .toUpperCase()
                                     : 'C',
                                 style: const TextStyle(
                                   fontSize: 22,
@@ -266,20 +273,16 @@ class CustomerDetailScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       Builder(
                         builder: (context) {
-                          Map? locatedSite;
-                          for (final s in customer.sites) {
-                            if (s['latitude'] != null &&
-                                s['longitude'] != null) {
-                              locatedSite = s;
-                              break;
-                            }
-                          }
                           final cleanPhone = PhoneValidator.clean(
                             customer.phone,
                           );
                           final daysSince = customer.lastServiceDate != null
-                              ? DateTime.now()
-                                    .difference(customer.lastServiceDate!)
+                              ? DateFormatter.indiaDay(DateTime.now())
+                                    .difference(
+                                      DateFormatter.indiaDay(
+                                        customer.lastServiceDate!,
+                                      ),
+                                    )
                                     .inDays
                               : null;
                           final lastLabel = daysSince == null
@@ -292,6 +295,8 @@ class CustomerDetailScreen extends ConsumerWidget {
                                     : 'Last service: Today')
                               : (gu
                                     ? 'છેલ્લી સેવા: $daysSince દિવસ પહેલાં'
+                                    : daysSince == 1
+                                    ? 'Last service: Yesterday'
                                     : 'Last service: $daysSince days ago');
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,30 +346,20 @@ class CustomerDetailScreen extends ConsumerWidget {
                                       'https://wa.me/91$cleanPhone',
                                     ),
                                   ),
-                                  ActionChip(
-                                    avatar: const Icon(
-                                      Icons.map_outlined,
-                                      size: 16,
+                                  if (locatedSite != null)
+                                    ActionChip(
+                                      avatar: const Icon(
+                                        Icons.map_outlined,
+                                        size: 16,
+                                      ),
+                                      label: Text(
+                                        gu ? 'સ્થાન જુઓ' : 'Show location',
+                                      ),
+                                      onPressed: () => external(
+                                        context,
+                                        'https://www.google.com/maps/search/?api=1&query=${locatedSite['latitude']},${locatedSite['longitude']}',
+                                      ),
                                     ),
-                                    label: Text(
-                                      gu ? 'સ્થાન જુઓ' : 'Show location',
-                                    ),
-                                    onPressed: locatedSite != null
-                                        ? () => external(
-                                            context,
-                                            'https://www.google.com/maps/search/?api=1&query=${locatedSite!['latitude']},${locatedSite['longitude']}',
-                                          )
-                                        : () => ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    gu
-                                                        ? 'પહેલાં સરનામા પર GPS સાચવો'
-                                                        : 'Save GPS on an address first.',
-                                                  ),
-                                                ),
-                                              ),
-                                  ),
                                   if (isOwner)
                                     ActionChip(
                                       avatar: const Icon(
@@ -384,9 +379,15 @@ class CustomerDetailScreen extends ConsumerWidget {
                           );
                         },
                       ),
-                      if (customer.address != null ||
-                          customer.city != null ||
-                          customer.pincode != null) ...[
+                      if (!customer.sites.any(
+                            (site) =>
+                                site['lines'] == customer.address &&
+                                site['city'] == customer.city &&
+                                site['pincode'] == customer.pincode,
+                          ) &&
+                          (customer.address != null ||
+                              customer.city != null ||
+                              customer.pincode != null)) ...[
                         const Divider(height: 24),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,100 +475,113 @@ class CustomerDetailScreen extends ConsumerWidget {
                     onTap: () => _addSite(context, ref),
                   ),
                 for (final a in customer.sites)
-                  ListTile(
-                    title: Text(
-                      (a['label'] ??
-                              a['lines'] ??
-                              a['city'] ??
-                              context.tr('customers_title'))
-                          .toString(),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if ([a['lines'], a['area'], a['city'], a['pincode']]
-                            .whereType<String>()
-                            .where((x) => x.isNotEmpty)
-                            .isNotEmpty)
-                          Text(
-                            [a['lines'], a['area'], a['city'], a['pincode']]
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppLayout.small),
+                    child: Card(
+                      child: ListTile(
+                        title: Text(
+                          (a['label']?.toString().trim().isNotEmpty == true
+                              ? a['label'].toString()
+                              : context.tr('ui_service_address')),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if ([a['lines'], a['area'], a['city'], a['pincode']]
                                 .whereType<String>()
                                 .where((x) => x.isNotEmpty)
-                                .join(', '),
-                          ),
-                        Text(
-                          a['latitude'] != null && a['longitude'] != null
-                              ? 'GPS: ${(a['latitude'] as num).toStringAsFixed(4)}, ${(a['longitude'] as num).toStringAsFixed(4)}${a['accuracyMeters'] != null ? ' (± ${(a['accuracyMeters'] as num).round()} m)' : ''}'
-                              : (gu ? 'GPS સાચવેલ નથી' : 'No GPS saved'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                        Wrap(
-                          children: [
-                            IconButton(
-                              tooltip: gu ? 'GPS સાચવો' : 'Save GPS location',
-                              icon: const Icon(Icons.my_location),
-                              onPressed: () async {
-                                final saved = await captureAddressGps(
-                                  context,
-                                  ref,
-                                  customerId: customerId,
-                                  addressId: a['id'].toString(),
-                                );
-                                if (saved && context.mounted) {
-                                  ref.invalidate(
-                                    customerDetailProvider(customerId),
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        gu
-                                            ? 'સ્થાન સાચવ્યું'
-                                            : 'Location saved',
-                                      ),
-                                      backgroundColor: AppColors.success,
-                                    ),
-                                  );
-                                }
-                              },
+                                .isNotEmpty)
+                              Text(
+                                [a['lines'], a['area'], a['city'], a['pincode']]
+                                    .whereType<String>()
+                                    .where((x) => x.isNotEmpty)
+                                    .join(', '),
+                              ),
+                            Text(
+                              a['latitude'] != null && a['longitude'] != null
+                                  ? 'GPS: ${(a['latitude'] as num).toStringAsFixed(4)}, ${(a['longitude'] as num).toStringAsFixed(4)}${a['accuracyMeters'] != null ? ' (± ${(a['accuracyMeters'] as num).round()} m)' : ''}'
+                                  : (gu ? 'GPS સાચવેલ નથી' : 'No GPS saved'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                            if (a['latitude'] != null) ...[
-                              IconButton(
-                                tooltip: gu ? 'સ્થાન જુઓ' : 'Show location',
-                                icon: const Icon(Icons.map_outlined),
-                                onPressed: () => external(
-                                  context,
-                                  "https://www.google.com/maps/search/?api=1&query=${a['latitude']},${a['longitude']}",
+                            Wrap(
+                              children: [
+                                TextButton.icon(
+                                  label: Text(
+                                    gu ? 'GPS સાચવો' : 'Save GPS location',
+                                  ),
+                                  icon: const Icon(Icons.my_location),
+                                  onPressed: () async {
+                                    final saved = await captureAddressGps(
+                                      context,
+                                      ref,
+                                      customerId: customerId,
+                                      addressId: a['id'].toString(),
+                                    );
+                                    if (saved && context.mounted) {
+                                      ref.invalidate(
+                                        customerDetailProvider(customerId),
+                                      );
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            gu
+                                                ? 'સ્થાન સાચવ્યું'
+                                                : 'Location saved',
+                                          ),
+                                          backgroundColor: AppColors.success,
+                                        ),
+                                      );
+                                    }
+                                  },
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: gu ? 'દિશાઓ' : 'Directions',
-                                icon: const Icon(Icons.directions_outlined),
-                                onPressed: () => external(
-                                  context,
-                                  "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
-                                ),
-                              ),
-                              if (isOwner)
-                                IconButton(
-                                  tooltip: gu
-                                      ? 'નજીકના ગ્રાહકો'
-                                      : 'Nearby customers',
-                                  icon: const Icon(Icons.near_me_outlined),
-                                  onPressed: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          FieldReport(nearby: true, site: a),
+                                if (a['latitude'] != null &&
+                                    a['longitude'] != null) ...[
+                                  if (located.length > 1)
+                                    TextButton.icon(
+                                      label: Text(
+                                        gu ? 'સ્થાન જુઓ' : 'Show location',
+                                      ),
+                                      icon: const Icon(Icons.map_outlined),
+                                      onPressed: () => external(
+                                        context,
+                                        "https://www.google.com/maps/search/?api=1&query=${a['latitude']},${a['longitude']}",
+                                      ),
+                                    ),
+                                  TextButton.icon(
+                                    label: Text(gu ? 'દિશાઓ' : 'Directions'),
+                                    icon: const Icon(Icons.directions_outlined),
+                                    onPressed: () => external(
+                                      context,
+                                      "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
                                     ),
                                   ),
-                                ),
-                            ],
+                                  if (isOwner)
+                                    IconButton(
+                                      tooltip: gu
+                                          ? 'નજીકના ગ્રાહકો'
+                                          : 'Nearby customers',
+                                      icon: const Icon(Icons.near_me_outlined),
+                                      onPressed: () => Navigator.push(
+                                        context,
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => FieldReport(
+                                            nearby: true,
+                                            site: a,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ],
+                            ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 if (customer.notes != null)
@@ -714,21 +728,23 @@ class CustomerDetailScreen extends ConsumerWidget {
                     tilePadding: EdgeInsets.zero,
                     title: Text(
                       Localizations.localeOf(context).languageCode == 'gu'
-                          ? 'છેલ્લી સેવાઓ'
-                          : 'Recent services',
+                          ? 'તાજેતરની મુલાકાતો'
+                          : 'Recent visits',
                     ),
                     children: [
                       for (final visit in customer.history)
                         ListTile(
                           title: Text(visit.description),
                           subtitle: Text(
-                            context.displayDateTime(visit.scheduledAt),
+                            visit.completedAt != null
+                                ? context.displayDateTime(visit.completedAt)
+                                : visit.hasSchedule
+                                ? context.displayDateTime(visit.scheduledAt)
+                                : gu
+                                ? 'સમય નક્કી નથી'
+                                : 'Unscheduled',
                           ),
-                          trailing: Icon(
-                            visit.isCompleted
-                                ? Icons.check_circle_outline
-                                : Icons.chevron_right,
-                          ),
+                          trailing: StatusBadge.fromJobStatus(visit.status),
                           onTap: () => context.push('/jobs/${visit.id}'),
                         ),
                     ],
@@ -982,8 +998,6 @@ class _ProductTileState extends ConsumerState<_ProductTile> {
                   const SizedBox(height: 2),
                   Text(
                     unit.siteAddress!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,

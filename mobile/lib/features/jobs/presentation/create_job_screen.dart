@@ -191,6 +191,8 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DropdownButtonFormField<String>(
+                isDense: false,
+                itemHeight: null,
                 initialValue: kind,
                 items: [
                   for (final v in ['SERVICE', 'INSTALLATION', 'REPAIR'])
@@ -236,6 +238,8 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                   error: (e, _) => Text(context.tr('load_failed')),
                   data: (units) {
                     return DropdownButtonFormField<String>(
+                      isDense: false,
+                      itemHeight: null,
                       key: ValueKey((_selectedCustomerId, kind)),
                       isExpanded: true,
                       initialValue: _selectedUnitId,
@@ -271,7 +275,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                                   .whereType<String>()
                                   .where((s) => s.isNotEmpty)
                                   .join(' · '),
-                              overflow: TextOverflow.ellipsis,
+                              softWrap: true,
                               style: const TextStyle(fontSize: 14),
                             ),
                           );
@@ -301,6 +305,8 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                         child: Text(context.tr('ui_retry')),
                       ),
                       data: (customer) => DropdownButtonFormField<String>(
+                        isDense: false,
+                        itemHeight: null,
                         key: ValueKey(_selectedCustomerId),
                         isExpanded: true,
                         initialValue: _installationAddressId,
@@ -321,7 +327,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                                   site['city'],
                                   site['pincode'],
                                 ].whereType<String>().join(' · '),
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: true,
                               ),
                             ),
                         ],
@@ -478,6 +484,8 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                           return const SizedBox.shrink();
                         }
                         return DropdownButtonFormField<String>(
+                          isDense: false,
+                          itemHeight: null,
                           key: ValueKey(
                             '$_selectedCustomerId:$_selectedUnitId:$date',
                           ),
@@ -497,8 +505,10 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                               DropdownMenuItem(
                                 value: a.id,
                                 child: Text(
-                                  'AMC ${a.id.substring(0, 6)} · ${context.displayDate(a.endDate)} · ${a.remainingVisits}',
-                                  overflow: TextOverflow.ellipsis,
+                                  gu
+                                      ? 'AMC · ${context.displayDate(a.endDate)} સુધી · ${a.remainingVisits} મુલાકાત બાકી'
+                                      : 'AMC until ${context.displayDate(a.endDate)} · ${a.remainingVisits} visits left',
+                                  softWrap: true,
                                 ),
                               ),
                           ],

@@ -277,6 +277,8 @@ class _CreateReminderScreenState extends ConsumerState<CreateReminderScreen> {
                             _productId == null &&
                             _jobId == null)
                           DropdownButtonFormField<String>(
+                            isDense: false,
+                            itemHeight: null,
                             key: ValueKey('site-$_selectedCustomerId'),
                             isExpanded: true,
                             initialValue: _addressId,

@@ -30,6 +30,23 @@ The owner needs access to the chosen personal Google account. The operator needs
 6. Uploads check available quota, use [resumable transfer](https://developers.google.com/workspace/drive/api/guides/manage-uploads) and compare the returned file size and SHA-256 from a separate [metadata read](https://developers.google.com/workspace/drive/api/reference/rest/v3/files). On quota or transfer errors free space or check connectivity. The queue retries after 5, 10, 20 and 40 minutes on eligible ticks while a verified local copy remains. Upload to Drive retries manually. Reconnect after authorization failure. For mismatches preserve a known-good copy and investigate before retrying. Check history even when the dashboard indicates a recent local backup.
 7. **Required real drill**. Observe a scheduled run, confirm its Drive status and file in the intended account, download using the cloud button or directly from Drive, compare with the original encrypted archive, and complete the isolated procedure below. Record date, sizes, counts and outcome without secrets or personal data. Local HTTP fixtures do not demonstrate real Google authorization, upload or recovery.
 
+## Personal Drive trial with sample data only
+
+1. **Operator** — Use a separate trial server, database, storage volumes, OAuth client and stable trial backup key. Use the HTTPS setup above. Do not use `node test/postgres.cjs --serve` for this drill. It disables the timer and Drive configuration and generates a new key each start. Keep real accounts and real business records out of the trial business.
+2. **Owner** — Sign in as the trial business owner. Add a generated customer, address, machine, uploaded sample photo, completed visit, receipt and payment. Note the counts and amounts in paise. Open More → Backup and recovery, enable daily backups and save the one-time key offline. Choose **Connect Drive** and continue in the browser. Check the selected personal Google account before granting access. Return and refresh.
+3. **Owner** — Choose **Back up now** once. Refresh until the same entry shows both **Local · Verified** and **Drive · Verified**. Export the local file and download the matching Sterling-RUN_UUID.swb directly from My Drive into a different folder. Also exercise **Download from Drive** in Sterling. Keep all three files separate. Finish comparing them before another run can expire this copy.
+4. **Operator** — In PowerShell compare `Get-FileHash -Algorithm SHA256 -LiteralPath $local,$fromDrive,$fromApp` with those variables set to the three file paths. All hashes and byte lengths must agree. Stop on any difference. Use **the direct Drive download** as FILE in the isolated recovery procedure below, with the offline recovery key. Compare counts, amounts, sample photo and thumbnail bytes with the trial source. Keep keys, OAuth URLs and customer details out of evidence.
+5. **Operator** — Leave the trial server running across the next India midnight without another manual backup. Check after the next scheduler ticks. Repeat the download and isolated restore for that scheduled run into a second fresh target. Record run IDs, India dates, byte counts, hash comparisons, restored counts and photo checks separately for each run. Keep R-BAK-6 **Waiting for external setup** until real remote recovery is demonstrated.
+
+| What the owner sees | What to do |
+|---|---|
+| Server setup required | Ask the operator to check all three OAuth settings, the HTTPS callback and server key. |
+| Not connected | Connect the intended account. If consent was cancelled, start again. |
+| Failed · Reconnect Drive | Connect again, refresh and choose Upload to Drive for a retained verified local file. |
+| Retry scheduled · Transfer failed or Drive storage full | Check connectivity or free Drive space. Refresh after the retry time. |
+| Failed · Transfer failed | Automatic attempts have ended. Correct the problem and choose Upload to Drive. |
+| File mismatch or File missing | Preserve the local copy and investigate. Do not rely on this remote file. |
+
 ## Lost phone
 
 Revoke lost-device access and protect the Google account. On a replacement phone install the trusted app and sign in to the same business. Verify the most recent records and photos against the server. No database restore or recovery key is needed while the server is intact. Recreate any unsent phone-only work.

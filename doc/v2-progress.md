@@ -1,5 +1,13 @@
 # V2 execution record
 
+## 25 December 2026 — Backup and personal Drive trial preparation
+
+- **Implemented** R-BAK-6 in `19e2f38`. Rejected authorization previously left the account marked connected. Clear only the rejected credential and mark pending uploads failed with RECONNECT. Validate the callback, document server variables and isolate the QA API from inherited OAuth credentials.
+- **Tested** R-BAK-1–5, R-BAK-8 and R-PHOTO-5. Fresh PostgreSQL 16 loopback cluster with generated records and two separate migrated recovery targets. `node test/postgres.cjs` with RECOVERY_DB and DRILL_DB passed manual and scheduled creation, retention, disk bytes, owner and business isolation, tamper and wrong-key rejection, missing photo failure, recovery-key restore, overwrite refusal and master-key restore from local protocol fixture bytes. Restored counts and photo bytes including thumbnails matched.
+- **Tested** R-BAK-6 locally. Missing configuration and consent, revoked grant, quota, 503 retry and exhaustion, partial upload resumption, checksum mismatch and tagged retention checks passed. Prisma validation, type check, ESLint, Prettier, production build, 38 unit and 6 HTTP tests passed. No schema changes.
+- **Tested** R-BAK-5/6. Only `node tool/web_qa.cjs --backup` ran in Chrome at 390×844. Setup, Back up now twice, local history, storage, retention save, refresh and encrypted download passed. Checked run ID, size and absence of the generated email in plaintext. Failure-only browser fixtures showed Not connected, Reconnect Drive, retry and final transfer failure without remote success. No remaining failures in this run. Inspected mobile/build/browser-qa/backup-now.png. Debug web build, backup screen formatting and analysis, 15 Flutter unit/widget tests passed.
+- **Implemented** R-BAK-7 in [the recovery guide](v2-recovery.md#personal-drive-trial-with-sample-data-only). **Waiting for external setup** R-BAK-6 needs a trial HTTPS server, web OAuth credentials, personal consent, real manual and scheduled uploads, downloads and isolated restores. **Deferred** Physical Android and live UPI until the sample-data trial. Device performance not measured.
+
 ## 25 December 2026 — Sterling UI and Chrome review
 
 - **Tested** R-BRAND-1, R-NAV-1/2/3/4, R-DASH-1/2 and R-L10N-1/4 for the reviewed screens. Chrome owner and technician layouts in English and Gujarati at 360×800 and 1280×900. Flutter tested 360×740 at 1.0× and 1.3× text and the change from desktop navigation to phone tabs.

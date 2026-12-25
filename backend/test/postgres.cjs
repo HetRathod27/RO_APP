@@ -298,6 +298,7 @@ async function main() {
     const plain = await api('jobs', normal);
     const dashboard=(await api('reports/summary')).overview;
     assert.equal(dashboard.recentVisits[0].id,plain.id);
+    assert.equal(dashboard.recentVisits[0].status,plain.status);
     assert.equal(dashboard.todayServices+dashboard.installations,dashboard.todayVisits);
     const covered = {
       ...normal,

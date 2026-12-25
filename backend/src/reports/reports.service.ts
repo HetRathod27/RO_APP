@@ -159,7 +159,12 @@ export class ReportsService {
           where: { businessId, customer: { businessId, isArchived: false } },
           orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
           take: 3,
-          select: { id: true, issueDescription: true, customer: { select: { name: true } } },
+          select: {
+            id: true,
+            status: true,
+            issueDescription: true,
+            customer: { select: { name: true } },
+          },
         }),
         this.prisma.serviceJob.count({
           where: {

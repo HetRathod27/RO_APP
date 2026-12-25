@@ -1,5 +1,6 @@
 import 'package:sterling_ro/app/localization/app_localization.dart';
 import 'dart:async';
+import '../../core/constants/app_colors.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'breakdowns.dart';
@@ -459,23 +460,90 @@ class _FieldReportState extends ConsumerState<FieldReport> {
                           };
                     return Column(
                       children: [
-                        for (final e in {
-                          ...names,
-                          for (final k in (data['methods'] as Map).keys)
-                            k.toString(): context.tr(k.toString()),
-                        }.entries)
-                          ListTile(
-                            title: Text(e.value),
-                            subtitle: Text(
-                              CurrencyFormatter.formatPaise(
-                                data[e.key] ?? data['methods'][e.key],
-                              ),
-                            ),
+                        LayoutBuilder(
+                          builder: (context, box) {
+                            final metrics = {
+                              ...names,
+                              for (final k in (data['methods'] as Map).keys)
+                                k.toString(): context.tr(k.toString()),
+                            };
+                            final columns = box.maxWidth >= 680 ? 3 : 2;
+                            return Wrap(
+                              spacing: AppLayout.small,
+                              runSpacing: AppLayout.small,
+                              children: [
+                                for (final e in metrics.entries)
+                                  SizedBox(
+                                    width:
+                                        (box.maxWidth -
+                                            AppLayout.small * (columns - 1)) /
+                                        columns,
+                                    child: Card(
+                                      color: e.key == 'billed'
+                                          ? AppColors.ocean
+                                          : e.key == 'collections'
+                                          ? AppColors.mist
+                                          : AppColors.surface,
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(
+                                          AppLayout.gap,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              e.value,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelLarge
+                                                  ?.copyWith(
+                                                    color: e.key == 'billed'
+                                                        ? AppColors.surface
+                                                        : AppColors
+                                                              .textSecondary,
+                                                  ),
+                                            ),
+                                            const SizedBox(
+                                              height: AppLayout.small,
+                                            ),
+                                            Text(
+                                              CurrencyFormatter.formatPaise(
+                                                data[e.key] ??
+                                                    data['methods'][e.key],
+                                              ),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleLarge
+                                                  ?.copyWith(
+                                                    color: e.key == 'billed'
+                                                        ? AppColors.surface
+                                                        : e.key == 'outstanding'
+                                                        ? AppColors.warning
+                                                        : AppColors.ocean,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                        ExpansionTile(
+                          title: Text(
+                            gu ? 'આંકડાની ગણતરી' : 'How totals are calculated',
                           ),
-                        Text(
-                          gu
-                              ? 'બિલની તારીખ મુજબ વેચાણ અને તેની બાકી રકમ. ઇન્સ્ટોલેશનનું બિલ ઉત્પાદન વેચાણમાં અને સર્વિસ તથા સમારકામનું બિલ સેવા આવકમાં ગણાય છે. ચુકવણીની તારીખ મુજબ પરત રકમ બાદની વસૂલાત. બિલ વગરની આવક વસૂલાતમાં સામેલ છે.'
-                              : 'Sales and outstanding use invoice dates. Installations count as product sales. Service and repair bills count as service revenue. Collections use payment dates, include unallocated income and subtract refunds.',
+                          childrenPadding: AppLayout.page,
+                          children: [
+                            Text(
+                              gu
+                                  ? 'બિલની તારીખ મુજબ વેચાણ અને તેની બાકી રકમ. ઇન્સ્ટોલેશનનું બિલ ઉત્પાદન વેચાણમાં અને સર્વિસ તથા સમારકામનું બિલ સેવા આવકમાં ગણાય છે. ચુકવણીની તારીખ મુજબ પરત રકમ બાદની વસૂલાત. બિલ વગરની આવક વસૂલાતમાં સામેલ છે.'
+                                  : 'Sales and outstanding use invoice dates. Installations count as product sales. Service and repair bills count as service revenue. Collections use payment dates, include unallocated income and subtract refunds.',
+                            ),
+                          ],
                         ),
                         ReportGroups(
                           rows: data['groups'] as List? ?? const [],
@@ -505,106 +573,120 @@ class _FieldReportState extends ConsumerState<FieldReport> {
                       if (items.isEmpty)
                         Text(gu ? 'કોઈ પરિણામ નથી' : 'No matches'),
                       for (final a in items)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            "${a['name']} · ${a['km'].toStringAsFixed(2)} km",
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (a['address'].toString().isNotEmpty)
-                                Text(a['address']),
-                              if (a['productId'] != null)
-                                Text(
-                                  [
-                                        a['brand'],
-                                        a['category'],
-                                        a['model'],
-                                        a['color'],
-                                        if (a['capacityLitres'] != null)
-                                          "${a['capacityLitres']} L",
-                                        a['geyserType'],
-                                        a['serialNumber'],
-                                      ]
-                                      .whereType<String>()
-                                      .map(context.productName)
-                                      .where((part) => part.trim().isNotEmpty)
-                                      .join(' · '),
-                                ),
-                              Text(
-                                a['lastService'] == null
-                                    ? (gu
-                                          ? 'સર્વિસ કરેલ નથી'
-                                          : 'No service history')
-                                    : "${gu ? 'છેલ્લી સર્વિસ' : 'Last service'} · ${context.displayDate(a['lastService'])} · ${elapsed(a['daysSinceService'])}",
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppLayout.gap),
+                          child: Card(
+                            child: ListTile(
+                              contentPadding: AppLayout.page,
+                              title: Text(
+                                "${a['name']} · ${a['km'].toStringAsFixed(2)} km",
                               ),
-                              if (a['pending'] == true)
-                                Text(
-                                  [
-                                    "${gu ? 'બાકી મુલાકાતો' : 'Pending visits'} · ${a['pendingCount']}",
-                                    if (a['nextVisit'] != null)
-                                      context.displayDateTime(a['nextVisit'])
-                                    else
-                                      gu ? 'સમય નક્કી નથી' : 'Unscheduled',
-                                  ].join(' · '),
-                                ),
-                              if (a['amc'] == true)
-                                Text(gu ? 'ચાલુ AMC' : 'Active AMC'),
-                              Wrap(
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  IconButton(
-                                    tooltip: gu ? 'ફોન' : 'Call',
-                                    icon: const Icon(Icons.call_outlined),
-                                    onPressed: () =>
-                                        external(context, "tel:${a['phone']}"),
-                                  ),
-                                  IconButton(
-                                    tooltip: gu ? 'WhatsApp' : 'WhatsApp',
-                                    icon: const Icon(Icons.chat_outlined),
-                                    onPressed: () => external(
-                                      context,
-                                      "https://wa.me/91${a['phone']}",
+                                  if (a['address'].toString().isNotEmpty)
+                                    Text(a['address']),
+                                  if (a['productId'] != null)
+                                    Text(
+                                      [
+                                            a['brand'],
+                                            a['category'],
+                                            a['model'],
+                                            a['color'],
+                                            if (a['capacityLitres'] != null)
+                                              "${a['capacityLitres']} L",
+                                            a['geyserType'],
+                                            a['serialNumber'],
+                                          ]
+                                          .whereType<String>()
+                                          .map(context.productName)
+                                          .where(
+                                            (part) => part.trim().isNotEmpty,
+                                          )
+                                          .join(' · '),
                                     ),
+                                  Text(
+                                    a['lastService'] == null
+                                        ? (gu
+                                              ? 'સર્વિસ કરેલ નથી'
+                                              : 'No service history')
+                                        : "${gu ? 'છેલ્લી સર્વિસ' : 'Last service'} · ${context.displayDate(a['lastService'])} · ${elapsed(a['daysSinceService'])}",
                                   ),
-                                  IconButton(
-                                    tooltip: gu ? 'દિશાઓ' : 'Directions',
-                                    icon: const Icon(Icons.directions),
-                                    onPressed: () => external(
-                                      context,
-                                      "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
+                                  if (a['pending'] == true)
+                                    Text(
+                                      [
+                                        "${gu ? 'બાકી મુલાકાતો' : 'Pending visits'} · ${a['pendingCount']}",
+                                        if (a['nextVisit'] != null)
+                                          context.displayDateTime(
+                                            a['nextVisit'],
+                                          )
+                                        else
+                                          gu ? 'સમય નક્કી નથી' : 'Unscheduled',
+                                      ].join(' · '),
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip: gu
-                                        ? 'સેવા નક્કી કરો'
-                                        : 'Schedule service',
-                                    icon: const Icon(Icons.event_available),
-                                    onPressed: () => context.push(
-                                      "/jobs/create?customerId=${a['customerId']}${a['productId'] == null ? '' : '&roUnitId=${a['productId']}'}",
-                                    ),
+                                  if (a['amc'] == true)
+                                    Text(gu ? 'ચાલુ AMC' : 'Active AMC'),
+                                  Wrap(
+                                    children: [
+                                      IconButton(
+                                        tooltip: gu ? 'ફોન' : 'Call',
+                                        icon: const Icon(Icons.call_outlined),
+                                        onPressed: () => external(
+                                          context,
+                                          "tel:${a['phone']}",
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: gu ? 'WhatsApp' : 'WhatsApp',
+                                        icon: const Icon(Icons.chat_outlined),
+                                        onPressed: () => external(
+                                          context,
+                                          "https://wa.me/91${a['phone']}",
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: gu ? 'દિશાઓ' : 'Directions',
+                                        icon: const Icon(Icons.directions),
+                                        onPressed: () => external(
+                                          context,
+                                          "https://www.google.com/maps/dir/?api=1&destination=${a['latitude']},${a['longitude']}",
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: gu
+                                            ? 'સેવા નક્કી કરો'
+                                            : 'Schedule service',
+                                        icon: const Icon(Icons.event_available),
+                                        onPressed: () => context.push(
+                                          "/jobs/create?customerId=${a['customerId']}${a['productId'] == null ? '' : '&roUnitId=${a['productId']}'}",
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.chevron_left),
-                            onPressed: page > 1 ? () => reload(page - 1) : null,
-                          ),
-                          Text('$page'),
-                          IconButton(
-                            icon: const Icon(Icons.chevron_right),
-                            onPressed: data['hasMore'] == true
-                                ? () => reload(page + 1)
-                                : null,
-                          ),
-                        ],
-                      ),
+                      if (page > 1 || data['hasMore'] == true)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.chevron_left),
+                              onPressed: page > 1
+                                  ? () => reload(page - 1)
+                                  : null,
+                            ),
+                            Text('$page'),
+                            IconButton(
+                              icon: const Icon(Icons.chevron_right),
+                              onPressed: data['hasMore'] == true
+                                  ? () => reload(page + 1)
+                                  : null,
+                            ),
+                          ],
+                        ),
                     ],
                   );
                 },

@@ -307,7 +307,7 @@ const Map<String, String> guStrings = {
   'example_owner': 'દા.ત. રાજેશ પટેલ',
   'owner_required': 'માલિકનું નામ લખો',
   'password_hint': 'અક્ષર અને અંક સહિત ઓછામાં ઓછા ૮ અક્ષર',
-  'example_charge': 'દા.ત. સેડિમેન્ટ ફિલ્ટર અથવા સર્વિસ ચાર્જ',
+  'example_charge': 'દા.ત. ફિલ્ટર કે સર્વિસ ચાર્જ',
   'action_failed': 'કામ પૂરું થયું નથી. ફરી પ્રયાસ કરો.',
   'loading_bill': 'રસીદ મેળવી રહ્યા છીએ…',
   'no_bills': 'રસીદો નથી',

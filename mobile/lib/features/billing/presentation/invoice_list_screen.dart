@@ -21,7 +21,7 @@ class InvoiceListScreen extends ConsumerWidget {
     final filters = [
       (null, gu ? 'બધાં' : 'All'),
       ('OUTSTANDING', gu ? 'બાકી રકમ' : 'Outstanding'),
-      ('UNPAID', gu ? 'અવેતન' : 'Unpaid'),
+      ('UNPAID', gu ? 'ચુકવણી બાકી' : 'Unpaid'),
       ('PARTIALLY_PAID', gu ? 'આંશિક ચુકવણી' : 'Partially Paid'),
       ('PAID', gu ? 'ચૂકવેલ' : 'Paid'),
     ];
@@ -32,7 +32,7 @@ class InvoiceListScreen extends ConsumerWidget {
         title: Text(context.tr('ui_receipts_invoicing')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.refresh(invoiceListProvider),
           ),
         ],
@@ -46,39 +46,33 @@ class InvoiceListScreen extends ConsumerWidget {
         onPressed: () => context.push('/invoices/create'),
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayout.inset,
+              vertical: AppLayout.small,
+            ),
+            child: Wrap(
+              spacing: AppLayout.small,
               children: [
                 for (final f in filters)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      selected: selectedFilter == f.$1,
-                      label: Text(f.$2),
-                      labelStyle: TextStyle(
+                  ChoiceChip(
+                    selected: selectedFilter == f.$1,
+                    showCheckmark: false,
+                    selectedColor: AppColors.ocean,
+                    backgroundColor: AppColors.surface,
+                    label: Text(
+                      f.$2,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: selectedFilter == f.$1
-                            ? Colors.white
-                            : AppColors.textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                            ? AppColors.surface
+                            : AppColors.ocean,
                       ),
-                      selectedColor: AppColors.primary,
-                      backgroundColor: AppColors.surface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9999),
-                        side: BorderSide(
-                          color: selectedFilter == f.$1
-                              ? AppColors.primary
-                              : AppColors.border,
-                        ),
-                      ),
-                      onSelected: (_) => ref
-                          .read(invoiceFilterProvider.notifier)
-                          .setFilter(f.$1),
                     ),
+                    onSelected: (_) => ref
+                        .read(invoiceFilterProvider.notifier)
+                        .setFilter(f.$1),
                   ),
               ],
             ),
@@ -93,7 +87,13 @@ class InvoiceListScreen extends ConsumerWidget {
                   final invoices = invoicesAsync.value;
                   if (invoices == null) {
                     if (invoicesAsync.hasError) {
-                      return Center(child: Text(context.tr('load_failed')));
+                      return Center(
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.refresh),
+                          label: Text(context.tr('ui_retry')),
+                          onPressed: () => ref.invalidate(invoiceListProvider),
+                        ),
+                      );
                     }
                     return LoadingIndicator(
                       message: context.tr('loading_bill'),
@@ -106,14 +106,12 @@ class InvoiceListScreen extends ConsumerWidget {
                       subtitle: selectedFilter != null
                           ? context.tr('no_bill_matches')
                           : context.tr('bill_intro'),
-                      actionText: context.tr('bill_action'),
-                      onAction: () => context.push('/invoices/create'),
                     );
                   }
 
                   return ListView.separated(
                     key: const PageStorageKey('invoices-list-scroll'),
-                    padding: const EdgeInsets.all(16),
+                    padding: AppLayout.listWithAction,
                     itemCount: invoices.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
@@ -123,26 +121,32 @@ class InvoiceListScreen extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  inv.invoiceNumber,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                    color: AppColors.primary,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  Text(
+                                    inv.invoiceNumber,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                      color: AppColors.primary,
+                                    ),
                                   ),
-                                ),
-                                StatusBadge.fromInvoiceStatus(inv.status),
-                              ],
+                                  StatusBadge.fromInvoiceStatus(inv.status),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Text(
                               inv.customerName ?? context.tr('customer'),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 15,
+                                fontSize: 17,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -164,55 +168,62 @@ class InvoiceListScreen extends ConsumerWidget {
                               ],
                             ),
                             const Divider(height: 16),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      context.tr('ui_total_amount'),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        context.tr('ui_total_amount'),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      CurrencyFormatter.formatPaise(
-                                        inv.totalPaise,
+                                      Text(
+                                        CurrencyFormatter.formatPaise(
+                                          inv.totalPaise,
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
+                                    ],
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        context.tr('ui_balance_due'),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      context.tr('ui_balance_due'),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary,
+                                      Text(
+                                        CurrencyFormatter.formatPaise(
+                                          inv.balancePaise,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: inv.balancePaise > 0
+                                              ? AppColors.warning
+                                              : AppColors.success,
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      CurrencyFormatter.formatPaise(
-                                        inv.balancePaise,
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: inv.balancePaise > 0
-                                            ? AppColors.warning
-                                            : AppColors.success,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),

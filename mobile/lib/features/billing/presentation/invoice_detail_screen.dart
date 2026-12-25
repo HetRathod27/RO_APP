@@ -90,35 +90,7 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(context.tr('ui_service_receipt_details')),
-        actions: [
-          IconButton(
-            tooltip: context.tr('share_whatsapp'),
-            icon: const Icon(Icons.share_rounded, color: AppColors.primary),
-            onPressed: () {
-              invoiceAsync.whenData((invoice) async {
-                try {
-                  await PdfReceiptGenerator.shareReceipt(
-                    invoice: invoice,
-                    businessName: businessName,
-                    gu: shareGu,
-                  );
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(context.tr('action_failed')),
-                        backgroundColor: AppColors.error,
-                      ),
-                    );
-                  }
-                }
-              });
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(context.tr('ui_service_receipt_details'))),
       body: invoiceAsync.when(
         loading: () => LoadingIndicator(message: context.tr('loading_bill')),
         error: (err, _) => Center(child: Text(context.tr('load_failed'))),

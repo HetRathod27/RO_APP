@@ -1,4 +1,17 @@
-import { Body, Controller, Get, NotFoundException, Post, UseGuards } from '@nestjs/common';
+import { Transform } from 'class-transformer';
+import { RequestLimitGuard } from '../common/guards/request-limit.guard';
+import { normalizedPhoto, photoUpload } from './image-upload';
+import {
+  UploadedFile,
+  UseInterceptors,
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -31,7 +44,12 @@ class ActivityOrderDto {
 class ModelDto {
   @IsOptional() @IsUUID('4') id?: string;
   @Matches(/\S/) @MaxLength(100) name: string;
-  @IsBoolean() active: boolean;
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  active: boolean;
+  @IsOptional() @IsBoolean() removeImage?: boolean;
 }
 const defaults: Record<ProductCategory, string[][]> = {
   RO: [
@@ -71,8 +89,21 @@ export class CatalogueController {
     return this.db.roModel.findMany({ where: { businessId }, orderBy: { name: 'asc' } });
   }
   @Post('models')
-  async model(@CurrentUser('businessId') businessId: string, @Body() dto: ModelDto) {
-    const data = { name: dto.name.trim(), active: dto.active };
+  @UseGuards(RequestLimitGuard)
+  @UseInterceptors(photoUpload(3))
+  async model(
+    @CurrentUser('businessId') businessId: string,
+    @Body() dto: ModelDto,
+    @UploadedFile() file?: { buffer: Buffer },
+  ) {
+    if (dto.removeImage && (!dto.id || file)) throw new BadRequestException('Invalid image change');
+    // Store only a bounded, metadata-free preview with the model, never a ProductPhoto.
+    const referenceThumbnail = file
+      ? (await normalizedPhoto(file.buffer, 192)).toString('base64')
+      : dto.removeImage
+        ? null
+        : undefined;
+    const data = { name: dto.name.trim(), active: dto.active, referenceThumbnail };
     if (!dto.id) return this.db.roModel.create({ data: { ...data, businessId } });
     const result = await this.db.roModel.updateMany({ where: { businessId, id: dto.id }, data });
     if (!result.count) throw new NotFoundException();

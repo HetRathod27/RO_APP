@@ -103,7 +103,10 @@ export class ROUnitsService {
       )
         throw new BadRequestException('Incompatible product fields');
       const model = dto.roModelId
-        ? await tx.roModel.findFirst({ where: { id: dto.roModelId, businessId, active: true } })
+        ? await tx.roModel.findFirst({
+            select: { id: true, name: true },
+            where: { id: dto.roModelId, businessId, active: true },
+          })
         : null;
       if (dto.roModelId && !model) throw new NotFoundException('Active model not found');
       if (
@@ -351,6 +354,7 @@ export class ROUnitsService {
     }
     if (dto.roModelId !== undefined) {
       const model = await this.prisma.roModel.findFirst({
+        select: { id: true, name: true },
         where: { id: dto.roModelId, businessId, active: true },
       });
       if (!model) throw new NotFoundException('Active model not found');

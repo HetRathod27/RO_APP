@@ -646,6 +646,7 @@ model JobActivity {
 }
 
 model RoModel {
+  referenceThumbnail String?
   id         String   @id @default(uuid())
   businessId String   @map("business_id")
   createdAt  DateTime @default(now())

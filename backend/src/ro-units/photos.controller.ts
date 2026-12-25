@@ -14,7 +14,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { normalizedPhoto, photoUpload } from './image-upload';
 import sharp from 'sharp';
 import { randomUUID, createHash } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -59,7 +59,7 @@ export class PhotosController {
   }
   @Post(':uploadId')
   @UseGuards(RequestLimitGuard)
-  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: 8000000, files: 1, fields: 0 } }))
+  @UseInterceptors(photoUpload())
   async upload(
     @CurrentUser() user: AuthenticatedUser,
     @Param('productId') productId: string,
@@ -70,13 +70,7 @@ export class PhotosController {
     if (!file) throw new BadRequestException();
     let full: Buffer, thumb: Buffer;
     try {
-      const image = sharp(file.buffer, { limitInputPixels: 25000000, failOn: 'warning' });
-      if (!['jpeg', 'png', 'webp'].includes((await image.metadata()).format)) throw new Error();
-      full = await image
-        .rotate()
-        .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 80 })
-        .toBuffer();
+      full = await normalizedPhoto(file.buffer, 1600);
       thumb = await sharp(full)
         .resize(320, 320, { fit: 'inside', withoutEnlargement: true })
         .jpeg()

@@ -171,6 +171,37 @@ async function main() {
     if (process.argv.includes('--installation')) {
       const site = await api('customers/' + customerId + '/addresses', { lines: 'Shop' });
       const model = await api('catalogue/models', { name: 'Prime', active: true });
+      assert.equal(model.referenceThumbnail, null);
+      const sharp = require('sharp');
+      const reference = await sharp({create:{width:640,height:480,channels:3,background:'orange'}}).png().toBuffer();
+      async function uploadModel(token, bytes, expected, id = model.id) {
+        const body = new FormData();
+        if (id) body.append('id',id);
+        body.append('name', id ? 'Prime' : 'Second model');
+        body.append('active','true');
+        body.append('photo', new Blob([bytes]), 'reference.jpg');
+        const response = await fetch(url+'/catalogue/models',{method:'POST',headers:{Authorization:'Bearer '+token},body});
+        assert.equal(response.status,expected);
+        return response.json();
+      }
+      await uploadModel(techAuth.accessToken,reference,403);
+      await uploadModel(auth.accessToken,Buffer.from('invalid'),400);
+      await uploadModel(auth.accessToken,reference,201);
+      const preview = (await api('catalogue/models'))[0].referenceThumbnail;
+      const metadata = await sharp(Buffer.from(preview,'base64')).metadata();
+      assert.equal(metadata.format,'jpeg');
+      assert.equal(metadata.width,192);
+      assert.equal(metadata.exif,undefined);
+      await api('catalogue/models',{id:model.id,name:'Prime',active:true});
+      assert.equal((await api('catalogue/models'))[0].referenceThumbnail,preview);
+      const created = await uploadModel(auth.accessToken,reference,201,null);
+      assert.equal(created.referenceThumbnail,preview);
+      await api('catalogue/models',{id:created.id,name:created.name,active:false,removeImage:true});
+      assert.equal((await api('catalogue/models')).find(m=>m.id===created.id).referenceThumbnail,null);
+      const activity = {category:'RO',name:'Wash',nameGu:'સફાઈ',active:true,sortOrder:0};
+      await api('jobs/activities',{...activity,nameGu:' '},400);
+      await api('jobs/activities',{...activity,name:''},400);
+      await api('jobs/activities',activity);
       const visit = { customerId, assignedTechnicianId, issueDescription: 'Install',
         serviceType: 'INSTALLATION', installationAddressId: site.id };
       await api('jobs', { ...visit, installationAddressId: randomUUID() }, 404);
@@ -179,11 +210,16 @@ async function main() {
       const details = await t('jobs/' + job.id);
       assert.equal(details.installationSite.id, site.id);
       assert.equal(details.installationModels[0].id, model.id);
+      assert.equal(details.installationModels.length,1);
+      assert.equal(details.installationModels[0].referenceThumbnail,preview);
       const payload = { customerId, addressId: site.id, roModelId: model.id,
         color: 'Blue', installationDate: '2026-12-24' };
       const outsider = account();
       await anon('auth/register', { ...outsider, businessName: 'Other QA' });
-      await client((await login(outsider)).accessToken)(path, payload, 404);
+      const foreignToken = (await login(outsider)).accessToken;
+      await client(foreignToken)(path, payload, 404);
+      await uploadModel(foreignToken,reference,404);
+      assert.deepEqual(await client(foreignToken)('catalogue/models'),[]);
       const unrelated = await api('jobs', { ...visit, assignedTechnicianId: (await api('technicians', account())).id });
       await t('ro-units/installation/' + unrelated.id, payload, 404);
       const repair = await api('jobs', { customerId, assignedTechnicianId, issueDescription: 'Repair', serviceType: 'REPAIR' });
@@ -212,10 +248,17 @@ async function main() {
       assert.ok((await fetch(url + '/products/' + product.id + '/photos/' + randomUUID(), {
         method: 'POST', headers: { Authorization: 'Bearer ' + techAuth.accessToken }, body: photo,
       })).ok);
-      await status('COMPLETED', 200);
+      const identifiers = {PUMP:'A1', MEMBRANE:'B2', ALK_B12:'C3', SMPS:'D4', EXTERNAL_FILTER:'E5', TDS:'110', COVER:'true', OPENER:'false'};
+      const components = Object.entries(identifiers).map(([type,identifier])=>({type,identifier}));
+      await t('jobs/'+job.id+'/status',{status:'COMPLETED',components},200,'PATCH');
+      const installed = await api('ro-units/' + product.id);
+      assert.equal(installed.serviceJobs[0].id, job.id);
+      const follow = await api('jobs',{customerId,assignedTechnicianId,roUnitId:product.id,issueDescription:'Check all values'});
+      const current = (await t('jobs/'+follow.id)).roUnit.components;
+      assert.deepEqual(Object.fromEntries(current.map(c=>[c.type,String(c.identifier ?? c.value)])),identifiers);
       await t(path, payload, 404);
       const before = await api('ro-units/' + product.id);
-      assert.equal(before.serviceJobs[0].id, job.id);
+      assert.ok(before.serviceJobs.some(visit => visit.id === job.id));
       const next = await api('ro-units', { customerId, replacesId: product.id });
       assert.equal(next.addressId, site.id);
       const old = await api('ro-units/' + product.id);

@@ -377,7 +377,7 @@ export class JobsService {
     ) {
       const installationModels = await this.prisma.roModel.findMany({
         where: { businessId, active: true },
-        select: { id: true, name: true, active: true },
+        select: { id: true, name: true, active: true, referenceThumbnail: true },
         orderBy: { name: 'asc' },
       });
       return { ...job, installationModels };

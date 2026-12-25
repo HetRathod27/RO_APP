@@ -1,5 +1,11 @@
 # V2 decisions
 
+## 25 December 2026 — Responsive Sterling screens
+
+- Keep the indexed GoRouter branches. At 960 logical pixels the same role-specific destinations move from bottom tabs to a rail. Two related panels can share a row at 720 available pixels. Shorter widths stack them without fixed card heights.
+- Show only the installed product's authorized thumbnail on a visit. Do not substitute catalogue pictures for it. With no machine photo, preserve the available product information and photo action.
+- The dashboard summary now selects each recent visit's existing status. No additional fetch or authorization change. Customer history displays a completed service's completion timestamp or the terminal update timestamp used in Nearby, then its scheduled time for legacy rows. Compare calendar days in India. Customer detail is still limited to its ten returned visits.
+
 ## 25 December 2026 — Catalogue images and service names
 
 - D1 applies to RO model references. Keep a single metadata-free JPEG up to 192 pixels on the longer side in tenant storage. The model holds only its immutable file key. Reuse the existing authenticated catalogue and assigned installation responses to deliver previews. The original is discarded. A catalogue reference can never count as a ProductPhoto.

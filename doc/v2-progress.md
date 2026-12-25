@@ -1,5 +1,12 @@
 # V2 execution record
 
+## 25 December 2026 — Sterling UI and Chrome review
+
+- **Tested** R-BRAND-1, R-NAV-1/2/3/4, R-DASH-1/2 and R-L10N-1/4 for the reviewed screens. Chrome owner and technician layouts in English and Gujarati at 360×800 and 1280×900. Flutter tested 360×740 at 1.0× and 1.3× text and the change from desktop navigation to phone tabs.
+- **Tested** R-CUST-4, R-JOB-1, R-REP-1 and F5–F10 presentation fixes. Reviewed the multi-line installation address, last service date, status badges, bilingual labels, report cards, single photo and receipt share actions and debug settings. The email-only technician guard from F8 was already present. See [saved screenshots](qa/sterling-ui) and v2-handoff.md.
+- **Tested** 62 Flutter tests, focused analysis and formatting, debug web build, Prisma validation, backend production build, type check, lint, formatting, 38 unit and 6 HTTP tests and the generated PostgreSQL workflow. No migration.
+- **Deferred** Physical Android touch and gallery checks, native Gujarati proofreading and device performance measurements.
+
 ## 25 December 2026 — Model references, activity labels and Visit Details
 
 - **Tested** R-MODEL-1 and R-ACT-1. Optional separate model thumbnails, both mandatory names and inline errors. Verified tenant and role boundaries, migration on populated and empty databases, local backup and byte-identical preview restore.

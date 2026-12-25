@@ -1,7 +1,10 @@
 import 'package:sterling_ro/app/localization/app_localization.dart';
 import '../../../core/widgets/sterling_mark.dart';
-import 'dart:typed_data';
-import 'package:dio/dio.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/status_badge.dart';
+import '../../../core/widgets/responsive_panels.dart';
+import '../../ro_units/presentation/machine_thumbnail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,11 +21,20 @@ class TechnicianDashboardScreen extends ConsumerWidget {
     final user = ref.watch(authProvider.select((s) => s.user));
 
     final gu = Localizations.localeOf(context).languageCode == 'gu';
+    final wide = MediaQuery.sizeOf(context).width >= AppLayout.railBreakpoint;
     final work = ref.watch(assignedVisitsProvider);
     return Scaffold(
       appBar: AppBar(
-        leading: const Center(child: SterlingMark(size: 32)),
-        titleSpacing: 0,
+        automaticallyImplyLeading: false,
+        leading: wide
+            ? null
+            : const Center(
+                child: CircleAvatar(
+                  backgroundColor: AppColors.surface,
+                  child: SterlingMark(size: 28),
+                ),
+              ),
+        titleSpacing: wide ? AppLayout.inset : 0,
         title: Text(user?.name ?? 'Sterling Water Solutions'),
         actions: [
           IconButton(
@@ -47,51 +59,63 @@ class TechnicianDashboardScreen extends ConsumerWidget {
               }
               return a.scheduledAt.compareTo(b.scheduledAt);
             });
-          return RefreshIndicator(
-            onRefresh: () => ref.refresh(assignedVisitsProvider.future),
-            child: ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: visits.isEmpty ? 2 : visits.length + 1,
-              itemBuilder: (context, i) {
-                if (i == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      '${context.tr('assigned_work')} (${visits.length})',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  );
-                }
-                if (visits.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 32,
-                    ),
-                    child: Center(
-                      child: Text(
-                        gu
-                            ? 'કોઈ સોંપેલ મુલાકાત નથી'
-                            : 'No assigned visits today or upcoming.',
-                      ),
-                    ),
-                  );
-                }
-                final j = visits[i - 1];
-                final product = [
-                  j.unitBrand,
-                  j.unitModel,
-                ].whereType<String>().join(' ');
-                return ListTile(
-                  key: ValueKey(j.id),
-                  leading: j.roUnitId == null || j.thumbnailId == null
-                      ? null
-                      : _Thumbnail(
+          Widget tile(int i) {
+            if (i == 0) {
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  '${context.tr('assigned_work')} (${visits.length})',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              );
+            }
+            if (visits.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 32,
+                ),
+                child: Center(
+                  child: Text(
+                    gu
+                        ? 'કોઈ સોંપેલ મુલાકાત નથી'
+                        : 'No assigned visits today or upcoming.',
+                  ),
+                ),
+              );
+            }
+            final j = visits[i - 1];
+            final product = [
+              j.unitBrand,
+              j.unitModel,
+            ].whereType<String>().join(' ');
+            return AppCard(
+              key: ValueKey(j.id),
+
+              onTap: () => context.push('/jobs/${j.id}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (j.roUnitId != null && j.thumbnailId != null) ...[
+                        MachineThumbnail(
                           path:
                               '/products/${j.roUnitId}/photos/${j.thumbnailId}/thumb',
                         ),
-                  title: Text(j.customerName ?? j.description),
-                  subtitle: Text(
+                        const SizedBox(width: AppLayout.gap),
+                      ],
+                      Expanded(
+                        child: Text(
+                          j.customerName ?? j.description,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                      StatusBadge.fromJobStatus(j.status),
+                    ],
+                  ),
+                  const SizedBox(height: AppLayout.small),
+                  Text(
                     [
                       if (j.hasSchedule)
                         context.displayDateTime(j.scheduledAt)
@@ -106,13 +130,14 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                             : 'Last visit: ${j.previousVisit}',
                     ].join('\n'),
                   ),
-                  isThreeLine: true,
-                  onTap: () => context.push('/jobs/${j.id}'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  const SizedBox(height: AppLayout.small),
+                  const Divider(),
+                  Wrap(
+                    spacing: AppLayout.small,
                     children: [
                       if (j.customerPhone != null)
-                        IconButton(
+                        TextButton.icon(
+                          label: Text(context.tr('ui_call')),
                           icon: const Icon(Icons.call_outlined),
                           onPressed: () => launchUrl(
                             Uri(
@@ -126,7 +151,8 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                           ),
                         ),
                       if (j.destination != null)
-                        IconButton(
+                        TextButton.icon(
+                          label: Text(gu ? 'દિશાઓ' : 'Directions'),
                           icon: const Icon(Icons.directions_outlined),
                           onPressed: () => launchUrl(
                             Uri.https('www.google.com', '/maps/dir/', {
@@ -138,6 +164,37 @@ class TechnicianDashboardScreen extends ConsumerWidget {
                         ),
                     ],
                   ),
+                ],
+              ),
+            );
+          }
+
+          final columns = wide ? 2 : 1;
+          return RefreshIndicator(
+            onRefresh: () => ref.refresh(assignedVisitsProvider.future),
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: visits.isEmpty
+                  ? 2
+                  : 1 + (visits.length / columns).ceil(),
+              itemBuilder: (context, i) {
+                if (i == 0 || visits.isEmpty) return tile(i);
+                final first = (i - 1) * columns + 1;
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppLayout.inset,
+                    0,
+                    AppLayout.inset,
+                    AppLayout.gap,
+                  ),
+                  child: ResponsivePanels(
+                    first: tile(first),
+                    second: wide
+                        ? (first < visits.length
+                              ? tile(first + 1)
+                              : const SizedBox.shrink())
+                        : null,
+                  ),
                 );
               },
             ),
@@ -146,42 +203,4 @@ class TechnicianDashboardScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _Thumbnail extends ConsumerStatefulWidget {
-  final String path;
-  const _Thumbnail({required this.path});
-  @override
-  ConsumerState<_Thumbnail> createState() => _ThumbnailState();
-}
-
-class _ThumbnailState extends ConsumerState<_Thumbnail> {
-  late Future<Response<Uint8List>> image = load();
-  Future<Response<Uint8List>> load() => ref
-      .read(apiClientProvider)
-      .dio
-      .get<Uint8List>(
-        widget.path,
-        options: Options(responseType: ResponseType.bytes),
-      );
-  @override
-  void didUpdateWidget(_Thumbnail oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.path != oldWidget.path) image = load();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 44,
-    child: FutureBuilder<Response<Uint8List>>(
-      future: image,
-      builder: (context, snapshot) => snapshot.hasData
-          ? Image.memory(
-              snapshot.data!.data!,
-              fit: BoxFit.cover,
-              cacheWidth: 132,
-            )
-          : const Icon(Icons.image_outlined),
-    ),
-  );
 }

@@ -49,7 +49,7 @@ class JobListScreen extends ConsumerWidget {
         title: Text(context.tr('ui_service_jobs')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.refresh(jobsListProvider),
           ),
         ],
@@ -141,19 +141,12 @@ class JobListScreen extends ConsumerWidget {
                           : owner
                           ? context.tr('first_visit')
                           : context.tr('no_assignments'),
-                      actionText: owner ? context.tr('schedule_job') : null,
-                      onAction: !owner
-                          ? null
-                          : () => context.push('/jobs/create'),
                     );
                   }
 
                   return ListView.separated(
                     key: const PageStorageKey('jobs-list-scroll'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
+                    padding: AppLayout.listWithAction,
                     itemCount: jobs.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {

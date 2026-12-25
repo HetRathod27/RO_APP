@@ -1,4 +1,6 @@
+import '../../../core/widgets/responsive_panels.dart';
 import '../../../core/widgets/sterling_mark.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../../shell/presentation/backup_screen.dart';
 import '../../reports/field_reports.dart';
 import '../../billing/presentation/widgets/record_income_dialog.dart';
@@ -23,6 +25,8 @@ class OwnerDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider.select((s) => s.user));
+    final wideShell =
+        MediaQuery.sizeOf(context).width >= AppLayout.railBreakpoint;
     final summaryAsync = ref.watch(dashboardSummaryProvider);
     final gu = Localizations.localeOf(context).languageCode == 'gu';
 
@@ -39,19 +43,31 @@ class OwnerDashboardScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         toolbarHeight: 68,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: 16),
-          child: Center(child: SterlingMark(size: 34)),
-        ),
+        automaticallyImplyLeading: false,
+        leading: wideShell
+            ? null
+            : const Padding(
+                padding: EdgeInsets.only(left: 16),
+                child: CircleAvatar(
+                  backgroundColor: AppColors.surface,
+                  child: SterlingMark(size: 30),
+                ),
+              ),
         titleSpacing: AppLayout.gap,
         title: Text(
-          user?.businessName ?? context.tr('app_title'),
+          wideShell &&
+                  (user?.businessName == null ||
+                      user?.businessName == 'Sterling Water Solutions')
+              ? context.tr('nav_dashboard')
+              : user?.businessName ?? context.tr('app_title'),
           maxLines: 2,
-          style: Theme.of(context).textTheme.titleMedium,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(color: AppColors.surface),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.refresh(dashboardSummaryProvider),
           ),
         ],
@@ -186,191 +202,226 @@ class OwnerDashboardScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // Quick Action Buttons (All 5 required shortcuts)
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _QuickActionButton(
-                            icon: Icons.person_add_alt_1_rounded,
-                            label: context.tr('add_customer'),
-                            color: AppColors.secondary,
-                            onTap: () => context.push('/customers/create'),
-                          ),
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final actions = <Widget>[
+                        _QuickActionButton(
+                          icon: Icons.person_add_alt_1_rounded,
+                          label: context.tr('add_customer'),
+                          color: AppColors.secondary,
+                          onTap: () => context.push('/customers/create'),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _QuickActionButton(
-                            icon: Icons.add_task_rounded,
-                            label: context.tr('schedule_job'),
-                            color: AppColors.primary,
-                            onTap: () => context.push('/jobs/create'),
-                          ),
+                        _QuickActionButton(
+                          icon: Icons.add_task_rounded,
+                          label: context.tr('schedule_job'),
+                          color: AppColors.primary,
+                          onTap: () => context.push('/jobs/create'),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _QuickActionButton(
-                            icon: Icons.near_me_outlined,
-                            label: gu ? 'નજીકના ગ્રાહકો' : 'Nearby Customers',
-                            color: AppColors.primaryContainer,
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => const FieldReport(nearby: true),
-                              ),
+                        _QuickActionButton(
+                          icon: Icons.near_me_outlined,
+                          label: gu ? 'નજીકના ગ્રાહકો' : 'Nearby Customers',
+                          color: AppColors.primaryContainer,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const FieldReport(nearby: true),
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _QuickActionButton(
+                        _QuickActionButton(
                           icon: Icons.receipt_long_rounded,
                           label: context.tr('create_invoice'),
                           color: AppColors.info,
                           onTap: () => context.push('/invoices/create'),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _QuickActionButton(
+                        _QuickActionButton(
                           icon: Icons.payments_outlined,
                           label: gu ? 'આવક નોંધો' : 'Record Income',
                           color: AppColors.success,
                           onTap: openRecordIncome,
                         ),
-                      ),
-                    ],
+                      ];
+                      final wide = box.maxWidth >= 660;
+                      Widget row(List<Widget> buttons) => IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final b in buttons) ...[
+                              if (b != buttons.first)
+                                const SizedBox(width: AppLayout.small),
+                              Expanded(child: b),
+                            ],
+                          ],
+                        ),
+                      );
+                      return wide
+                          ? row(actions)
+                          : Column(
+                              children: [
+                                row(actions.take(3).toList()),
+                                const SizedBox(height: AppLayout.small),
+                                row(actions.skip(3).toList()),
+                              ],
+                            );
+                    },
                   ),
-                  const SizedBox(height: 12),
-
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: Column(
-                      children: [
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          onTap: () {
-                            ref
-                                .read(invoiceFilterProvider.notifier)
-                                .setFilter('OUTSTANDING');
-                            context.go('/invoices');
-                          },
-                          title: Text(gu ? 'બાકી રકમ' : 'Outstanding'),
-                          subtitle: Text(
-                            CurrencyFormatter.formatPaise(
-                              summary.totalOutstandingPaise,
-                            ),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                            ),
-                          ),
-                          trailing: TextButton(
-                            onPressed: () {
+                  const SizedBox(height: AppLayout.inset),
+                  ResponsivePanels(
+                    first: AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        children: [
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            onTap: () {
                               ref
                                   .read(invoiceFilterProvider.notifier)
                                   .setFilter('OUTSTANDING');
                               context.go('/invoices');
                             },
-                            child: Text(gu ? 'ચુકવણી નોંધો' : 'Record payment'),
-                          ),
-                        ),
-                        for (final row in [
-                          (
-                            Icons.schedule,
-                            gu ? 'બાકી મુલાકાતો' : 'Overdue visits',
-                            summary.overdueVisits,
-                            () => context.push('/jobs/calendar?filter=overdue'),
-                          ),
-                          (
-                            Icons.notifications_outlined,
-                            gu ? 'આજ સુધીનાં રિમાઇન્ડર' : 'Reminders due',
-                            summary.followUps,
-                            () {
-                              ref
-                                  .read(reminderFilterStatusProvider.notifier)
-                                  .setStatus('DUE');
-                              context.push('/reminders');
-                            },
-                          ),
-                          (
-                            Icons.build_outlined,
-                            gu ? 'ચાલુ કામ' : 'Pending services',
-                            summary.totalJobs -
-                                (summary.jobsByStatus['COMPLETED'] ?? 0) -
-                                (summary.jobsByStatus['CANCELLED'] ?? 0),
-                            () {
-                              ref
-                                  .read(jobStatusFilterProvider.notifier)
-                                  .setFilter('OPEN');
-                              context.go('/jobs');
-                            },
-                          ),
-                          (
-                            Icons.verified_outlined,
-                            gu
-                                ? '૩૦ દિવસમાં પૂરા થતા કરાર'
-                                : 'AMC ending in 30 days',
-                            summary.expiring,
-                            () {
-                              ref
-                                  .read(amcFilterProvider.notifier)
-                                  .setFilter('EXPIRING');
-                              context.push('/amc');
-                            },
-                          ),
-                        ])
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(
-                              row.$1,
-                              color: row.$1 == Icons.schedule && row.$3 > 0
-                                  ? AppColors.error
-                                  : AppColors.primary,
-                            ),
-                            title: Text(row.$2),
-                            trailing: Text(
-                              '${row.$3}',
+                            title: Text(gu ? 'બાકી રકમ' : 'Outstanding'),
+                            subtitle: Text(
+                              CurrencyFormatter.formatPaise(
+                                summary.totalOutstandingPaise,
+                              ),
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 18,
+                                fontSize: 20,
                               ),
                             ),
-                            onTap: row.$4,
+                            trailing: TextButton(
+                              onPressed: () {
+                                ref
+                                    .read(invoiceFilterProvider.notifier)
+                                    .setFilter('OUTSTANDING');
+                                context.go('/invoices');
+                              },
+                              child: Text(
+                                gu ? 'ચુકવણી નોંધો' : 'Record payment',
+                              ),
+                            ),
                           ),
-                      ],
-                    ),
-                  ),
-                  if (summary.recentVisits.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      gu ? 'તાજેતરની પ્રવૃત્તિ' : 'Recent visit activity',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    for (final visit in summary.recentVisits)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          (visit['customer']?['name'] ?? '').toString(),
-                        ),
-                        subtitle: Text(
-                          (visit['issueDescription'] ?? '').toString(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push('/jobs/${visit['id']}'),
+                          for (final row in [
+                            (
+                              Icons.schedule,
+                              gu ? 'બાકી મુલાકાતો' : 'Overdue visits',
+                              summary.overdueVisits,
+                              () =>
+                                  context.push('/jobs/calendar?filter=overdue'),
+                            ),
+                            (
+                              Icons.notifications_outlined,
+                              gu ? 'આજ સુધીનાં રિમાઇન્ડર' : 'Reminders due',
+                              summary.followUps,
+                              () {
+                                ref
+                                    .read(reminderFilterStatusProvider.notifier)
+                                    .setStatus('DUE');
+                                context.push('/reminders');
+                              },
+                            ),
+                            (
+                              Icons.build_outlined,
+                              gu ? 'ચાલુ કામ' : 'Pending services',
+                              summary.totalJobs -
+                                  (summary.jobsByStatus['COMPLETED'] ?? 0) -
+                                  (summary.jobsByStatus['CANCELLED'] ?? 0),
+                              () {
+                                ref
+                                    .read(jobStatusFilterProvider.notifier)
+                                    .setFilter('OPEN');
+                                context.go('/jobs');
+                              },
+                            ),
+                            (
+                              Icons.verified_outlined,
+                              gu
+                                  ? '૩૦ દિવસમાં પૂરા થતા કરાર'
+                                  : 'AMC ending in 30 days',
+                              summary.expiring,
+                              () {
+                                ref
+                                    .read(amcFilterProvider.notifier)
+                                    .setFilter('EXPIRING');
+                                context.push('/amc');
+                              },
+                            ),
+                          ])
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                row.$1,
+                                color: row.$1 == Icons.schedule && row.$3 > 0
+                                    ? AppColors.error
+                                    : AppColors.primary,
+                              ),
+                              title: Text(
+                                row.$2,
+                                style: Theme.of(context).textTheme.bodyLarge,
+                              ),
+                              trailing: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppLayout.gap,
+                                  vertical: 4,
+                                ),
+                                decoration: AppLayout.iconTile,
+                                child: Text(
+                                  '${row.$3}',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                              ),
+                              onTap: row.$4,
+                            ),
+                        ],
                       ),
-                  ],
+                    ),
+                    second: summary.recentVisits.isEmpty
+                        ? null
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                gu
+                                    ? 'તાજેતરની પ્રવૃત્તિ'
+                                    : 'Recent visit activity',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: AppLayout.small),
+                              Card(
+                                child: Column(
+                                  children: [
+                                    for (final visit in summary.recentVisits)
+                                      ListTile(
+                                        title: Text(
+                                          (visit['customer']?['name'] ?? '')
+                                              .toString(),
+                                        ),
+                                        subtitle: Text(
+                                          (visit['issueDescription'] ?? '')
+                                              .toString(),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        trailing: visit['status'] is String
+                                            ? StatusBadge.fromJobStatus(
+                                                visit['status'],
+                                              )
+                                            : const Icon(Icons.chevron_right),
+                                        onTap: () => context.push(
+                                          '/jobs/${visit['id']}',
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -466,7 +517,13 @@ class _QuickActionButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: color, size: 23),
+              DecoratedBox(
+                decoration: AppLayout.iconTile,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppLayout.small),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+              ),
               const SizedBox(height: 5),
               Text(
                 label,

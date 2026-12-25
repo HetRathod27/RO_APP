@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { StorageService } from './storage.service';
 import { Transform } from 'class-transformer';
 import { RequestLimitGuard } from '../common/guards/request-limit.guard';
 import { normalizedPhoto, photoUpload } from './image-upload';
@@ -83,10 +85,16 @@ const defaults: Record<ProductCategory, string[][]> = {
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @Requires('settings.manage')
 export class CatalogueController {
-  constructor(private db: PrismaService) {}
+  constructor(
+    private db: PrismaService,
+    private storage: StorageService,
+  ) {}
   @Get('models')
-  models(@CurrentUser('businessId') businessId: string) {
-    return this.db.roModel.findMany({ where: { businessId }, orderBy: { name: 'asc' } });
+  async models(@CurrentUser('businessId') businessId: string) {
+    return this.storage.withPreviews(
+      businessId,
+      await this.db.roModel.findMany({ where: { businessId }, orderBy: { name: 'asc' } }),
+    );
   }
   @Post('models')
   @UseGuards(RequestLimitGuard)
@@ -98,13 +106,18 @@ export class CatalogueController {
   ) {
     if (dto.removeImage && (!dto.id || file)) throw new BadRequestException('Invalid image change');
     // Store only a bounded, metadata-free preview with the model, never a ProductPhoto.
-    const referenceThumbnail = file
-      ? (await normalizedPhoto(file.buffer, 192)).toString('base64')
+    const bytes = file ? await normalizedPhoto(file.buffer, 192) : null;
+    const referenceThumbnail = bytes
+      ? 'feed-' + randomUUID() + '-thumb.jpg'
       : dto.removeImage
         ? null
         : undefined;
+    if (bytes && referenceThumbnail) await this.storage.put(businessId, referenceThumbnail, bytes);
     const data = { name: dto.name.trim(), active: dto.active, referenceThumbnail };
-    if (!dto.id) return this.db.roModel.create({ data: { ...data, businessId } });
+    if (!dto.id) {
+      const row = await this.db.roModel.create({ data: { ...data, businessId } });
+      return { ...row, referenceThumbnail: bytes?.toString('base64') ?? null };
+    }
     const result = await this.db.roModel.updateMany({ where: { businessId, id: dto.id }, data });
     if (!result.count) throw new NotFoundException();
     return result;

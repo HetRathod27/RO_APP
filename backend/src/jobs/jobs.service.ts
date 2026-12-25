@@ -1,3 +1,4 @@
+import { StorageService } from '../ro-units/storage.service';
 import { ActivityDto } from './dto/activity.dto';
 import { ProductCategory } from '@prisma/client';
 import { allowed } from '../common/decorators/roles.decorator';
@@ -59,7 +60,10 @@ export class JobsService {
     });
   }
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   async create(businessId: string, actingUserId: string, dto: CreateJobDto) {
     const registerOnSite = dto.serviceType === 'INSTALLATION' && !dto.roUnitId;
@@ -380,7 +384,10 @@ export class JobsService {
         select: { id: true, name: true, active: true, referenceThumbnail: true },
         orderBy: { name: 'asc' },
       });
-      return { ...job, installationModels };
+      return {
+        ...job,
+        installationModels: await this.storage.withPreviews(businessId, installationModels),
+      };
     }
     return job;
   }

@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { StorageService } from '../ro-units/storage.service';
 import { JobsService } from './jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
@@ -46,7 +47,7 @@ describe('JobsService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [JobsService, { provide: PrismaService, useValue: prisma }],
+      providers: [JobsService, StorageService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<JobsService>(JobsService);

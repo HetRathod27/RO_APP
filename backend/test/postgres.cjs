@@ -188,6 +188,8 @@ async function main() {
       await uploadModel(auth.accessToken,Buffer.from('invalid'),400);
       await uploadModel(auth.accessToken,reference,201);
       const preview = (await api('catalogue/models'))[0].referenceThumbnail;
+      const stored = await db.roModel.findFirstOrThrow({where:{businessId:customer.businessId,id:model.id}});
+      assert.match(stored.referenceThumbnail,/^feed-[a-f0-9-]{36}-thumb\.jpg$/);
       const metadata = await sharp(Buffer.from(preview,'base64')).metadata();
       assert.equal(metadata.format,'jpeg');
       assert.equal(metadata.width,192);
@@ -267,6 +269,17 @@ async function main() {
       assert.deepEqual(old.serviceJobs, before.serviceJobs);
       assert.deepEqual(old.photos, before.photos);
       assert.equal((await api('ro-units/' + next.id)).serviceJobs.length, 0);
+      const setup=await api('backups/setup',{});
+      const backup=await api('backups',{});
+      assert.equal(backup.status,'VERIFIED');
+      if(process.env.RECOVERY_DB){
+        const paths=require('node:path'),fs=require('node:fs');
+        const file=paths.join(process.env.STERLING_BACKUP_DIR,customer.businessId,backup.storageKey);
+        const directory=fs.mkdtempSync(paths.join(process.env.STERLING_BACKUP_DIR,'model-'));
+        await require('../dist/backup/archive').restore(file,customer.businessId,Buffer.from(setup.recoveryKey,'base64'),true,process.env.RECOVERY_DB,directory);
+        assert.equal(fs.readFileSync(paths.join(directory,customer.businessId,stored.referenceThumbnail),'base64'),preview);
+        console.log('Restored model preview matches uploaded JPEG');
+      }
       console.log('Assigned installation, scope denials, concurrent replay, photo gate and replacement history passed');
       return;
     }

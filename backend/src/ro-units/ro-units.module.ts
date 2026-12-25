@@ -8,6 +8,6 @@ import { ROUnitsController } from './ro-units.controller';
 @Module({
   controllers: [CatalogueController, ROUnitsController, PhotosController],
   providers: [ROUnitsService, StorageService],
-  exports: [ROUnitsService],
+  exports: [ROUnitsService, StorageService],
 })
 export class ROUnitsModule {}

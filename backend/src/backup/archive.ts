@@ -91,6 +91,15 @@ function photoName(name: string) {
   assert(/^[a-f0-9-]+(-thumb)?[.]jpg$/.test(name));
   return name;
 }
+function photoKeys(table: string, line: string): string[] {
+  if (table === 'RoModel') {
+    const model = JSON.parse(line) as { referenceThumbnail?: string | null };
+    return model.referenceThumbnail ? [photoName(model.referenceThumbnail)] : [];
+  }
+  if (table !== 'ProductPhoto') return [];
+  const photo = JSON.parse(line) as { storageKey: string; thumbKey: string };
+  return [photoName(photo.storageKey), photoName(photo.thumbKey)];
+}
 export async function archive(tx: Prisma.TransactionClient, file: string, h: Header) {
   const key = unseal(master(), h.businessId, h.wrappedKey);
   const digest = integrity();
@@ -119,17 +128,15 @@ export async function archive(tx: Prisma.TransactionClient, file: string, h: Hea
         const chunk = Buffer.from(rows.map((r) => r.line + '\n').join(''));
         digest.add(name, chunk, rows.length);
         await frame(name, chunk);
-        if (table === 'ProductPhoto')
-          for (const row of rows) {
-            const photo = JSON.parse(row.line) as { storageKey: string; thumbKey: string };
-            for (const k of [photo.storageKey, photo.thumbKey]) {
-              const bytes = await readFile(
-                join(process.env.STERLING_STORAGE || 'storage', h.businessId, photoName(k)),
-              );
-              digest.add(k, bytes, 1);
-              await frame(k, bytes);
-            }
+        for (const row of rows) {
+          for (const k of photoKeys(table, row.line)) {
+            const bytes = await readFile(
+              join(process.env.STERLING_STORAGE || 'storage', h.businessId, photoName(k)),
+            );
+            digest.add(k, bytes, 1);
+            await frame(k, bytes);
           }
+        }
         if (rows.length < 250) break;
       }
     }
@@ -194,12 +201,7 @@ export async function verify(
         assert(tables.includes(table));
         const records = body.toString().split('\n').filter(Boolean);
         digest.add(name, body, records.length);
-        if (table === 'ProductPhoto')
-          for (const record of records) {
-            const photo = JSON.parse(record);
-            photos.add(photoName(photo.storageKey));
-            photos.add(photoName(photo.thumbKey));
-          }
+        for (const record of records) for (const key of photoKeys(table, record)) photos.add(key);
         if (dest && records.length)
           await dest.tx.$executeRawUnsafe(
             `INSERT INTO "${table}" SELECT * FROM json_populate_recordset(NULL::"${table}",$1::json)`,

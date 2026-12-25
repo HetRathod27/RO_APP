@@ -1,5 +1,10 @@
 # V2 decisions
 
+## 25 December 2026 — Catalogue images and service names
+
+- D1 applies to RO model references. Keep a single metadata-free JPEG up to 192 pixels on the longer side in tenant storage. The model holds only its immutable file key. Reuse the existing authenticated catalogue and assigned installation responses to deliver previews. The original is discarded. A catalogue reference can never count as a ProductPhoto.
+- R-ACT-1 still requires both names. No documented exception makes Gujarati optional. R-COMP-1 keeps five identifiers, a separate TDS reading and two checkboxes.
+
 S0 · Defaults confirmed for compatibility with the specified stack and local operation. D9 changed by the direct request for immutable allocation records.
 
 | D1 | Photo storage | Files on a server disk volume behind a `StorageService` interface (an S3-compatible adapter can be added later). Database rows hold keys, never image bytes or Base64. Served only through authenticated, business-scoped endpoints. | confirmed |

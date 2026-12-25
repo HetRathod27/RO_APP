@@ -1,5 +1,11 @@
 # V2 execution record
 
+## 25 December 2026 — Model references, activity labels and Visit Details
+
+- **Tested** R-MODEL-1 and R-ACT-1. Optional separate model thumbnails, both mandatory names and inline errors. Verified tenant and role boundaries, migration on populated and empty databases, local backup and byte-identical preview restore.
+- **Tested** R-JOB-1, R-JOB-2, R-ACT-2 and R-COMP-1/2 in the affected flows. Chrome owner and technician runs covered next actions, activity selection, rescheduling, completion, draft retention and Gujarati TDS input. PostgreSQL verified all eight values on a subsequent visit and the installation photo gate. 42 focused Flutter tests, analysis, formatting and debug web build passed. Backend build, type check, lint, formatting, Prisma validation, 38 unit tests and 6 HTTP tests passed.
+- **Deferred** Android gallery and camera checks require a QA phone. Device performance not measured.
+
 ## 24 December 2026 — Receipt settings and branding
 
 - **Tested** R-NAV-2, R-QR-1 and R-PERM-1. Chrome saved and reloaded all eight owner fields. Isolated PostgreSQL checked partial and concurrent edits, intentional clearing, role and tenant boundaries, and preserved snapshots.

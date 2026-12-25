@@ -1,3 +1,4 @@
+import 'package:sterling_ro/features/ro_units/presentation/model_thumbnail.dart';
 import 'package:sterling_ro/features/reports/field_reports.dart';
 import 'package:sterling_ro/core/storage/secure_storage_service.dart';
 import 'dart:async';
@@ -174,7 +175,13 @@ class _InstallationClient extends FixtureClient {
         'kind': 'INSTALLATION',
         'installationSite': shop,
         'installationModels': [
-          {'id': 'prime', 'name': 'Prime', 'active': true},
+          {
+            'id': 'prime',
+            'name': 'Prime',
+            'active': true,
+            'referenceThumbnail':
+                'iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC',
+          },
         ],
         if (saved != null) ...{
           'roUnitId': 'new',
@@ -637,7 +644,9 @@ void main() {
         expect(find.text('Replacing a machine'), findsNothing);
         await tap('Blue');
         await tap('RO model');
+        expect(find.byType(ModelThumbnail).hitTestable(), findsWidgets);
         await tap('Prime');
+        expect(find.byType(ModelThumbnail).hitTestable(), findsOneWidget);
       }
       if (capture) {
         await tester.runAsync(() async {

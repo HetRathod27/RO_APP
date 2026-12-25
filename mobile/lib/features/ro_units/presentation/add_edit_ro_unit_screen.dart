@@ -1,4 +1,5 @@
 import '../../jobs/models/job_model.dart';
+import 'model_thumbnail.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../customers/providers/customers_provider.dart';
@@ -465,7 +466,20 @@ class _AddEditROUnitScreenState extends ConsumerState<AddEditROUnitScreen> {
                               for (final m in models)
                                 DropdownMenuItem(
                                   value: m['id'].toString(),
-                                  child: Text(m['name']),
+                                  child: Row(
+                                    children: [
+                                      if (m['referenceThumbnail'] != null) ...[
+                                        ModelThumbnail(m['referenceThumbnail']),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          m['name'],
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                             ],
                             onChanged: (v) => modelId = v,

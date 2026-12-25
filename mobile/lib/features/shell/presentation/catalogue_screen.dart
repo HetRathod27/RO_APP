@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../ro_units/presentation/model_thumbnail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -22,8 +26,12 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
   void refresh() => setState(() {
     rows = load();
   });
-  Future<void> save(Map<String, dynamic> body, {bool defaults = false}) async {
-    if (busy) return;
+  Future<bool> save(
+    Map<String, dynamic> body, {
+    bool defaults = false,
+    Uint8List? image,
+  }) async {
+    if (busy) return false;
     setState(() => busy = true);
     try {
       await ref
@@ -36,10 +44,20 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                 : widget.models
                 ? path
                 : '/jobs/activities',
-            data: body,
+            data: image == null
+                ? body
+                : FormData.fromMap({
+                    ...body,
+                    'photo': MultipartFile.fromBytes(
+                      image,
+                      filename: 'reference.jpg',
+                    ),
+                  }),
           );
       if (mounted) refresh();
+      return true;
     } catch (_) {
+      if (image != null) return false;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -51,6 +69,7 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
           ),
         );
       }
+      return false;
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -66,75 +85,172 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
         : (gu ? 'સર્વિસ કાર્ય' : 'Service activity');
     String? requiredText(String? value) =>
         (value ?? '').trim().isEmpty ? (gu ? 'જરૂરી' : 'Required') : null;
-    final ok = await showDialog<bool>(
+    Uint8List? image;
+    bool removed = false, pending = false;
+    String? problem;
+    final previous = item?['referenceThumbnail'] as String?;
+    await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: SingleChildScrollView(
-          child: Form(
-            key: key,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: name,
-                  autofocus: true,
-                  maxLength: 100,
-                  validator: requiredText,
-                  onChanged: (v) => name = v,
-                  decoration: InputDecoration(
-                    labelText: widget.models ? title : 'English',
-                  ),
-                ),
-                if (!widget.models) ...[
-                  TextFormField(
-                    initialValue: local,
-                    validator: requiredText,
-                    maxLength: 100,
-                    onChanged: (v) => local = v,
-                    decoration: const InputDecoration(labelText: 'ગુજરાતી'),
-                  ),
-                  TextFormField(
-                    initialValue: order,
-                    keyboardType: TextInputType.number,
-                    onChanged: (v) => order = v,
-                    validator: (v) =>
-                        int.tryParse(v ?? '') == null ? '0–9999' : null,
-                    decoration: InputDecoration(
-                      labelText: gu ? 'ક્રમ' : 'Display order',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, redraw) => PopScope(
+          canPop: !pending,
+          child: AlertDialog(
+            title: Text(title),
+            content: SingleChildScrollView(
+              child: Form(
+                key: key,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      initialValue: name,
+                      autofocus: true,
+                      maxLength: 100,
+                      validator: requiredText,
+                      onChanged: (v) => name = v,
+                      decoration: InputDecoration(
+                        labelText: widget.models
+                            ? '$title *'
+                            : (gu ? 'અંગ્રેજી નામ *' : 'English name *'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
                     ),
-                  ),
-                ],
-              ],
+                    if (widget.models) ...[
+                      if (image != null)
+                        Image.memory(
+                          image!,
+                          height: 80,
+                          cacheWidth: 192,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.broken_image_outlined),
+                        )
+                      else if (!removed && previous != null)
+                        ModelThumbnail(previous),
+                      TextButton.icon(
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(
+                          gu
+                              ? 'સંદર્ભ ચિત્ર (વૈકલ્પિક)'
+                              : 'Reference image (optional)',
+                        ),
+                        onPressed: pending
+                            ? null
+                            : () async {
+                                redraw(() {
+                                  pending = true;
+                                  problem = null;
+                                });
+                                try {
+                                  final file = await ImagePicker().pickImage(
+                                    source: ImageSource.gallery,
+                                    maxWidth: 640,
+                                    maxHeight: 640,
+                                    imageQuality: 80,
+                                    requestFullMetadata: false,
+                                  );
+                                  if (file != null) {
+                                    if (await file.length() > 8000000) {
+                                      throw const FormatException();
+                                    }
+                                    image = await file.readAsBytes();
+                                    removed = false;
+                                  }
+                                } catch (_) {
+                                  if (ctx.mounted) {
+                                    problem = gu
+                                        ? 'બીજું ચિત્ર પસંદ કરો'
+                                        : 'Choose another image';
+                                  }
+                                } finally {
+                                  if (ctx.mounted) {
+                                    redraw(() => pending = false);
+                                  }
+                                }
+                              },
+                      ),
+                      if (image != null || (!removed && previous != null))
+                        TextButton(
+                          onPressed: pending
+                              ? null
+                              : () => redraw(() {
+                                  image = null;
+                                  removed = true;
+                                  problem = null;
+                                }),
+                          child: Text(gu ? 'ચિત્ર દૂર કરો' : 'Remove image'),
+                        ),
+                    ],
+                    if (!widget.models) ...[
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        initialValue: local,
+                        validator: requiredText,
+                        maxLength: 100,
+                        onChanged: (v) => local = v,
+                        decoration: InputDecoration(
+                          labelText: gu ? 'ગુજરાતી નામ *' : 'Gujarati name *',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        initialValue: order,
+                        keyboardType: TextInputType.number,
+                        onChanged: (v) => order = v,
+                        validator: (v) =>
+                            int.tryParse(v ?? '') == null ? '0–9999' : null,
+                        decoration: InputDecoration(
+                          labelText: gu ? 'ક્રમ *' : 'Display order *',
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
+            actions: [
+              if (problem != null) Text(problem!),
+              TextButton(
+                onPressed: pending ? null : () => Navigator.pop(ctx, false),
+                child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
+              ),
+              FilledButton(
+                onPressed: pending
+                    ? null
+                    : () async {
+                        if (!key.currentState!.validate()) return;
+                        redraw(() {
+                          pending = true;
+                          problem = null;
+                        });
+                        final success = await save({
+                          'name': name.trim(),
+                          'active': item?['active'] ?? true,
+                          if (item != null) 'id': item['id'],
+                          if (removed && previous != null) 'removeImage': true,
+                          if (!widget.models) ...{
+                            'category': category,
+                            'nameGu': local.trim(),
+                            'sortOrder': int.parse(order),
+                          },
+                        }, image: image);
+                        if (!ctx.mounted) return;
+                        if (success) {
+                          Navigator.pop(ctx, true);
+                        } else {
+                          redraw(() {
+                            pending = false;
+                            problem = ctx.tr('save_failed');
+                          });
+                        }
+                      },
+                child: Text(gu ? 'સાચવો' : 'Save'),
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (key.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: Text(gu ? 'સાચવો' : 'Save'),
-          ),
-        ],
       ),
     );
-    if (ok == true && mounted) {
-      await save({
-        'name': name.trim(),
-        'active': item?['active'] ?? true,
-        if (item != null) 'id': item['id'],
-        if (!widget.models) ...{
-          'category': category,
-          'nameGu': local.trim(),
-          'sortOrder': int.parse(order),
-        },
-      });
-    }
   }
 
   @override
@@ -211,7 +327,9 @@ class _CatalogueScreenState extends ConsumerState<CatalogueScreen> {
                       key: ValueKey(item['id']),
                       onTap: busy ? null : () => editRow(item),
                       leading: widget.models
-                          ? const Icon(Icons.edit_outlined)
+                          ? item['referenceThumbnail'] == null
+                                ? const Icon(Icons.edit_outlined)
+                                : ModelThumbnail(item['referenceThumbnail'])
                           : PopupMenuButton<int>(
                               tooltip: gu ? 'ક્રમ બદલો' : 'Change order',
                               icon: const Icon(Icons.swap_vert),

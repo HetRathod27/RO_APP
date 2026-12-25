@@ -257,30 +257,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 16),
 
                 if (kDebugMode)
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          loc.translate('api_url'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        AppTextField(
-                          controller: _urlController,
-                          label: context.tr('server_address'),
-                        ),
-                        const SizedBox(height: 12),
-                        AppButton(
-                          text: context.tr('server_update'),
-                          variant: AppButtonVariant.secondary,
-                          onPressed: _saveBaseUrl,
-                        ),
-                      ],
-                    ),
+                  ExpansionTile(
+                    leading: const Icon(Icons.settings_ethernet),
+                    title: Text(loc.translate('api_url')),
+                    children: [
+                      AppTextField(
+                        controller: _urlController,
+                        label: context.tr('server_address'),
+                      ),
+                      const SizedBox(height: 12),
+                      AppButton(
+                        text: context.tr('server_update'),
+                        variant: AppButtonVariant.secondary,
+                        onPressed: _saveBaseUrl,
+                      ),
+                    ],
                   ),
                 const SizedBox(height: 16),
 

@@ -140,154 +140,163 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(child: SterlingMark(size: 72)),
-                  const SizedBox(height: 16),
-                  Text(
-                    context.tr('app_title'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    context.tr('login_subtitle'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Error banner if any
-                  if (authState.errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.errorBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.errorBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.error_outline,
-                            color: AppColors.error,
-                            size: 20,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              padding: AppLayout.page,
+              child: Card(
+                child: Padding(
+                  padding: AppLayout.page,
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Center(child: SterlingMark(size: 60)),
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('app_title'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                            letterSpacing: -0.3,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              authState.errorMessage!.startsWith(
-                                    'Session expired',
-                                  )
-                                  ? context.tr('session_ended')
-                                  : context.tr('sign_in_problem'),
-                              style: const TextStyle(
-                                color: AppColors.error,
-                                fontSize: 13,
-                              ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          context.tr('login_subtitle'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+
+                        // Error banner if any
+                        if (authState.errorMessage != null) ...[
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.errorBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.errorBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.error_outline,
+                                  color: AppColors.error,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    authState.errorMessage!.startsWith(
+                                          'Session expired',
+                                        )
+                                        ? context.tr('session_ended')
+                                        : context.tr('sign_in_problem'),
+                                    style: const TextStyle(
+                                      color: AppColors.error,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                          const SizedBox(height: 20),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
 
-                  // Email input
-                  AppTextField(
-                    controller: _emailController,
-                    label: context.tr('email'),
-                    hint: 'owner@example.com',
-                    keyboardType: TextInputType.emailAddress,
-                    prefix: const Icon(
-                      Icons.email_outlined,
-                      size: 20,
-                      color: AppColors.textSecondary,
-                    ),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return context.tr('email_needed');
-                      }
-                      if (!val.contains('@') || !val.contains('.')) {
-                        return context.tr('valid_email');
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 18),
+                        // Email input
+                        AppTextField(
+                          controller: _emailController,
+                          label: context.tr('email'),
+                          hint: 'owner@example.com',
+                          keyboardType: TextInputType.emailAddress,
+                          prefix: const Icon(
+                            Icons.email_outlined,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
+                          validator: (val) {
+                            if (val == null || val.trim().isEmpty) {
+                              return context.tr('email_needed');
+                            }
+                            if (!val.contains('@') || !val.contains('.')) {
+                              return context.tr('valid_email');
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 18),
 
-                  // Password input
-                  AppTextField(
-                    controller: _passwordController,
-                    label: context.tr('password'),
-                    hint: '••••••••',
-                    obscureText: _obscurePassword,
-                    prefix: const Icon(
-                      Icons.lock_outline,
-                      size: 20,
-                      color: AppColors.textSecondary,
-                    ),
-                    suffix: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                        size: 20,
-                        color: AppColors.textSecondary,
-                      ),
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                    validator: (val) {
-                      if (val == null || val.isEmpty) {
-                        return context.tr('password_needed');
-                      }
-                      if (val.length < 8) {
-                        return context.tr('password_length');
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 26),
+                        // Password input
+                        AppTextField(
+                          controller: _passwordController,
+                          label: context.tr('password'),
+                          hint: '••••••••',
+                          obscureText: _obscurePassword,
+                          prefix: const Icon(
+                            Icons.lock_outline,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
+                          suffix: IconButton(
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 20,
+                              color: AppColors.textSecondary,
+                            ),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                          ),
+                          validator: (val) {
+                            if (val == null || val.isEmpty) {
+                              return context.tr('password_needed');
+                            }
+                            if (val.length < 8) {
+                              return context.tr('password_length');
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 26),
 
-                  // Submit button
-                  AppButton(
-                    text: context.tr('login'),
-                    isLoading: authState.isLoading,
-                    onPressed: _submit,
-                  ),
-                  const SizedBox(height: AppLayout.gap),
-                  Text(
-                    context.tr('technician_sign_in'),
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  TextButton(
-                    onPressed: () => context.push('/register'),
-                    child: Text(
-                      context.tr('register'),
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+                        // Submit button
+                        AppButton(
+                          text: context.tr('login'),
+                          isLoading: authState.isLoading,
+                          onPressed: _submit,
+                        ),
+                        const SizedBox(height: AppLayout.gap),
+                        Text(
+                          context.tr('technician_sign_in'),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        TextButton(
+                          onPressed: () => context.push('/register'),
+                          child: Text(
+                            context.tr('register'),
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),

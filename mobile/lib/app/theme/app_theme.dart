@@ -14,6 +14,18 @@ class AppTheme {
         horizontalTitleGap: AppLayout.gap,
         minLeadingWidth: 24,
         minTileHeight: AppLayout.target,
+        titleTextStyle: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
+          fontSize: 14,
+          height: 1.4,
+          color: AppColors.textSecondary,
+        ),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: AppColors.primary,
@@ -22,6 +34,12 @@ class AppTheme {
       dialogTheme: const DialogThemeData(
         backgroundColor: AppColors.surface,
         elevation: 2,
+        titleTextStyle: TextStyle(
+          fontFamilyFallback: ['NotoSansGujarati'],
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ocean,
+        ),
         shape: RoundedRectangleBorder(borderRadius: AppLayout.corners),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
@@ -81,17 +99,18 @@ class AppTheme {
 
       // AppBar Theme
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.ocean,
+        foregroundColor: AppColors.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        iconTheme: IconThemeData(color: AppColors.textPrimary),
+        iconTheme: IconThemeData(color: AppColors.surface),
         titleTextStyle: TextStyle(
           fontFamilyFallback: ['NotoSansGujarati'],
           fontFamily: 'Roboto',
-          color: AppColors.textPrimary,
-          fontSize: 18,
+          color: AppColors.surface,
+          fontSize: 19,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
@@ -113,6 +132,11 @@ class AppTheme {
         filled: true,
         errorMaxLines: 4,
         helperMaxLines: 3,
+        hintMaxLines: 3,
+        floatingLabelStyle: const TextStyle(
+          color: AppColors.primary,
+          fontWeight: FontWeight.w600,
+        ),
         fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -233,7 +257,7 @@ class AppTheme {
         ),
         bodySmall: TextStyle(
           fontFamilyFallback: ['NotoSansGujarati'],
-          fontSize: 12,
+          fontSize: 13,
           fontWeight: FontWeight.w400,
           color: AppColors.textSecondary,
         ),

@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 
 /// Shared Sterling palette for sunlight-readable controls and surfaces.
 class AppColors {
-  static const Color ocean = Color(0xFF083C60);
+  static const Color ocean = Color(0xFF08375C);
   static const Color aqua = Color(0xFF48E1D1);
   static const Color mist = Color(0xFFE1F4F6);
   // Brand colors
-  static const Color primary = Color(0xFF006675); // Deep Teal
+  static const Color primary = Color(0xFF006D71); // Deep Teal
   static const Color primaryContainer = Color(0xFF005C82);
   static const Color primaryLight = Color(0xFF005C82);
   static const Color secondary = Color(0xFF006B62); // Aqua
   static const Color secondaryContainer = Color(0xFFC6F4EC);
 
   // Background and Surfaces
-  static const Color background = Color(0xFFEFF6FA); // Anti-glare cool canvas
+  static const Color background = Color(0xFFF1F6FA); // Anti-glare cool canvas
   static const Color surface = Color(0xFFFFFFFF); // Pure white elevated card
   static const Color surfaceDim = Color(0xFFE1EFF5);
-  static const Color border = Color(0xFFC9DFE8); // Hairline border
+  static const Color border = Color(0xFFCDDEE8); // Hairline border
   static const Color divider = Color(0xFFD6E7ED);
 
   // Typography Neutrals
@@ -49,7 +49,18 @@ abstract final class AppLayout {
   static const inset = 16.0;
   static const radius = 14.0;
   static const target = 48.0;
-  static const desktopWidth = 840.0;
+  static const desktopWidth = 1080.0;
+  static const twoColumns = 720.0;
+  static const railBreakpoint = 960.0;
+  static const railWidth = 216.0;
+  static const section = 20.0;
+  static const small = 8.0;
+  static const page = EdgeInsets.all(inset);
+  static const listWithAction = EdgeInsets.fromLTRB(inset, small, inset, 96);
+  static const iconTile = BoxDecoration(
+    color: AppColors.mist,
+    borderRadius: corners,
+  );
   static const sheetRadius = BorderRadius.vertical(top: Radius.circular(22));
   static const corners = BorderRadius.all(Radius.circular(radius));
 }

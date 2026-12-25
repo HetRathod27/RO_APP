@@ -64,7 +64,7 @@ class TechnicianListScreen extends ConsumerWidget {
         title: Text(context.tr('ui_staff_technicians')),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref.invalidate(techniciansListProvider),
           ),
         ],

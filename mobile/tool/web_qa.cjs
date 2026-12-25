@@ -760,7 +760,38 @@ async function main(technician = false) {
       const download=await event;
       assert.match(download.suggestedFilename(),/\.swb$/);
       assert.equal(await download.failure(),null);
+      const bytes=require('node:fs').readFileSync(await download.path());
+      const header=JSON.parse(bytes.subarray(0,bytes.indexOf(10)).toString());
+      const history=await api('backups');
+      assert.equal(header.run,history.runs[0].id);
+      assert.equal(bytes.length,Number(history.runs[0].size));
+      assert.equal(bytes.includes(Buffer.from(email)),false);
+      assert.equal(history.runs[0].remote,false);
       assert.doesNotMatch(await tree(), /Could not save|request failed/);
+      // Render failure states only. No Google account or cloud success fixture.
+      let failure=null;
+      await page.route(base+'backups?*',async route=>{
+        if(route.request().method()!=='GET') return route.fallback();
+        const json=structuredClone(history);
+        json.driveAvailable=true;
+        if(failure) Object.assign(json.runs[0],failure);
+        await route.fulfill({json,headers:{'Access-Control-Allow-Origin':origin}});
+      });
+      await go('Refresh');
+      await check('Connect Drive');
+      assert.match(await tree(),/Not connected/);
+      for(const [driveStatus,driveError,label] of [
+        ['FAILED','RECONNECT','Failed · Reconnect Drive'],
+        ['RETRY','TRANSFER','Retry scheduled · Transfer failed'],
+        ['FAILED','TRANSFER','Failed · Transfer failed'],
+      ]){
+        failure={driveStatus,driveError};
+        await go('Refresh');
+        const view=await tree();
+        assert.ok(view.includes('Drive · '+label),label);
+        assert.match(view,/Local · Verified/);
+        assert.doesNotMatch(view,/Download from Drive|Drive · Verified/);
+      }
       assert.deepEqual(failures,[]);
       console.log('Backup Chrome QA passed');
       return;

@@ -487,6 +487,44 @@ void main() {
       await icons.load();
     });
   }
+  for (final role in ['OWNER', 'TECHNICIAN']) {
+    testWidgets('wide navigation and return to phone tabs for $role', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 900);
+      addTearDown(tester.view.reset);
+      final container = ProviderContainer(
+        overrides: [
+          apiClientProvider.overrideWithValue(FixtureClient()),
+          authProvider.overrideWith(() => SignedIn(role)),
+        ],
+      );
+      addTearDown(container.dispose);
+      final router = container.read(routerProvider);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const SterlingROApp(),
+        ),
+      );
+      await container.read(localeProvider.notifier).setLocale('en');
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomNavigationBar), findsNothing);
+      expect(
+        find.text('Billing'),
+        role == 'OWNER' ? findsOneWidget : findsNothing,
+      );
+      await tester.tap(find.widgetWithText(ListTile, 'Customers'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/customers');
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomNavigationBar), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, '/customers');
+      expect(tester.takeException(), isNull);
+    });
+  }
   for (final lang in ['en', 'gu']) {
     for (final role in ['OWNER', 'TECHNICIAN']) {
       for (final scale in [1.0, 1.3]) {
@@ -554,6 +592,14 @@ void main() {
                 find.textContaining('your owner gave you'),
                 findsOneWidget,
               );
+            }
+            if (path == '/invoices/invoice') {
+              expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+              expect(find.byIcon(Icons.share_rounded), findsNothing);
+            }
+            if (path == '/ro-units/unit') {
+              expect(find.byIcon(Icons.photo_library_outlined), findsOneWidget);
+              expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
             }
             if (path == '/technicians' && lang == 'en') {
               expect(find.text('Add Technician'), findsOneWidget);
@@ -804,6 +850,7 @@ void main() {
       }
       expect(find.text('Inventory'), findsNothing);
 
+      expect(find.text('Scheduled'), findsOneWidget);
       // All 5 Quick Actions present on Owner Home
       expect(find.text('Add Customer'), findsOneWidget);
       expect(find.text('Schedule Job'), findsOneWidget);
@@ -920,6 +967,7 @@ void main() {
       expect(find.text('Show location'), findsOneWidget);
       expect(find.text('Create bill'), findsOneWidget);
       expect(find.textContaining('Last service:'), findsOneWidget);
+      expect(find.text('Last service: Today'), findsOneWidget);
       expect(find.textContaining('Outstanding: ₹55.00'), findsOneWidget);
       expect(find.textContaining('Active AMC: 1'), findsOneWidget);
       expect(find.textContaining('22.3000, 70.8000'), findsOneWidget);
@@ -1239,7 +1287,12 @@ class _CustomerV2Client extends ApiClient {
       ...job,
       'id': 'job-done-1',
       'status': 'COMPLETED',
-      'scheduledAt': DateTime.now().toUtc().toIso8601String(),
+      'kind': 'SERVICE',
+      'scheduledAt': DateTime.now()
+          .toUtc()
+          .subtract(const Duration(days: 2))
+          .toIso8601String(),
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
     };
     final activeUnit = {
       'id': 'unit-active',

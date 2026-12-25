@@ -9,8 +9,9 @@ const receiptSettings = process.argv.includes('--receipt-settings');
 const customerForms = process.argv.includes('--customer-forms');
 const modelVisits = process.argv.includes("--model-visits");
 const performanceRun = process.argv.includes("--performance");
+const ui = process.argv.find(arg=>['--ui-before','--ui-after'].includes(arg));
 const visual = process.argv.find(arg=>['--before','--after'].includes(arg));
-const out = visual ? 'build/browser-qa/'+visual.slice(2) : 'build/browser-qa';
+const out = ui ? 'build/browser-qa/'+ui.slice(2)+(process.argv.includes('--tech')?'/tech':'/owner') : visual ? 'build/browser-qa/'+visual.slice(2) : 'build/browser-qa';
 mkdirSync(out, { recursive: true });
 async function main(technician = false) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -103,7 +104,7 @@ async function main(technician = false) {
       address: "Private Road",
     });
     const site = await api("customers/" + customer.id + "/addresses", {
-      lines: "Installation Avenue",
+      lines: ui ? 'Installation Avenue, Block 7, Second Floor, Opposite Water Tank, Kalavad Road' : "Installation Avenue",
       city: "Rajkot",
     });
     await fetch(
@@ -167,7 +168,7 @@ async function main(technician = false) {
         completionNotes: "Replaced pre-filter",
       }),
     });
-    await api("jobs", {
+    const assignedVisit=await api("jobs", {
       customerId: customer.id,
       roUnitId: unit.id,
       issueDescription: "Check inlet",
@@ -237,6 +238,54 @@ async function main(technician = false) {
     if (await page.getByRole("button", { name: "Login", exact: true }).count())
       await page.getByRole("button", { name: "Login", exact: true }).click();
     await pause(1500);
+    if(ui){
+      const view=async(route,label)=>{
+        await page.goto(origin+'/#/'+route);
+        await pause(550);
+        await snap(label);
+      };
+      for(const lang of ['en','gu']){
+        if(lang==='gu'){
+          await page.goto(origin+'/#/settings');
+          await pause(800);
+          await page.getByRole('radio',{name:/Gujarati/}).click();
+          await pause(650);
+        }
+        for(const width of [360,1280]){
+          await page.setViewportSize({width,height:width===360?800:900});
+          const label=lang+'-'+width+'-';
+          await view('dashboard',label+'home');
+          const home = await tree();
+          assert.match(home,technician ? (lang==='gu'?/સોંપેલું કામ/:/Assigned Work/) : (lang==='gu'?/આજની સેવા/:/Service visits today/));
+          if (technician) assert.doesNotMatch(home,/Billing|બિલિંગ/);
+          if(lang==='en' && !technician)assert.equal(home.includes('Billing Tab'),width===360);
+          await view('customers',label+'customers');
+          await view('jobs/'+assignedVisit.id,label+'visit');
+          assert.match(await tree(),/Kalavad Road/);
+          await view('jobs',label+'jobs');
+          if(!technician){
+            await view('invoices',label+'billing');
+            await view('more',label+'more');
+            await page.getByRole('button',{name:lang==='en'?/Reports/:/અહેવાલ/}).first().click();
+            await pause(850);
+            await snap(label+'reports');
+            await page.getByRole('button').first().click();
+            await pause(450);
+            await view('customers/'+customer.id,label+'profile');
+            if(lang==='en') assert.match(await tree(),/Last service: Today/);
+            if(width===360){
+              await view('customers/create',label+'form');
+              await view('jobs/create?customerId='+customer.id+'&roUnitId='+unit.id,label+'schedule');
+              assert.match(await tree(),/Kalavad Road/);
+            }
+          }
+          await view('settings',label+'settings');
+          console.log(label,'captured');
+        }
+      }
+      assert.deepEqual(failures,[]);
+      return;
+    }
     if (customerForms) {
       let forbidden = unrelatedCustomer;
       if (!technician) {
@@ -865,7 +914,7 @@ async function main(technician = false) {
       assert.match(completed.completionNotes,/Cracked valve/);
       assert.match(completed.completionNotes,/Fitted replacement/);
       await open('amc/'+plan.id,'contract');
-      assert.match(await tree(),/1 visits used/);
+      assert.match(await tree(),/Total Visits Allowed 2 Visits Consumed 1 Visits Remaining 1/);
       assert.match(await tree(),/123.45/);
       assert.equal((await api('amc/'+plan.id)).visitsUsed,1);
       await open('jobs/create?customerId='+customer.id+'&roUnitId='+unit.id,'schedule');
@@ -1022,7 +1071,8 @@ async function main(technician = false) {
     await pause(800);
     const profTree = await tree();
     assert.match(profTree, /WhatsApp/);
-    assert.match(profTree, /Show location/);
+    assert.match(profTree, /Save GPS location/);
+    assert.doesNotMatch(profTree, /Show location/);
     // Add a second address & capture simulated browser GPS
     await page.getByText(/Add address/).or(page.getByRole("button", { name: /Add address/ })).first().click();
     await pause(500);
@@ -1035,6 +1085,7 @@ async function main(technician = false) {
     await page.getByRole("button", { name: /^Save$/ }).first().click();
     await pause(900);
     assert.match(await tree(), /22\.3039, 70\.8022/);
+    assert.equal(await page.getByRole('button',{name:/Show location/}).count(),1);
     await snap("customer-profile-v2");
     // Register RO unit -> replace with Solar 250L -> confirm Previous machines
     await go(/Add Unit/);
@@ -1264,7 +1315,7 @@ async function main(technician = false) {
     await browser.close();
   }
 }
-(modelVisits||receiptSettings||performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
+(ui?main(process.argv.includes("--tech")):modelVisits||receiptSettings||performanceRun||visual||process.argv.includes('--service-owner')||process.argv.includes('--analytics')||process.argv.includes('--backup')?main():main(true)
   .then(() => process.argv.includes('--service-tech')?undefined:main()))
   .catch((err) => {
     console.error(((modelVisits || customerForms || receiptSettings) ? err.stack : err.message).slice(0, 1200));
